@@ -1,0 +1,151 @@
+use std::{io, path::PathBuf};
+
+use thiserror::Error;
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnsafeReason {
+    OutputDoesNotParse,
+    TokensChanged { line: usize },
+    CommentsChanged,
+}
+
+impl std::fmt::Display for UnsafeReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::OutputDoesNotParse => f.write_str("the formatted output no longer parses"),
+            Self::TokensChanged { line } => {
+                write!(f, "the formatted output changes the code near line {line}")
+            }
+            Self::CommentsChanged => f.write_str("the formatted output changes a comment"),
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum Error {
+    #[error("{path}: {source}")]
+    Io { path: PathBuf, source: io::Error },
+
+    #[error("reading standard input: {0}")]
+    Stdin(io::Error),
+
+    #[error("writing standard output: {0}")]
+    Stdout(io::Error),
+
+    #[error("{path}: not valid UTF-8")]
+    InvalidUtf8 { path: PathBuf },
+
+    #[error("{path}: no formatter handles this file; it is not Java, Gradle or a Maven POM")]
+    UnsupportedFile { path: PathBuf },
+
+    #[error("{origin}: {source}")]
+    ConfigSyntax {
+        origin: String,
+        source: toml_edit::TomlError,
+    },
+
+    #[error("{origin}: unknown setting `{key}`{}", suggestion.map_or_else(String::new, |s| format!(", did you mean `{s}`?")))]
+    UnknownSetting {
+        origin: String,
+        key: String,
+        suggestion: Option<&'static str>,
+    },
+
+    #[error("{origin}: `{key}` expects {expected}, found `{found}`")]
+    InvalidSettingValue {
+        origin: String,
+        key: String,
+        expected: String,
+        found: String,
+    },
+
+    #[error("{origin}: unknown preset `{name}`; the presets are intellij, google and aosp")]
+    UnknownPreset { origin: String, name: String },
+
+    #[error("{origin}: `{pattern}` is not a valid glob: {source}")]
+    InvalidGlob {
+        origin: String,
+        pattern: String,
+        source: globset::Error,
+    },
+
+    #[error("`--set {argument}` needs the form KEY=VALUE")]
+    MalformedSetArgument { argument: String },
+
+    #[error("{path}:{line}:{column}: expected {expected}, found {found}")]
+    JavaSyntax {
+        path: PathBuf,
+        line: usize,
+        column: usize,
+        expected: &'static str,
+        found: String,
+    },
+
+    #[error("{path}: {reason}; the file was left unchanged")]
+    UnsafeFormat { path: PathBuf, reason: UnsafeReason },
+
+    #[error("{path}: XML error at byte {position}: {source}")]
+    XmlSyntax {
+        path: PathBuf,
+        position: u64,
+        source: quick_xml::Error,
+    },
+
+    #[error("{path}: unbalanced `{delimiter}` at line {line}")]
+    UnbalancedDelimiter {
+        path: PathBuf,
+        delimiter: char,
+        line: usize,
+    },
+
+    #[error("{path}: unterminated literal starting at line {line}")]
+    UnterminatedLiteral { path: PathBuf, line: usize },
+
+    #[error("{path}: {source}")]
+    TomlSyntax {
+        path: PathBuf,
+        source: toml_edit::TomlError,
+    },
+
+    #[error(transparent)]
+    Walk(#[from] ignore::Error),
+
+    #[error("starting the worker pool: {0}")]
+    ThreadPool(#[from] rayon::ThreadPoolBuildError),
+}
+
+impl Error {
+    pub fn io(path: impl Into<PathBuf>, source: io::Error) -> Self {
+        Self::Io {
+            path: path.into(),
+            source,
+        }
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Io { .. } => "io",
+            Self::Stdin(_) => "stdin",
+            Self::Stdout(_) => "stdout",
+            Self::InvalidUtf8 { .. } => "invalid-utf8",
+            Self::UnsupportedFile { .. } => "unsupported-file",
+            Self::ConfigSyntax { .. } => "config-syntax",
+            Self::UnknownSetting { .. } => "unknown-setting",
+            Self::InvalidSettingValue { .. } => "invalid-setting-value",
+            Self::UnknownPreset { .. } => "unknown-preset",
+            Self::InvalidGlob { .. } => "invalid-glob",
+            Self::MalformedSetArgument { .. } => "malformed-set",
+            Self::JavaSyntax { .. } => "java-syntax",
+            Self::UnsafeFormat { .. } => "unsafe-format",
+            Self::XmlSyntax { .. } => "xml-syntax",
+            Self::UnbalancedDelimiter { .. } => "unbalanced-delimiter",
+            Self::UnterminatedLiteral { .. } => "unterminated-literal",
+            Self::TomlSyntax { .. } => "toml-syntax",
+            Self::Walk(_) => "walk",
+            Self::ThreadPool(_) => "thread-pool",
+        }
+    }
+}

@@ -1,0 +1,63 @@
+[package]
+name = "java-formatter"
+version = "0.1.0"
+edition = "2024"
+default-run = "java-formatter"
+description = "Format modern Java sources, Gradle scripts and Maven POMs"
+license = "AGPL-3.0-only"
+repository = "https://github.com/vibe-technologies-llc/java-formatter"
+readme = "README.md"
+keywords = ["java", "formatter", "gradle", "maven", "fmt"]
+categories = ["development-tools", "command-line-utilities"]
+exclude = [".cargo", ".claude", "fuzz"]
+
+[workspace]
+members = ["xtask"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+struct_excessive_bools = "allow"
+module_name_repetitions = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+
+[[bin]]
+name = "java-formatter"
+path = "src/main.rs"
+
+[dependencies]
+ahash = "0.8.15"
+anstream = "1.0.1"
+anstyle = "1.0.15"
+clap = { version = "4.6.10", features = ["derive", "wrap_help", "env"] }
+globset = "0.4.22"
+ignore = "0.4.35"
+parking_lot = "0.13.0"
+quick-xml = "0.42.0"
+rayon = "1.12.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+similar = "3.2.1"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+toml_edit = "0.25.21"
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+predicates = "3.1.4"
+proptest = "1.12.0"
+walkdir = "2.5.1"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = "fat"
+strip = "symbols"
+panic = "abort"

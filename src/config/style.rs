@@ -1,0 +1,156 @@
+use std::collections::BTreeMap;
+
+use super::schema::{SETTINGS, Value};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineEnding {
+    Auto,
+    Lf,
+    Crlf,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OperatorPosition {
+    End,
+    Start,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JavaStyle {
+    pub blank_lines_between_members: usize,
+    pub blank_lines_after_class_header: usize,
+    pub blank_lines_before_class_end: usize,
+    pub binary_operator_position: OperatorPosition,
+    pub paragraphs: bool,
+    pub final_locals: bool,
+    pub final_parameters: bool,
+    pub sort_modifiers: bool,
+    pub sort_imports: bool,
+    pub import_layout: Vec<String>,
+    pub remove_unused_imports: bool,
+    pub add_braces: bool,
+    pub uppercase_long_suffix: bool,
+    pub indent_switch_cases: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GradleStyle {
+    pub sort_dependencies: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MavenStyle {
+    pub canonical_order: bool,
+    pub sort_dependencies: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Style {
+    pub indent_width: usize,
+    pub continuation_width: usize,
+    pub use_tabs: bool,
+    pub max_width: usize,
+    pub line_ending: LineEnding,
+    pub max_blank_lines: usize,
+    pub java: JavaStyle,
+    pub gradle: GradleStyle,
+    pub maven: MavenStyle,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        let values: BTreeMap<&'static str, Value> = SETTINGS
+            .iter()
+            .map(|setting| (setting.key, (setting.default)()))
+            .collect();
+        Self::from_values(&values)
+    }
+}
+
+impl Style {
+    pub fn from_values(values: &BTreeMap<&'static str, Value>) -> Self {
+        let read = Reader(values);
+
+        Self {
+            indent_width: read.size("indent-width"),
+            continuation_width: read.size("continuation-width"),
+            use_tabs: read.flag("use-tabs"),
+            max_width: read.size("max-width"),
+            line_ending: match read.choice("line-ending") {
+                "lf" => LineEnding::Lf,
+                "crlf" => LineEnding::Crlf,
+                _ => LineEnding::Auto,
+            },
+            max_blank_lines: read.size("max-blank-lines"),
+            java: JavaStyle {
+                blank_lines_between_members: read.size("java.blank-lines-between-members"),
+                blank_lines_after_class_header: read.size("java.blank-lines-after-class-header"),
+                blank_lines_before_class_end: read.size("java.blank-lines-before-class-end"),
+                binary_operator_position: match read.choice("java.binary-operator-position") {
+                    "start" => OperatorPosition::Start,
+                    _ => OperatorPosition::End,
+                },
+                paragraphs: read.flag("java.paragraphs"),
+                final_locals: read.flag("java.final-locals"),
+                final_parameters: read.flag("java.final-parameters"),
+                sort_modifiers: read.flag("java.sort-modifiers"),
+                sort_imports: read.flag("java.sort-imports"),
+                import_layout: read.list("java.import-layout"),
+                remove_unused_imports: read.flag("java.remove-unused-imports"),
+                add_braces: read.flag("java.add-braces"),
+                uppercase_long_suffix: read.flag("java.uppercase-long-suffix"),
+                indent_switch_cases: read.flag("java.indent-switch-cases"),
+            },
+            gradle: GradleStyle {
+                sort_dependencies: read.flag("gradle.sort-dependencies"),
+            },
+            maven: MavenStyle {
+                canonical_order: read.flag("maven.canonical-order"),
+                sort_dependencies: read.flag("maven.sort-dependencies"),
+            },
+        }
+    }
+
+    pub fn indent_unit(&self) -> String {
+        if self.use_tabs {
+            "\t".to_owned()
+        } else {
+            " ".repeat(self.indent_width)
+        }
+    }
+}
+
+struct Reader<'a>(&'a BTreeMap<&'static str, Value>);
+
+impl Reader<'_> {
+    fn value(&self, key: &str) -> &Value {
+        self.0
+            .get(key)
+            .unwrap_or_else(|| panic!("the resolved settings always carry `{key}`"))
+    }
+
+    fn flag(&self, key: &str) -> bool {
+        matches!(self.value(key), Value::Bool(true))
+    }
+
+    fn size(&self, key: &str) -> usize {
+        match self.value(key) {
+            Value::Int(value) => usize::try_from(*value).unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    fn choice(&self, key: &str) -> &'static str {
+        match self.value(key) {
+            Value::Choice(value) => value,
+            _ => "",
+        }
+    }
+
+    fn list(&self, key: &str) -> Vec<String> {
+        match self.value(key) {
+            Value::List(items) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+}
