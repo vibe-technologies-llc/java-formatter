@@ -1,0 +1,6 @@
+use-tabs = true
+continuation-width = 4
+max-blank-lines = 0
+
+[gradle]
+sort-dependencies = true

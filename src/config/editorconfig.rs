@@ -19,7 +19,7 @@ struct Section {
 
 impl EditorConfig {
     pub fn parse(path: &Path, text: &str) -> Self {
-        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let dir = path.parent().map_or_default(Path::to_path_buf);
         let origin = path.display().to_string();
 
         let mut root = false;
@@ -29,10 +29,14 @@ impl EditorConfig {
 
         for raw in text.lines() {
             let line = raw.trim();
+
             if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
                 continue;
             }
-            if let Some(header) = line.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
+            if let Some(header) = line
+                .strip_prefix('[')
+                .and_then(|rest| rest.strip_suffix(']'))
+            {
                 sections.extend(current.take());
                 skipping = header.contains("..");
                 current = if skipping {
@@ -45,6 +49,7 @@ impl EditorConfig {
                 };
                 continue;
             }
+
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
@@ -71,6 +76,7 @@ impl EditorConfig {
             if !section.matcher.is_match(relative) {
                 continue;
             }
+
             let tab_width = section
                 .pairs
                 .iter()
@@ -83,7 +89,12 @@ impl EditorConfig {
     }
 }
 
-fn translate(key: &str, value: &str, tab_width: Option<i64>, into: &mut Vec<(&'static str, Value)>) {
+fn translate(
+    key: &str,
+    value: &str,
+    tab_width: Option<i64>,
+    into: &mut Vec<(&'static str, Value)>,
+) {
     match key {
         "indent_style" => match value {
             "tab" => into.push(("use-tabs", Value::Bool(true))),

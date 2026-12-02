@@ -1,0 +1,90 @@
+# java-formatter
+
+`java-formatter` is a fast, parallel formatter for Java sources, Gradle build scripts and Maven POMs, written in Rust. It reformats code to a configurable style (IntelliJ-like by default), with `google` and `aosp` presets. It never changes what the code means: every file is checked before it is written.
+
+It handles all of modern Java, including:
+
+- records and compact constructors
+- sealed and non-sealed types with `permits`
+- switch expressions and pattern matching (type, record and guarded patterns)
+- text blocks, `var` and unnamed `_` variables
+- module declarations
+
+## What it does
+
+### Java
+
+- **Layout.** Line wrapping to a width, for argument and parameter lists, binary and ternary expressions, method chains, lambdas, `extends`/`implements`/`permits`/`throws` clauses, annotations, generics and array initialisers.
+- **Spacing.** K&R braces and consistent indentation. Runs of blank lines are trimmed, and the blank lines between members are set to an exact count, so they can be added as well as removed.
+- **Imports.** Sorted into configurable groups, with duplicates and unused single-type imports removed. An import mentioned only in Javadoc counts as used.
+- **Paragraphs.** Semantic statement paragraphs, like the ones in `rust-formatter`. For example, `a = 5; b = 5; x = a + b; print(x)` becomes `a`, `b` / `x` / `print`.
+- **Optional rewrites.** Each of these is a setting you can turn on or off:
+  - adding `final` to locals and parameters that are never reassigned
+  - adding braces to single-statement bodies
+  - JLS modifier order
+  - an uppercase `L` suffix on long literals
+- **Comments.** Every comment is preserved. Javadoc is re-indented, and `// @formatter:off` / `// @formatter:on` regions are left exactly as written.
+
+### Gradle, Maven and properties
+
+- **Gradle scripts** (`.gradle`, `.gradle.kts`): re-indented and their spacing normalised. Dependency sorting is optional.
+- **`gradle.properties` and version catalogs** (`libs.versions.toml`): normalised.
+- **Maven POMs** (`pom.xml`, `*.pom`): re-indented and put in canonical element order. Dependency sorting is optional.
+
+### Safety
+
+After a Java file is formatted, the output must parse again. It must also contain the same tokens as the input once the enabled rewrites are accounted for, and exactly the same comments. Any file that fails these checks is reported and left untouched. Formatting is idempotent: running it again changes nothing. Both properties are covered by the golden fixtures, property tests and fuzzers, and by sweeps across the full JDK sources.
+
+## Usage
+
+```sh
+cargo install --path .
+```
+
+| Command | Effect |
+| --- | --- |
+| `java-formatter` | Format every supported file under the current directory |
+| `java-formatter src build.gradle.kts` | Format these paths |
+| `java-formatter --check` | List the files that would change; exit 1 if any |
+| `java-formatter --diff` | Print a unified diff instead of writing |
+| `java-formatter --stdin --stdin-filepath src/App.java` | Format standard input for an editor; the path picks the language and configuration |
+| `java-formatter --preset google --set java.final-locals=true` | Override settings for this run |
+| `java-formatter --print-config src/App.java` | Show every effective setting and where it came from |
+
+Directories are walked and formatted in parallel. The walk honours `.gitignore` and `.java-formatter-ignore`. `--jobs N` limits the number of worker threads.
+
+The exit code is `0` on success, `1` when `--check` or `--diff` finds files to change, and `2` on any error. `--message-format json` prints one JSON object per file.
+
+## Configuration
+
+Settings layer from built-in defaults, through a global file, `.editorconfig` and every `java-formatter.toml` between the project root and the file, up to environment variables and `--set`. [docs/configuration.md](docs/configuration.md) describes the layers. [docs/style-options.md](docs/style-options.md) lists every option.
+
+A `java-formatter.toml` at the project root:
+
+```toml
+max-width = 100
+
+[java]
+final-locals = true
+import-layout = ["*", "", "javax.*", "java.*", "", "static *"]
+
+[[overrides]]
+files = ["src/test/**"]
+max-width = 140
+```
+
+## Development
+
+| Command | Effect |
+| --- | --- |
+| `cargo nextest run` | Unit, golden, CLI, property and docs tests |
+| `cargo nextest run --run-ignored only` | The javac differential test, which needs `javac` |
+| `cargo xtask check` | Tests, clippy, `rust-formatter --check` and the no-comments check |
+| `cargo xtask fuzz --seconds 300` | Every fuzz target, seeded from the fixtures |
+| `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output |
+| `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate the expected golden output |
+| `cargo bench` | Single-file and whole-tree benchmarks |
+
+## License
+
+AGPL-3.0-only. See [LICENSE](LICENSE).

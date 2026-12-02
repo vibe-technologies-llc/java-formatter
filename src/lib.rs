@@ -1,9 +1,11 @@
+pub mod cli;
 pub mod config;
 pub mod doc;
 pub mod error;
 pub mod gradle;
 pub mod java;
 pub mod maven;
+pub mod runner;
 mod text;
 
 use std::path::Path;
@@ -13,7 +15,7 @@ pub use crate::{
     error::{Error, Result},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum FileKind {
     Java,
     GradleGroovy,
@@ -25,23 +27,23 @@ pub enum FileKind {
 
 impl FileKind {
     pub fn detect(path: &Path) -> Option<Self> {
-        let name = path.file_name()?.to_str()?;
-        let lower = name.to_ascii_lowercase();
+        let name = path.file_name()?.to_str()?.to_ascii_lowercase();
 
-        if lower.ends_with(".java") {
-            Some(Self::Java)
-        } else if lower.ends_with(".gradle.kts") {
-            Some(Self::GradleKotlin)
-        } else if lower.ends_with(".gradle") {
-            Some(Self::GradleGroovy)
-        } else if lower == "gradle.properties" {
-            Some(Self::GradleProperties)
-        } else if lower.ends_with(".versions.toml") {
-            Some(Self::VersionCatalog)
-        } else if lower == "pom.xml" || lower.ends_with(".pom") {
-            Some(Self::MavenPom)
-        } else {
-            None
+        if name == "gradle.properties" {
+            return Some(Self::GradleProperties);
+        }
+        if name == "pom.xml" {
+            return Some(Self::MavenPom);
+        }
+
+        let parts: Vec<&str> = name.rsplit('.').collect();
+        match parts.as_slice() {
+            ["java", _, ..] => Some(Self::Java),
+            ["kts", "gradle", _, ..] => Some(Self::GradleKotlin),
+            ["gradle", _, ..] => Some(Self::GradleGroovy),
+            ["toml", "versions", _, ..] => Some(Self::VersionCatalog),
+            ["pom", _, ..] => Some(Self::MavenPom),
+            _ => None,
         }
     }
 }

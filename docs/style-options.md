@@ -1,0 +1,91 @@
+# Style options
+
+Every setting below can be written in a configuration file, set through an environment variable, or set on the command line. [configuration.md](configuration.md) explains how those layers combine.
+
+- **Configuration files**: shared keys go at the top level. `java.*`, `gradle.*` and `maven.*` keys go in the `[java]`, `[gradle]` and `[maven]` tables.
+- **Environment**: the variable is `JAVA_FORMATTER_` followed by the key in upper case, with `.` and `-` replaced by `_`. For example, `java.final-locals` becomes `JAVA_FORMATTER_JAVA_FINAL_LOCALS=true`.
+- **Command line**: `--set key=value`, as many times as needed. A list is written as comma-separated values.
+
+`tests/docs.rs` checks that this page lists every setting the formatter knows.
+
+## Shared
+
+| Key | Default | Values | Effect |
+| --- | --- | --- | --- |
+| `indent-width` | `4` | 1–16 | Columns per indentation level. |
+| `continuation-width` | `8` | 0–32 | Extra columns for a wrapped line (arguments, operands, `extends` lists, chained calls). |
+| `use-tabs` | `false` | bool | Indent with tabs. One tab stands for `indent-width` columns. |
+| `max-width` | `120` | 20–1000 | Target line width. Text that cannot be broken (long literals, verbatim regions) may exceed it. |
+| `line-ending` | `auto` | `auto`, `lf`, `crlf` | Line endings to write. `auto` keeps the file's own, judged by its first line break. |
+| `max-blank-lines` | `1` | 0–10 | The most consecutive blank lines kept anywhere. |
+
+## Java
+
+| Key | Default | Values | Effect |
+| --- | --- | --- | --- |
+| `java.blank-lines-between-members` | `1` | 0–10 | Blank lines between methods, constructors, nested types and initializers. Blank lines are added as well as removed to reach this count. Consecutive fields keep up to `max-blank-lines` of their own. |
+| `java.blank-lines-after-class-header` | `0` | 0–10 | Blank lines after a type's opening brace. |
+| `java.blank-lines-before-class-end` | `0` | 0–10 | Blank lines before a type's closing brace. |
+| `java.binary-operator-position` | `end` | `end`, `start` | Whether a wrapped binary expression ends each line with the operator, or starts the next line with it. |
+| `java.paragraphs` | `true` | bool | Semantic statement paragraphs; see below. |
+| `java.final-locals` | `false` | bool | Adds `final` to local variables and enhanced-`for` variables that are initialised and never reassigned. |
+| `java.final-parameters` | `false` | bool | Adds `final` to parameters of methods and constructors with a body that never reassign them. |
+| `java.sort-modifiers` | `true` | bool | Orders modifiers as the JLS recommends: `public protected private abstract default static sealed non-sealed final transient volatile synchronized native strictfp`. Annotations stay in front. |
+| `java.sort-imports` | `true` | bool | Sorts imports into the groups of `java.import-layout`. |
+| `java.import-layout` | `["*", "", "javax.*", "java.*", "", "static *"]` | list | Import groups in order. Each entry is a prefix pattern, `static` marks static imports, and `""` separates groups with a blank line. An import goes to the longest matching pattern. |
+| `java.remove-unused-imports` | `true` | bool | Removes duplicate imports, and single-type imports whose simple name is not used in the code or mentioned in Javadoc. Wildcard, module and commented imports are always kept. |
+| `java.add-braces` | `false` | bool | Wraps the single-statement bodies of `if`, `else`, `for`, `while` and `do` in braces. |
+| `java.uppercase-long-suffix` | `true` | bool | Writes `10l` as `10L`. |
+| `java.indent-switch-cases` | `true` | bool | Indents `case` labels one level inside `switch`. |
+
+### Statement paragraphs
+
+With `java.paragraphs` on, a blank line goes between adjacent statements of different kinds. The kinds are:
+
+- local declarations
+- assertions: `assert` statements and calls whose name starts with `assert` or `verify`, or is `fail`
+- local classes, records and interfaces
+- everything else
+
+Within a run of declarations, a new paragraph starts at a declaration that reads two or more names bound earlier in the same paragraph. A declaration initialised with `new …` is set apart when the next declaration calls a method on it.
+
+```java
+int a = 5;
+int b = 5;
+
+int x = a + b;
+
+System.out.println(x);
+```
+
+The pass only ever adds blank lines; it never removes or reorders anything. It leaves alone:
+
+- statements already separated by a blank line or a comment
+- statements inside a formatter-off region
+
+## Gradle
+
+| Key | Default | Values | Effect |
+| --- | --- | --- | --- |
+| `gradle.sort-dependencies` | `false` | bool | Sorts each run of single-line declarations inside `dependencies {}` by configuration, then by coordinate. A blank line or a comment ends a run. |
+
+## Maven
+
+| Key | Default | Values | Effect |
+| --- | --- | --- | --- |
+| `maven.canonical-order` | `true` | bool | Reorders the children of `<project>` into Maven's recommended order. A comment travels with the element after it. Nothing under `<configuration>` is reordered. |
+| `maven.sort-dependencies` | `false` | bool | Sorts `<dependency>` elements within each run by `groupId`, then `artifactId`. It is off by default because classpath order can matter. |
+
+## Presets
+
+A preset sets several keys at once. It applies below the layer that names it, so the same file can still override what the preset sets. `preset = "google"` in a configuration file, `JAVA_FORMATTER_PRESET=google` and `--preset google` are equivalent.
+
+| Preset | Indent | Continuation | Width | Operators | Import layout |
+| --- | --- | --- | --- | --- | --- |
+| `intellij` (the defaults) | 4 | 8 | 120 | `end` | others, `javax.*`, `java.*`, then static imports |
+| `google` | 2 | 4 | 100 | `start` | static imports, then all others |
+| `aosp` | 4 | 8 | 100 | `start` | static, `android.*`, `androidx.*`, `com.android.*`, others, `java.*`, `javax.*` |
+
+## Regions left as written
+
+Code between `// @formatter:off` and `// @formatter:on`, or between `// java-formatter:off` and `// java-formatter:on`, is printed exactly as written. Both line and block comments work as markers. The region covers each whole declaration or statement it touches.

@@ -1,0 +1,39 @@
+---
+paths:
+  - "src/java/rewrite/**"
+  - "src/java/verify.rs"
+  - "src/java/format/decl.rs"
+---
+
+# Java rewrites and the safety check
+
+Each rewrite is planned from the CST before printing, toggled by its own `java.*` setting, and mirrored in `verify.rs`. A rewrite the verifier does not know about turns every changed file into `UnsafeFormat`.
+
+- **Imports** (`rewrite/imports.rs`). `ImportPlan` lists the sections of first-token indices.
+  - Sorting uses `java.import-layout` patterns, longest prefix first, with static and non-static imports matched separately.
+  - Exact duplicates are removed.
+  - With `remove-unused-imports`, a single-type import is dropped when its simple name appears in no identifier outside the package and import declarations, and in no word of a `/**` or `///` comment.
+  - Wildcard, module and commented imports are never removed. An import counts as commented when:
+    - it has a trailing or inner comment, or
+    - a comment sits directly above it, with no blank line between (`comment_directly_above`).
+  - Comments are placed as follows:
+    - Comments separated from the first import by a blank line are the file's import header, which stays at the top of the block (`header_comment_count`).
+    - The own-line comments of removed imports join that header.
+    - Every other comment travels with its import.
+  - All of this keeps removal idempotent whichever import sorts first.
+  - `in_place` mode applies when the imports are not one contiguous run of declarations, when anything other than a `package` declaration comes before them, or when any of them touches a formatter-off region, including a marker in a same-line trailing comment. In that mode:
+    - nothing is sorted, removed or moved
+    - each import prints where it stands, as an ordinary item
+    - gathering them into one block would carry imports across the other declarations or into and out of verbatim text
+  - The verifier compares imports as a set.
+- **Modifiers**. These are sorted into JLS order (`MODIFIER_ORDER` in `format/decl.rs`), with annotations kept in front. The verifier sorts modifiers before comparing.
+- **`final`** (`rewrite/finals.rs`).
+  - A candidate is any local in statement position that has an initializer, any enhanced-`for` variable, and, with `final-parameters`, any parameter of a method or constructor with a body.
+  - A candidate is rejected when its name is assigned (`=`, a compound assignment, `++`/`--`) anywhere in the enclosing member. Shadowing is deliberately ignored, which errs on the side of not adding `final`.
+  - `for (;;)` init variables, resources, catch parameters, pattern bindings and lambda parameters are never touched.
+  - Making a local `final` can turn it into a constant variable, so the javac differential only requires such fixtures to compile.
+  - When either `final` setting is on, the verifier drops every `final` modifier on both sides before comparing. It cannot tell a planned `final` from a stray one, so `finals::plan` alone decides where `final` may appear.
+- **Braces** (`java.add-braces`) are synthesized around single-statement bodies. The verifier unwraps single-statement blocks on both sides when it compares.
+- **Long suffix** `l` → `L`; the verifier uppercases the suffix on both sides.
+
+`verify::check` builds a canonical token stream for the input and for the output, compares them, compares the comment multisets, and reparses the output. It runs on every file, because it costs one extra lex and parse.

@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
 
-use super::schema::{SETTINGS, Value};
+use super::{
+    layers::{Layer, Resolved},
+    schema::{SETTINGS, Value},
+};
+use crate::error::Result;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineEnding {
@@ -68,6 +72,22 @@ impl Default for Style {
 }
 
 impl Style {
+    pub fn with_settings<'a>(
+        origin: &str,
+        settings: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self> {
+        let mut layer = Layer::new(origin);
+
+        for (key, value) in settings {
+            layer.set(key, value)?;
+        }
+
+        let mut resolved = Resolved::defaults();
+
+        resolved.apply(&layer);
+        Ok(Self::from_values(&resolved.values))
+    }
+
     pub fn from_values(values: &BTreeMap<&'static str, Value>) -> Self {
         let read = Reader(values);
 

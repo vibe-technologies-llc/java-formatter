@@ -1,0 +1,434 @@
+use std::{fs, path::Path};
+
+use assert_cmd::Command;
+use predicates::prelude::*;
+use tempfile::TempDir;
+
+const UNFORMATTED: &str = "class A {\n  void run() { int x=1; }\n}\n";
+const FORMATTED: &str = "class A {\n    void run() {\n        int x = 1;\n    }\n}\n";
+const LONG_LINE: &str =
+    "class A {\n    void run() {\n        call(alpha, bravo, charlie, delta);\n    }\n}\n";
+
+struct Sandbox {
+    dir: TempDir,
+}
+
+impl Sandbox {
+    fn new() -> Self {
+        Self {
+            dir: tempfile::tempdir().expect("a temporary directory"),
+        }
+    }
+
+    fn path(&self, relative: &str) -> std::path::PathBuf {
+        self.dir.path().join(relative)
+    }
+
+    fn write(&self, relative: &str, contents: &str) -> &Self {
+        let path = self.path(relative);
+
+        fs::create_dir_all(path.parent().expect("files have parents"))
+            .expect("the sandbox is writable");
+        fs::write(path, contents).expect("the sandbox is writable");
+        self
+    }
+
+    fn read(&self, relative: &str) -> String {
+        fs::read_to_string(self.path(relative)).expect("the file exists")
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::cargo_bin("java-formatter").expect("the binary is built");
+        let home = self.path("home");
+
+        command
+            .current_dir(self.dir.path())
+            .env_clear()
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .arg("--color")
+            .arg("never");
+        command
+    }
+}
+
+fn first_body_indent(text: &str) -> usize {
+    text.lines()
+        .nth(1)
+        .map_or(0, |line| line.len() - line.trim_start().len())
+}
+
+#[test]
+fn check_reports_files_that_would_change() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("A.java", UNFORMATTED)
+        .write("B.java", FORMATTED);
+
+    sandbox
+        .command()
+        .args(["--check", "."])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("Would reformat").and(predicate::str::contains("A.java")))
+        .stdout(predicate::str::contains("B.java").not());
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}
+
+#[test]
+fn check_passes_on_formatted_files() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("B.java", FORMATTED);
+
+    sandbox.command().arg("--check").assert().code(0);
+}
+
+#[test]
+fn diff_prints_a_unified_diff_without_writing() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", UNFORMATTED);
+
+    sandbox
+        .command()
+        .arg("--diff")
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("+        int x = 1;"));
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}
+
+#[test]
+fn write_mode_rewrites_files_in_place() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("src/A.java", UNFORMATTED);
+
+    sandbox.command().arg("src").assert().code(0);
+
+    assert_eq!(sandbox.read("src/A.java"), FORMATTED);
+}
+
+#[test]
+fn stdin_formats_to_stdout() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .command()
+        .args(["--stdin", "--stdin-filepath", "A.java"])
+        .write_stdin(UNFORMATTED)
+        .assert()
+        .code(0)
+        .stdout(FORMATTED);
+}
+
+#[test]
+fn syntax_errors_exit_with_two_and_leave_the_file() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("Broken.java", "class Broken { void f( }\n");
+
+    sandbox
+        .command()
+        .arg(".")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("Broken.java"));
+
+    assert_eq!(sandbox.read("Broken.java"), "class Broken { void f( }\n");
+}
+
+#[test]
+fn the_global_config_applies_everywhere() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(
+            "home/.config/java-formatter/config.toml",
+            "indent-width = 2\ncontinuation-width = 4\n",
+        )
+        .write("A.java", UNFORMATTED);
+
+    sandbox.command().arg(".").assert().code(0);
+
+    assert_eq!(first_body_indent(&sandbox.read("A.java")), 2);
+}
+
+#[test]
+fn nested_project_configs_layer_from_the_root_down() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(
+            "home/.config/java-formatter/config.toml",
+            "indent-width = 8\n",
+        )
+        .write("project/java-formatter.toml", "indent-width = 2\n")
+        .write("project/sub/.java-formatter.toml", "max-width = 30\n")
+        .write("project/sub/A.java", LONG_LINE);
+
+    sandbox.command().arg("project").assert().code(0);
+
+    let formatted = sandbox.read("project/sub/A.java");
+
+    assert_eq!(first_body_indent(&formatted), 2);
+    assert!(
+        formatted.lines().all(|line| line.len() <= 30),
+        "{formatted}"
+    );
+}
+
+#[test]
+fn root_stops_the_upward_search() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("java-formatter.toml", "indent-width = 8\n")
+        .write("project/java-formatter.toml", "root = true\n")
+        .write("project/A.java", UNFORMATTED);
+
+    sandbox.command().arg("project").assert().code(0);
+
+    assert_eq!(sandbox.read("project/A.java"), FORMATTED);
+}
+
+#[test]
+fn overrides_apply_to_matching_paths_only() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(
+            "java-formatter.toml",
+            "[[overrides]]\nfiles = [\"src/test/**\"]\nindent-width = 2\n",
+        )
+        .write("src/main/A.java", UNFORMATTED)
+        .write("src/test/A.java", UNFORMATTED);
+
+    sandbox.command().arg(".").assert().code(0);
+
+    assert_eq!(first_body_indent(&sandbox.read("src/main/A.java")), 4);
+    assert_eq!(first_body_indent(&sandbox.read("src/test/A.java")), 2);
+}
+
+#[test]
+fn editorconfig_sets_the_indentation() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(
+            ".editorconfig",
+            "root = true\n\n[*.java]\nindent_style = space\nindent_size = 3\n",
+        )
+        .write("A.java", UNFORMATTED);
+
+    sandbox.command().arg(".").assert().code(0);
+
+    assert_eq!(first_body_indent(&sandbox.read("A.java")), 3);
+}
+
+#[test]
+fn environment_beats_files_and_the_command_line_beats_both() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("java-formatter.toml", "indent-width = 2\n")
+        .write("A.java", UNFORMATTED);
+
+    sandbox
+        .command()
+        .env("JAVA_FORMATTER_INDENT_WIDTH", "3")
+        .arg(".")
+        .assert()
+        .code(0);
+
+    assert_eq!(first_body_indent(&sandbox.read("A.java")), 3);
+
+    sandbox
+        .command()
+        .env("JAVA_FORMATTER_INDENT_WIDTH", "3")
+        .args(["--set", "indent-width=5", "."])
+        .assert()
+        .code(0);
+
+    assert_eq!(first_body_indent(&sandbox.read("A.java")), 5);
+}
+
+#[test]
+fn no_config_ignores_every_file() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(
+            "home/.config/java-formatter/config.toml",
+            "indent-width = 2\n",
+        )
+        .write("java-formatter.toml", "indent-width = 3\n")
+        .write("A.java", UNFORMATTED);
+
+    sandbox
+        .command()
+        .args(["--no-config", "."])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("A.java"), FORMATTED);
+}
+
+#[test]
+fn print_config_names_where_each_value_came_from() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("java-formatter.toml", "[java]\nfinal-locals = true\n");
+
+    sandbox
+        .command()
+        .args(["--set", "max-width=100", "--print-config", "A.java"])
+        .assert()
+        .code(0)
+        .stdout(
+            predicate::str::contains("java.final-locals = true")
+                .and(predicate::str::contains("java-formatter.toml")),
+        )
+        .stdout(predicate::str::contains("max-width = 100  # command line"))
+        .stdout(predicate::str::contains("indent-width = 4  # default"));
+}
+
+#[test]
+fn unknown_settings_suggest_the_closest_key() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("java-formatter.toml", "[java]\nfinal-local = true\n")
+        .write("A.java", FORMATTED);
+
+    sandbox
+        .command()
+        .arg(".")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("did you mean `java.final-locals`"));
+}
+
+#[test]
+fn ignore_files_are_honoured_unless_disabled() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(".java-formatter-ignore", "generated/\n")
+        .write(".gitignore", "build/\n")
+        .write("generated/A.java", UNFORMATTED)
+        .write("build/A.java", UNFORMATTED)
+        .write("src/A.java", UNFORMATTED);
+
+    sandbox.command().arg(".").assert().code(0);
+
+    assert_eq!(sandbox.read("src/A.java"), FORMATTED);
+    assert_eq!(sandbox.read("generated/A.java"), UNFORMATTED);
+    assert_eq!(sandbox.read("build/A.java"), UNFORMATTED);
+
+    sandbox
+        .command()
+        .args(["--no-ignore", "."])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("generated/A.java"), FORMATTED);
+    assert_eq!(sandbox.read("build/A.java"), FORMATTED);
+}
+
+#[test]
+fn json_messages_carry_paths_and_statuses() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", UNFORMATTED);
+
+    sandbox
+        .command()
+        .args(["--check", "--message-format", "json", "."])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("\"status\":\"would-reformat\""));
+}
+
+#[test]
+fn build_files_are_formatted_alongside_java() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("build.gradle.kts", "plugins {\n`java-library`\n}\n")
+        .write(
+            "pom.xml",
+            "<project><modelVersion>4.0.0</modelVersion></project>\n",
+        );
+
+    sandbox.command().arg(".").assert().code(0);
+
+    assert_eq!(
+        sandbox.read("build.gradle.kts"),
+        "plugins {\n    `java-library`\n}\n"
+    );
+    assert!(
+        sandbox
+            .read("pom.xml")
+            .contains("\n    <modelVersion>4.0.0</modelVersion>\n")
+    );
+}
+
+#[test]
+fn parallel_and_serial_runs_produce_the_same_files() {
+    let serial = Sandbox::new();
+    let parallel = Sandbox::new();
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/java");
+
+    for entry in walkdir::WalkDir::new(&corpus)
+        .into_iter()
+        .filter_map(Result::ok)
+    {
+        if entry.file_type().is_file() && entry.path().extension().is_some_and(|ext| ext == "java")
+        {
+            let relative = entry
+                .path()
+                .strip_prefix(&corpus)
+                .expect("inside the corpus");
+            let text = fs::read_to_string(entry.path()).expect("fixtures are readable");
+            for copy in 0..8 {
+                let name = format!("copy{copy}/{}", relative.display());
+
+                serial.write(&name, &text);
+                parallel.write(&name, &text);
+            }
+        }
+    }
+
+    serial.command().args(["--jobs", "1", "."]).assert().code(0);
+    parallel
+        .command()
+        .args(["--jobs", "8", "."])
+        .assert()
+        .code(0);
+
+    for entry in walkdir::WalkDir::new(serial.dir.path())
+        .into_iter()
+        .filter_map(Result::ok)
+    {
+        if entry.file_type().is_file() {
+            let relative = entry
+                .path()
+                .strip_prefix(serial.dir.path())
+                .expect("inside the sandbox");
+            let other =
+                fs::read_to_string(parallel.dir.path().join(relative)).expect("the same tree");
+
+            assert_eq!(
+                fs::read_to_string(entry.path()).expect("readable"),
+                other,
+                "{}",
+                relative.display()
+            );
+        }
+    }
+}

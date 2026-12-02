@@ -1,0 +1,112 @@
+use std::path::PathBuf;
+
+use clap::{Parser, ValueEnum};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum MessageFormat {
+    Human,
+    Json,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum ColorChoice {
+    Auto,
+    Always,
+    Never,
+}
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "java-formatter",
+    version,
+    about = "Format Java sources, Gradle scripts and Maven POMs",
+    after_help = "Settings come from built-in defaults, a preset, the global config file, .editorconfig, every java-formatter.toml from the project root down to the file, --config-file, JAVA_FORMATTER_* variables and finally --preset/--set, each layer overriding the one before."
+)]
+pub struct Cli {
+    #[arg(value_name = "PATH", default_value = ".")]
+    pub paths: Vec<PathBuf>,
+
+    #[arg(
+        long,
+        conflicts_with = "diff",
+        help = "Report files that would change and exit 1, without writing"
+    )]
+    pub check: bool,
+
+    #[arg(
+        long,
+        help = "Print a unified diff of what would change and exit 1, without writing"
+    )]
+    pub diff: bool,
+
+    #[arg(
+        long,
+        help = "Read one file from standard input and write the result to standard output"
+    )]
+    pub stdin: bool,
+
+    #[arg(
+        long,
+        value_name = "PATH",
+        requires = "stdin",
+        help = "Path standard input stands for: picks the language and the configuration"
+    )]
+    pub stdin_filepath: Option<PathBuf>,
+
+    #[arg(
+        short,
+        long,
+        value_name = "N",
+        help = "Worker threads; defaults to the number of CPUs"
+    )]
+    pub jobs: Option<usize>,
+
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Apply this configuration file above every discovered one"
+    )]
+    pub config_file: Option<PathBuf>,
+
+    #[arg(
+        long,
+        help = "Ignore the global config, .editorconfig and project config files"
+    )]
+    pub no_config: bool,
+
+    #[arg(
+        long,
+        value_name = "NAME",
+        help = "Apply a preset on top of the configuration: intellij, google or aosp"
+    )]
+    pub preset: Option<String>,
+
+    #[arg(
+        long = "set",
+        value_name = "KEY=VALUE",
+        help = "Override one setting, e.g. --set java.final-locals=true"
+    )]
+    pub settings: Vec<String>,
+
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Print every setting that applies to FILE and where it came from"
+    )]
+    pub print_config: Option<PathBuf>,
+
+    #[arg(
+        long,
+        help = "Descend into files that .gitignore and .java-formatter-ignore exclude"
+    )]
+    pub no_ignore: bool,
+
+    #[arg(long, value_enum, default_value_t = MessageFormat::Human)]
+    pub message_format: MessageFormat,
+
+    #[arg(long, value_enum, default_value_t = ColorChoice::Auto)]
+    pub color: ColorChoice,
+
+    #[arg(short, long, help = "Print only errors")]
+    pub quiet: bool,
+}

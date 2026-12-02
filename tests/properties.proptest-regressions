@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1d1ed49f5edfac686648ea7dc9588062de0a0817463180335b2e1e2f5b3b4fd0 # shrinks to source = "package generated;\n\n\npublic class Generated {\npublic Object a() {\nfor (int a = 0; a < a; a++) int b = (int) \"rsc st g b\"; }\n}\n", index = 13
+cc 7f41f9edcb322e20dd2c8f01664cee62d6544712e3e2550ab2ea25e62a444da3 # shrinks to source = "package generated;\n\n\npublic class Generated {\npublic Object a() {\nwhile (a) { a(new int[] {/* a a a  */ /* aaaaaaa  */ value}); } // \n\n}\n}\n", index = 10

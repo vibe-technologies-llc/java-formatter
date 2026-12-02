@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo build:*)",
+      "Bash(cargo check:*)",
+      "Bash(cargo test:*)",
+      "Bash(cargo nextest run:*)",
+      "Bash(cargo clippy:*)",
+      "Bash(cargo bench:*)",
+      "Bash(cargo xtask:*)",
+      "Bash(cargo run:*)",
+      "Bash(cargo +nightly fuzz:*)",
+      "Bash(cargo fuzz:*)",
+      "Bash(rust-formatter:*)",
+      "Bash(target/release/java-formatter:*)",
+      "Bash(target/release/xtask:*)",
+      "Bash(javac:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git fetch:*)",
+      "Bash(git rev-list:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && cargo xtask no-comments >&2 || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

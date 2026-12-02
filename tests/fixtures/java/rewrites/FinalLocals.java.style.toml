@@ -1,0 +1,3 @@
+[java]
+final-locals = true
+final-parameters = true

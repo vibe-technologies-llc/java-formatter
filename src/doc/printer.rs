@@ -1,0 +1,519 @@
+use std::rc::Rc;
+
+use unicode_width::UnicodeWidthStr;
+
+use super::{Doc, IndentKind, LineKind};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrintOptions {
+    pub max_width: usize,
+    pub indent_width: usize,
+    pub continuation_width: usize,
+    pub use_tabs: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Break,
+    Flat,
+}
+
+#[derive(Debug, Default)]
+struct Indentation {
+    text: String,
+    width: usize,
+}
+
+#[derive(Clone)]
+struct Command<'a> {
+    indent: Rc<Indentation>,
+    mode: Mode,
+    doc: &'a Doc,
+    fill: &'a [Doc],
+}
+
+static NIL: Doc = Doc::Nil;
+
+impl<'a> Command<'a> {
+    fn new(indent: Rc<Indentation>, mode: Mode, doc: &'a Doc) -> Self {
+        Self {
+            indent,
+            mode,
+            doc,
+            fill: &[],
+        }
+    }
+
+    fn fill(indent: Rc<Indentation>, parts: &'a [Doc]) -> Self {
+        Self {
+            indent,
+            mode: Mode::Break,
+            doc: &NIL,
+            fill: parts,
+        }
+    }
+}
+
+pub fn print(doc: &Doc, options: &PrintOptions) -> String {
+    let mut printer = Printer {
+        options,
+        out: String::new(),
+        column: 0,
+        stack: vec![Command::new(
+            Rc::new(Indentation::default()),
+            Mode::Break,
+            doc,
+        )],
+        suffixes: Vec::new(),
+        remeasure: false,
+    };
+
+    printer.run();
+    printer.out
+}
+
+struct Printer<'a, 'o> {
+    options: &'o PrintOptions,
+    out: String,
+    column: usize,
+    stack: Vec<Command<'a>>,
+    suffixes: Vec<Command<'a>>,
+    remeasure: bool,
+}
+
+impl<'a> Printer<'a, '_> {
+    fn run(&mut self) {
+        loop {
+            let Some(command) = self.stack.pop() else {
+                if self.suffixes.is_empty() {
+                    break;
+                }
+
+                let pending: Vec<_> = self.suffixes.drain(..).rev().collect();
+
+                self.stack.extend(pending);
+                continue;
+            };
+
+            self.step(command);
+        }
+    }
+
+    fn step(&mut self, command: Command<'a>) {
+        let Command {
+            indent,
+            mode,
+            doc,
+            fill,
+        } = command;
+
+        if !fill.is_empty() {
+            self.fill(indent, fill);
+            return;
+        }
+        match doc {
+            Doc::Nil | Doc::BreakParent => {}
+            Doc::Text(text) => {
+                self.out.push_str(text);
+                self.column += text.width();
+            }
+            Doc::Verbatim(text) => {
+                self.out.push_str(text);
+                self.column = match text.rfind('\n') {
+                    Some(index) => text[index + 1..].width(),
+                    None => self.column + text.width(),
+                };
+                if text.contains('\n') {
+                    self.remeasure = true;
+                }
+            }
+            Doc::Concat(parts) => {
+                for part in parts.iter().rev() {
+                    self.stack.push(Command::new(indent.clone(), mode, part));
+                }
+            }
+            Doc::Indent(kind, inner) => {
+                let indent = self.deeper(&indent, *kind);
+
+                self.stack.push(Command::new(indent, mode, inner));
+            }
+            Doc::Isolate(inner) => self.stack.push(Command::new(indent, mode, inner)),
+            Doc::Group { contents, broken } => {
+                let chosen = if mode == Mode::Flat && !self.remeasure {
+                    if *broken { Mode::Break } else { Mode::Flat }
+                } else {
+                    self.remeasure = false;
+
+                    let width = self.available();
+                    let fits = !*broken && fits(Mode::Flat, contents, &self.stack, width);
+                    if fits { Mode::Flat } else { Mode::Break }
+                };
+
+                self.stack.push(Command::new(indent, chosen, contents));
+            }
+            Doc::Choice {
+                preferred,
+                fallback,
+            } => {
+                let width = self.available();
+                let doc = if mode == Mode::Flat || fits(Mode::Flat, preferred, &self.stack, width) {
+                    preferred
+                } else {
+                    fallback
+                };
+
+                self.stack.push(Command::new(indent, Mode::Break, doc));
+            }
+            Doc::IfBreak { broken, flat } => self.stack.push(Command::new(
+                indent,
+                mode,
+                if mode == Mode::Break { broken } else { flat },
+            )),
+            Doc::LineSuffix(inner) => self.suffixes.push(Command::new(indent, mode, inner)),
+            Doc::Fill(parts) if mode == Mode::Flat => {
+                for part in parts.iter().rev() {
+                    self.stack
+                        .push(Command::new(indent.clone(), Mode::Flat, part));
+                }
+            }
+            Doc::Fill(parts) => self.fill(indent, parts),
+            Doc::Line(kind) => self.line(indent, mode, *kind, doc),
+        }
+    }
+
+    fn fill(&mut self, indent: Rc<Indentation>, parts: &'a [Doc]) {
+        let Some((content, rest)) = parts.split_first() else {
+            return;
+        };
+        let width = self.available();
+
+        let content_mode = if fits(Mode::Flat, content, &[], width) {
+            Mode::Flat
+        } else {
+            Mode::Break
+        };
+        let Some((separator, after)) = rest.split_first() else {
+            self.stack.push(Command::new(indent, content_mode, content));
+            return;
+        };
+
+        let next_fits = after.first().is_some_and(|next| {
+            content_mode == Mode::Flat
+                && !next.forces_break()
+                && flat_width(content) + flat_width(separator) + flat_width(next) <= width
+        });
+        let separator_mode = if next_fits { Mode::Flat } else { Mode::Break };
+
+        self.stack.push(Command::fill(indent.clone(), after));
+        self.stack
+            .push(Command::new(indent.clone(), separator_mode, separator));
+        self.stack.push(Command::new(indent, content_mode, content));
+    }
+
+    fn line(&mut self, indent: Rc<Indentation>, mode: Mode, kind: LineKind, doc: &'a Doc) {
+        if kind == LineKind::AfterLineComment {
+            if self
+                .suffixes
+                .iter()
+                .any(|suffix| is_line_comment(suffix.doc))
+            {
+                self.line(indent, Mode::Break, LineKind::Fresh, &FRESH_LINE);
+            }
+            return;
+        }
+        if mode == Mode::Flat {
+            match kind {
+                LineKind::Soft => return,
+                LineKind::Space => {
+                    self.out.push(' ');
+                    self.column += 1;
+                    return;
+                }
+                LineKind::Hard | LineKind::Fresh | LineKind::AfterLineComment => {
+                    self.remeasure = true;
+                }
+            }
+        }
+
+        if kind == LineKind::Fresh && self.at_line_start() {
+            return;
+        }
+
+        if !self.suffixes.is_empty() {
+            self.trim_trailing_spaces();
+            self.stack.push(Command::new(indent, mode, doc));
+
+            let pending: Vec<_> = self.suffixes.drain(..).rev().collect();
+
+            self.stack.extend(pending);
+            return;
+        }
+
+        self.trim_trailing_spaces();
+        self.out.push('\n');
+        self.out.push_str(&indent.text);
+        self.column = indent.width;
+    }
+
+    fn trim_trailing_spaces(&mut self) {
+        let trimmed = self.out.trim_end_matches([' ', '\t']).len();
+
+        self.column -= self.out[trimmed..].width();
+        self.out.truncate(trimmed);
+    }
+
+    fn available(&self) -> usize {
+        let pending: usize = self
+            .suffixes
+            .iter()
+            .filter(|suffix| !is_line_comment(suffix.doc))
+            .map(|suffix| flat_width(suffix.doc))
+            .sum();
+        self.options
+            .max_width
+            .saturating_sub(self.column)
+            .saturating_sub(pending)
+    }
+
+    fn at_line_start(&self) -> bool {
+        let tail = self.out.rsplit('\n').next().unwrap_or("");
+        tail.chars().all(|ch| ch == ' ' || ch == '\t')
+    }
+
+    fn deeper(&self, indent: &Indentation, kind: IndentKind) -> Rc<Indentation> {
+        let columns = match kind {
+            IndentKind::Block => self.options.indent_width,
+            IndentKind::Continuation => self.options.continuation_width,
+        };
+        let added = if self.options.use_tabs {
+            let tabs = match kind {
+                IndentKind::Block => 1,
+                IndentKind::Continuation => {
+                    (columns / self.options.indent_width.max(1)).max(usize::from(columns > 0))
+                }
+            };
+            "\t".repeat(tabs)
+        } else {
+            " ".repeat(columns)
+        };
+
+        let width = if self.options.use_tabs {
+            added.len() * self.options.indent_width
+        } else {
+            columns
+        };
+
+        Rc::new(Indentation {
+            text: format!("{}{added}", indent.text),
+            width: indent.width + width,
+        })
+    }
+}
+
+fn fits(mode: Mode, doc: &Doc, rest: &[Command<'_>], width: usize) -> bool {
+    let mut remaining = isize::try_from(width).unwrap_or(isize::MAX);
+    let mut rest_index = rest.len();
+    let mut pending: Vec<(Mode, &Doc, bool)> = vec![(mode, doc, false)];
+
+    loop {
+        if remaining < 0 {
+            return false;
+        }
+
+        let (mode, doc, from_rest) = if let Some(next) = pending.pop() {
+            next
+        } else {
+            if rest_index == 0 {
+                return true;
+            }
+            rest_index -= 1;
+
+            let command = &rest[rest_index];
+
+            if !command.fill.is_empty() {
+                pending.extend(
+                    command
+                        .fill
+                        .iter()
+                        .rev()
+                        .map(|part| (Mode::Break, part, true)),
+                );
+                continue;
+            }
+            (command.mode, command.doc, true)
+        };
+
+        match doc {
+            Doc::Nil | Doc::BreakParent | Doc::Line(LineKind::AfterLineComment) => {}
+            Doc::Text(text) => remaining -= signed(text.width()),
+            Doc::Verbatim(text) => match text.split_once('\n') {
+                Some((first, _)) => return remaining - signed(first.width()) >= 0,
+                None => remaining -= signed(text.width()),
+            },
+            Doc::Concat(parts) | Doc::Fill(parts) => {
+                pending.extend(parts.iter().rev().map(|part| (mode, part, from_rest)));
+            }
+            Doc::Indent(_, inner) | Doc::Isolate(inner) => pending.push((mode, inner, from_rest)),
+            Doc::Group { contents, broken } => {
+                let mode = if *broken { Mode::Break } else { mode };
+
+                pending.push((mode, contents, from_rest));
+            }
+            Doc::IfBreak { broken, flat } => {
+                let chosen = if mode == Mode::Break { broken } else { flat };
+
+                pending.push((mode, chosen, from_rest));
+            }
+            Doc::LineSuffix(inner) => {
+                if !from_rest || !is_line_comment(inner) {
+                    remaining -= signed(flat_width(inner));
+                }
+            }
+            Doc::Choice {
+                preferred,
+                fallback,
+            } => {
+                let chosen = if mode == Mode::Flat {
+                    preferred
+                } else {
+                    fallback
+                };
+
+                pending.push((mode, chosen, from_rest));
+            }
+            Doc::Line(kind) => {
+                if mode == Mode::Break || matches!(kind, LineKind::Hard | LineKind::Fresh) {
+                    return true;
+                }
+                if *kind == LineKind::Space {
+                    remaining -= 1;
+                }
+            }
+        }
+    }
+}
+
+static FRESH_LINE: Doc = Doc::Line(LineKind::Fresh);
+
+fn flat_width(doc: &Doc) -> usize {
+    match doc {
+        Doc::Text(text) | Doc::Verbatim(text) => text.split('\n').next().unwrap_or("").width(),
+        Doc::Concat(parts) | Doc::Fill(parts) => parts.iter().map(flat_width).sum(),
+        Doc::Group { contents, .. }
+        | Doc::Indent(_, contents)
+        | Doc::Isolate(contents)
+        | Doc::LineSuffix(contents) => flat_width(contents),
+        Doc::IfBreak { flat, .. } => flat_width(flat),
+        Doc::Choice { preferred, .. } => flat_width(preferred),
+        Doc::Line(LineKind::Space) => 1,
+        Doc::Nil | Doc::BreakParent | Doc::Line(_) => 0,
+    }
+}
+
+fn is_line_comment(doc: &Doc) -> bool {
+    match doc {
+        Doc::Text(text) => text.trim_start().starts_with("//"),
+        Doc::Concat(parts) => parts
+            .iter()
+            .find(|part| !matches!(part, Doc::Text(text) if text.trim().is_empty()))
+            .is_some_and(is_line_comment),
+        _ => false,
+    }
+}
+
+fn signed(width: usize) -> isize {
+    isize::try_from(width).unwrap_or(isize::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options(max_width: usize) -> PrintOptions {
+        PrintOptions {
+            max_width,
+            indent_width: 4,
+            continuation_width: 8,
+            use_tabs: false,
+        }
+    }
+
+    fn call(name: &str, args: &[&str]) -> Doc {
+        let args = Doc::join(
+            &Doc::concat([Doc::text(","), Doc::line()]),
+            args.iter().map(|arg| Doc::text(*arg)),
+        );
+        Doc::group(Doc::concat([
+            Doc::text(name),
+            Doc::text("("),
+            Doc::continuation(Doc::concat([Doc::softline(), Doc::group(args)])),
+            Doc::text(")"),
+        ]))
+    }
+
+    #[test]
+    fn a_group_that_fits_stays_flat() {
+        let doc = call("foo", &["a", "b"]);
+
+        assert_eq!(print(&doc, &options(80)), "foo(a, b)");
+    }
+
+    #[test]
+    fn a_group_that_overflows_breaks_once() {
+        let short = call("someLongFunctionName", &["a", "b"]);
+        let doc = call("foo", &["alpha", "beta", "gamma"]);
+
+        assert_eq!(
+            print(&short, &options(20)),
+            "someLongFunctionName(\n        a, b)"
+        );
+        assert_eq!(
+            print(&doc, &options(12)),
+            "foo(\n        alpha,\n        beta,\n        gamma)"
+        );
+    }
+
+    #[test]
+    fn hard_lines_do_not_break_the_enclosing_group() {
+        let body = Doc::concat([
+            Doc::text("() -> {"),
+            Doc::indent(Doc::concat([Doc::hardline(), Doc::text("work();")])),
+            Doc::hardline(),
+            Doc::text("}"),
+        ]);
+        let hugged = Doc::concat([Doc::text("run("), body.clone(), Doc::text(")")]);
+        let expanded = Doc::group(Doc::concat([
+            Doc::text("run("),
+            Doc::continuation(Doc::concat([Doc::softline(), body])),
+            Doc::text(")"),
+        ]));
+
+        let doc = Doc::choice(hugged, expanded);
+
+        assert_eq!(print(&doc, &options(80)), "run(() -> {\n    work();\n})");
+        assert_eq!(
+            print(&doc, &options(10)),
+            "run(\n        () -> {\n            work();\n        })"
+        );
+    }
+
+    #[test]
+    fn line_suffixes_flush_before_the_next_newline() {
+        let doc = Doc::concat([
+            Doc::text("a;"),
+            Doc::line_suffix(Doc::text(" // note")),
+            Doc::BreakParent,
+            Doc::hardline(),
+            Doc::text("b;"),
+        ]);
+
+        assert_eq!(print(&doc, &options(80)), "a; // note\nb;");
+    }
+
+    #[test]
+    fn trailing_whitespace_is_trimmed() {
+        let doc = Doc::concat([Doc::text("a  "), Doc::hardline(), Doc::text("b")]);
+
+        assert_eq!(print(&doc, &options(80)), "a\nb");
+    }
+}

@@ -10,3 +10,4 @@ LICENSE text eol=lf
 
 tests/fixtures/encoding/** -text
 tests/expected/encoding/** -text
+tests/regressions/** -text

@@ -1,0 +1,130 @@
+#[path = "support/profiles.rs"]
+mod profiles;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use java_formatter::{
+    Error, Style,
+    java::{self, lexer::lex},
+};
+
+const CASES: &[&str] = &[
+    "//\nimport u;",
+    "/**//**/",
+    "//\n/**/",
+    "import s;/**/",
+    "{}\n//\n\nimport a;;",
+    "class A {} /* a */ /* b */",
+    "class A {}\n\n// a\n\n/* b */ /* c */",
+    "class A {} /* one */ /* two */",
+    "class A { void f() { x = o & g /*\n */\n; } }\n",
+    "/*java-formatter:off*/\n\nimport u;",
+    "// @formatter:off\nimport z.Gone;\n// @formatter:on\nimport a.B;\nclass X { B b; }\n",
+    "// c\nimport a.B;\nclass X {}\n",
+    "// c\n\nimport a.B;\nclass X {}\n",
+    "\"\"\"\n\\é",
+    "class A { String s = \"\\é\"; }\n",
+    "//w\n\nimport a.b;;\n// w\n\nimport a.b;",
+    "package p;\n\nimport a.Gone;\n\n// A comment\n\nimport a.Gone;\npackage q;\n",
+    "package p;\n\n/*\n * header\n */\n\nimport z.Unused;\nimport a.Used;\nclass A { Used u; }\n",
+    "class A { int[] a = {/* one */ /* two */ value}; }\n",
+    "class A { void f() { for (int i = 0; i < 1; i++) int b = (int) 1; } }\n",
+];
+
+fn styles() -> Vec<(&'static str, Style)> {
+    profiles::PROFILES
+        .iter()
+        .map(|(name, settings)| {
+            let style =
+                Style::with_settings(name, settings.iter().copied()).expect("profiles are valid");
+            (*name, style)
+        })
+        .collect()
+}
+
+fn inputs(target: &str) -> Vec<(PathBuf, Vec<u8>)> {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/regressions")
+        .join(target);
+    let mut inputs: Vec<(PathBuf, Vec<u8>)> = fs::read_dir(&directory)
+        .expect("the regression directory exists")
+        .map(|entry| {
+            let path = entry.expect("the regression directory is readable").path();
+            let bytes = fs::read(&path).expect("regression inputs are readable");
+            (path, bytes)
+        })
+        .collect();
+
+    inputs.sort();
+    inputs
+}
+
+fn check_stable(name: &str, style: &Style, source: &str, origin: &str) {
+    let path = Path::new("Regression.java");
+
+    let once = match java::format(source, style, path) {
+        Ok(once) => once,
+        Err(error @ Error::UnsafeFormat { .. }) => panic!("profile {name} on {origin}: {error}"),
+        Err(_) => return,
+    };
+    let twice = java::format(&once, style, path).unwrap_or_else(|error| {
+        panic!("profile {name} on {origin}: the output no longer formats: {error}")
+    });
+
+    assert_eq!(twice, once, "profile {name} is not idempotent on {origin}");
+}
+
+#[test]
+fn listed_cases_are_safe_and_idempotent_under_every_profile() {
+    for (name, style) in styles() {
+        for case in CASES {
+            check_stable(name, &style, case, &format!("{case:?}"));
+        }
+    }
+}
+
+#[test]
+fn fuzz_findings_for_java_format_stay_fixed() {
+    let styles = styles();
+
+    for (path, bytes) in inputs("java_format") {
+        let Some((&selector, rest)) = bytes.split_first() else {
+            continue;
+        };
+        let Ok(source) = std::str::from_utf8(rest) else {
+            continue;
+        };
+        let (name, style) = &styles[usize::from(selector) % styles.len()];
+
+        check_stable(name, style, source, &path.display().to_string());
+    }
+}
+
+#[test]
+fn fuzz_findings_for_java_lossless_stay_fixed() {
+    for (path, bytes) in inputs("java_lossless") {
+        let Ok(source) = std::str::from_utf8(&bytes) else {
+            continue;
+        };
+        let lexed = lex(source);
+
+        let rebuilt: String = lexed
+            .tokens
+            .iter()
+            .enumerate()
+            .flat_map(|(index, token)| {
+                lexed
+                    .leading_trivia(index)
+                    .iter()
+                    .map(|trivia| lexed.trivia_text(trivia))
+                    .chain(source.get(token.start as usize..token.end as usize))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+
+        assert_eq!(rebuilt, source, "lexing lost bytes of {}", path.display());
+    }
+}

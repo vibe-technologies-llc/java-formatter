@@ -1,1 +1,99 @@
-fn main() {}
+mod check;
+mod comments;
+mod corpus;
+mod error;
+mod fuzz;
+
+use std::{path::PathBuf, process::ExitCode};
+
+use clap::{Parser, Subcommand};
+
+use crate::error::Error;
+
+#[derive(Debug, Parser)]
+#[command(name = "xtask", about = "Development tasks for java-formatter")]
+struct Cli {
+    #[command(subcommand)]
+    task: Task,
+}
+
+#[derive(Debug, Subcommand)]
+enum Task {
+    #[command(about = "Run tests, clippy, rust-formatter --check and the comment check")]
+    Check,
+    #[command(about = "Fail on any comment in the repository's Rust sources")]
+    NoComments {
+        #[arg(value_name = "PATH")]
+        paths: Vec<PathBuf>,
+    },
+    #[command(
+        about = "Format every supported file under the given trees and report unsafe or unstable output"
+    )]
+    Corpus {
+        #[arg(value_name = "DIR", required = true)]
+        dirs: Vec<PathBuf>,
+        #[arg(
+            long,
+            value_name = "NAME",
+            default_value = "all",
+            help = "A style profile from tests/support/profiles.rs, or all"
+        )]
+        profile: String,
+        #[arg(long, value_name = "DIR", default_value = "corpus-failures")]
+        out: PathBuf,
+    },
+    #[command(about = "Run every fuzz target, seeding each corpus from the test fixtures")]
+    Fuzz {
+        #[arg(long, default_value_t = 60)]
+        seconds: u64,
+        #[arg(long, value_name = "NAME", help = "Run only this target")]
+        target: Option<String>,
+    },
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let root = workspace_root();
+
+    let outcome = match cli.task {
+        Task::Check => check::run(&root),
+        Task::NoComments { paths } => comments::run(&root, &paths),
+        Task::Corpus { dirs, profile, out } => corpus::run(&dirs, &profile, &out),
+        Task::Fuzz { seconds, target } => fuzz::run(&root, seconds, target.as_deref()),
+    };
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    manifest.parent().map_or(manifest.clone(), PathBuf::from)
+}
+
+fn run_command(command: &mut std::process::Command) -> Result<(), Error> {
+    let program = command.get_program().to_string_lossy().into_owned();
+
+    eprintln!(
+        "$ {program} {}",
+        command
+            .get_args()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+
+    let status = command.status().map_err(|source| Error::Spawn {
+        program: program.clone(),
+        source,
+    })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::CommandFailed { program, status })
+    }
+}

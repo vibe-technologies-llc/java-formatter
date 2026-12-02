@@ -1,0 +1,47 @@
+apply plugin:'java'
+
+def versionPattern = /(\d+)\.(\d+)\.(\d+)(-[A-Za-z0-9.]+)?/
+def windowsPath = $/C:\tools\${project.name}\bin/$
+def half = version.size() / 2
+def banner = """\
+    ${project.name} ${version}
+      built with { braces } inside
+"""
+def literal = '''no ${interpolation} here
+   and a second line'''
+
+task printInfo {
+    doLast {
+        println "Project: ${project.name} (${project.version})"
+        println "Map: ${[a: 1, b: [c: 2]].collect { k, v -> "$k=$v" }.join(', ')}"
+        if (version ==~ versionPattern) {
+            println 'release'
+        } else {
+            println 'snapshot'
+        }
+    }
+}
+
+// @formatter:off
+def matrix = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+]
+// @formatter:on
+
+task copyDocs(type: Copy,
+        dependsOn: printInfo) {
+    from 'src/docs'
+    into "$buildDir/docs"
+    filter { line -> line.replaceAll(/@VERSION@/, version) }
+}
+
+/*
+ * Legacy block comment
+ *    with odd alignment
+ */
+ext {
+    isCi = System.getenv('CI') != null
+    buildTime = new Date().format('yyyy-MM-dd')
+}

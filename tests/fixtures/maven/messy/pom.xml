@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+<modelVersion>4.0.0</modelVersion>
+        <parent>
+<groupId>com.example</groupId>
+<artifactId>sample-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+            <relativePath>../pom.xml</relativePath>
+        </parent>
+<artifactId>sample-web</artifactId>   
+<dependencies>
+<dependency>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+	<dependency>
+		<groupId>com.example</groupId>
+		<artifactId>sample-core</artifactId>
+		<version>${project.version}</version>
+	</dependency>
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope>
+        <exclusions><exclusion><groupId>org.junit.vintage</groupId><artifactId>junit-vintage-engine</artifactId></exclusion></exclusions>
+      </dependency>
+</dependencies>
+
+
+
+<build>  	
+<finalName>   sample-web   </finalName>
+<plugins>
+<plugin>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-maven-plugin</artifactId>
+<configuration>
+<layers><enabled>true</enabled></layers>
+<image><name>example/${project.artifactId}:${project.version}</name></image>
+</configuration>
+<executions>
+<execution>
+<goals>
+<goal>repackage</goal>
+</goals>
+</execution>
+</executions>
+</plugin>
+</plugins>
+</build>
+<name>Sample Web</name>
+  </project>

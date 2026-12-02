@@ -24,6 +24,21 @@ impl std::fmt::Display for UnsafeReason {
 }
 
 #[derive(Debug, Error)]
+pub enum TomlParseError {
+    #[error("{0}")]
+    Rejected(toml::de::Error),
+    #[error("{0}")]
+    Unreadable(toml_edit::TomlError),
+}
+
+pub fn parse_toml_document(
+    text: &str,
+) -> std::result::Result<toml_edit::DocumentMut, TomlParseError> {
+    toml::de::DeTable::parse(text).map_err(TomlParseError::Rejected)?;
+    text.parse().map_err(TomlParseError::Unreadable)
+}
+
+#[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum Error {
     #[error("{path}: {source}")]
@@ -44,7 +59,7 @@ pub enum Error {
     #[error("{origin}: {source}")]
     ConfigSyntax {
         origin: String,
-        source: toml_edit::TomlError,
+        source: TomlParseError,
     },
 
     #[error("{origin}: unknown setting `{key}`{}", suggestion.map_or_else(String::new, |s| format!(", did you mean `{s}`?")))]
@@ -104,10 +119,17 @@ pub enum Error {
     #[error("{path}: unterminated literal starting at line {line}")]
     UnterminatedLiteral { path: PathBuf, line: usize },
 
+    #[error("{path}: nesting deeper than {limit} levels at line {line}")]
+    NestingTooDeep {
+        path: PathBuf,
+        line: usize,
+        limit: usize,
+    },
+
     #[error("{path}: {source}")]
     TomlSyntax {
         path: PathBuf,
-        source: toml_edit::TomlError,
+        source: TomlParseError,
     },
 
     #[error(transparent)]
@@ -143,6 +165,7 @@ impl Error {
             Self::XmlSyntax { .. } => "xml-syntax",
             Self::UnbalancedDelimiter { .. } => "unbalanced-delimiter",
             Self::UnterminatedLiteral { .. } => "unterminated-literal",
+            Self::NestingTooDeep { .. } => "nesting-too-deep",
             Self::TomlSyntax { .. } => "toml-syntax",
             Self::Walk(_) => "walk",
             Self::ThreadPool(_) => "thread-pool",

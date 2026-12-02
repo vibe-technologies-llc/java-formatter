@@ -1,0 +1,360 @@
+use std::{
+    fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+};
+
+use anstream::{AutoStream, ColorChoice as StreamChoice};
+use anstyle::{AnsiColor, Style as Paint};
+use parking_lot::Mutex;
+use rayon::prelude::*;
+
+use crate::{
+    FileKind,
+    cli::{Cli, ColorChoice, MessageFormat},
+    config::{Layer, Options, Resolver},
+    error::{Error, Result},
+    format_file,
+};
+
+pub const IGNORE_FILE: &str = ".java-formatter-ignore";
+const STACK_SIZE: usize = 256 * 1024 * 1024;
+const DEFAULT_STDIN_PATH: &str = "Stdin.java";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Write,
+    Check,
+    Diff,
+}
+
+#[derive(Debug)]
+enum Change {
+    Unchanged,
+    Changed { original: String, formatted: String },
+}
+
+#[derive(Debug, Default)]
+pub struct Summary {
+    pub changed: usize,
+    pub errors: usize,
+}
+
+impl Summary {
+    pub fn exit_code(&self, reporting: bool) -> i32 {
+        if self.errors > 0 {
+            2
+        } else {
+            i32::from(reporting && self.changed > 0)
+        }
+    }
+}
+
+pub fn run(cli: &Cli) -> i32 {
+    let mut out = AutoStream::new(io::stdout(), stream_choice(cli.color));
+    let mut err = AutoStream::new(io::stderr(), stream_choice(cli.color));
+
+    match execute(cli, &mut out, &mut err) {
+        Ok(code) => code,
+        Err(error) => {
+            report_error(&mut err, cli.message_format, &error);
+            2
+        }
+    }
+}
+
+fn stream_choice(choice: ColorChoice) -> StreamChoice {
+    match choice {
+        ColorChoice::Auto => StreamChoice::Auto,
+        ColorChoice::Always => StreamChoice::Always,
+        ColorChoice::Never => StreamChoice::Never,
+    }
+}
+
+fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32> {
+    let resolver = Resolver::new(options(cli)?)?;
+
+    if let Some(file) = &cli.print_config {
+        let settings = resolver.resolve(file)?;
+
+        out.write_all(settings.render().as_bytes())
+            .map_err(Error::Stdout)?;
+        return Ok(0);
+    }
+
+    let mode = if cli.check {
+        Mode::Check
+    } else if cli.diff {
+        Mode::Diff
+    } else {
+        Mode::Write
+    };
+
+    if cli.stdin {
+        return stdin(cli, &resolver, mode, out);
+    }
+
+    let files = collect(&cli.paths, cli.no_ignore)?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(cli.jobs.unwrap_or(0))
+        .stack_size(STACK_SIZE)
+        .build()?;
+
+    let outcomes: Vec<(PathBuf, Result<Change>)> = pool.install(|| {
+        files
+            .par_iter()
+            .map(|path| (path.clone(), process(path, &resolver, mode)))
+            .collect()
+    });
+
+    let mut summary = Summary::default();
+
+    for (path, outcome) in outcomes {
+        match outcome {
+            Ok(Change::Unchanged) => report_status(out, cli, &path, "unchanged")?,
+            Ok(Change::Changed {
+                original,
+                formatted,
+            }) => {
+                summary.changed += 1;
+                match mode {
+                    Mode::Diff => print_diff(out, cli, &path, &original, &formatted)?,
+                    Mode::Check => report_status(out, cli, &path, "would-reformat")?,
+                    Mode::Write => report_status(out, cli, &path, "reformatted")?,
+                }
+            }
+            Err(error) => {
+                summary.errors += 1;
+                report_error(err, cli.message_format, &error);
+            }
+        }
+    }
+    Ok(summary.exit_code(mode != Mode::Write))
+}
+
+fn options(cli: &Cli) -> Result<Options> {
+    let mut layer = Layer::new("command line");
+
+    if let Some(preset) = &cli.preset {
+        layer.set("preset", preset)?;
+    }
+    for argument in &cli.settings {
+        let (key, value) = argument
+            .split_once('=')
+            .ok_or_else(|| Error::MalformedSetArgument {
+                argument: argument.clone(),
+            })?;
+
+        layer.set(key.trim(), value)?;
+    }
+    Options::from_process(cli.no_config, cli.config_file.clone(), layer)
+}
+
+fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Result<i32> {
+    let mut source = String::new();
+
+    io::stdin()
+        .read_to_string(&mut source)
+        .map_err(Error::Stdin)?;
+
+    let path = cli
+        .stdin_filepath
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_STDIN_PATH));
+    let kind = FileKind::detect(&path).unwrap_or(FileKind::Java);
+    let style = resolver.style(&path)?;
+
+    let formatted = format_file(kind, &source, &style, &path)?;
+    let changed = formatted != source;
+
+    match mode {
+        Mode::Write => out.write_all(formatted.as_bytes()).map_err(Error::Stdout)?,
+        Mode::Diff if changed => print_diff(out, cli, &path, &source, &formatted)?,
+        Mode::Diff | Mode::Check => {}
+    }
+    Ok(i32::from(changed && mode != Mode::Write))
+}
+
+pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
+    let mut explicit = Vec::new();
+    let mut roots = Vec::new();
+
+    for path in paths {
+        if path.is_file() {
+            if FileKind::detect(path).is_none() {
+                return Err(Error::UnsupportedFile { path: path.clone() });
+            }
+            explicit.push(path.clone());
+        } else if path.is_dir() {
+            roots.push(path.clone());
+        } else {
+            return Err(Error::io(
+                path,
+                io::Error::new(io::ErrorKind::NotFound, "no such file or directory"),
+            ));
+        }
+    }
+
+    let found = Mutex::new(Vec::new());
+    let failure: Mutex<Option<ignore::Error>> = Mutex::new(None);
+
+    if let Some((first, rest)) = roots.split_first() {
+        let mut builder = ignore::WalkBuilder::new(first);
+
+        for root in rest {
+            builder.add(root);
+        }
+        if !no_ignore {
+            builder.add_custom_ignore_filename(IGNORE_FILE);
+        }
+        builder
+            .git_ignore(!no_ignore)
+            .git_global(!no_ignore)
+            .git_exclude(!no_ignore)
+            .ignore(!no_ignore)
+            .require_git(false);
+        builder.build_parallel().run(|| {
+            Box::new(|entry| {
+                match entry {
+                    Ok(entry) => {
+                        let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+                        if is_file && FileKind::detect(entry.path()).is_some() {
+                            found.lock().push(entry.into_path());
+                        }
+                    }
+                    Err(error) => {
+                        failure.lock().get_or_insert(error);
+                    }
+                }
+                ignore::WalkState::Continue
+            })
+        });
+    }
+    if let Some(error) = failure.into_inner() {
+        return Err(error.into());
+    }
+
+    let mut files = found.into_inner();
+
+    files.extend(explicit);
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
+
+fn process(path: &Path, resolver: &Resolver, mode: Mode) -> Result<Change> {
+    let bytes = fs::read(path).map_err(|source| Error::io(path, source))?;
+    let original = String::from_utf8(bytes).map_err(|_| Error::InvalidUtf8 {
+        path: path.to_path_buf(),
+    })?;
+    let kind = FileKind::detect(path).ok_or_else(|| Error::UnsupportedFile {
+        path: path.to_path_buf(),
+    })?;
+    let style = resolver.style(path)?;
+
+    let formatted = format_file(kind, &original, &style, path)?;
+
+    if formatted == original {
+        return Ok(Change::Unchanged);
+    }
+    if mode == Mode::Write {
+        write_atomically(path, &formatted)?;
+    }
+    Ok(Change::Changed {
+        original,
+        formatted,
+    })
+}
+
+fn write_atomically(path: &Path, contents: &str) -> Result<()> {
+    let dir = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let permissions = fs::metadata(path)
+        .map_err(|source| Error::io(path, source))?
+        .permissions();
+    let mut temp = tempfile::NamedTempFile::new_in(dir).map_err(|source| Error::io(dir, source))?;
+
+    temp.write_all(contents.as_bytes())
+        .map_err(|source| Error::io(temp.path(), source))?;
+    fs::set_permissions(temp.path(), permissions).map_err(|source| Error::io(path, source))?;
+    temp.persist(path)
+        .map_err(|error| Error::io(path, error.error))?;
+    Ok(())
+}
+
+fn report_status(out: &mut impl Write, cli: &Cli, path: &Path, status: &str) -> Result<()> {
+    if cli.message_format == MessageFormat::Json {
+        let line = serde_json::json!({ "path": path, "status": status });
+
+        writeln!(out, "{line}").map_err(Error::Stdout)?;
+        return Ok(());
+    }
+    if cli.quiet || status == "unchanged" {
+        return Ok(());
+    }
+
+    let label = match status {
+        "would-reformat" => "Would reformat",
+        _ => "Reformatted",
+    };
+    writeln!(out, "{label}: {}", path.display()).map_err(Error::Stdout)
+}
+
+fn print_diff(
+    out: &mut impl Write,
+    cli: &Cli,
+    path: &Path,
+    original: &str,
+    formatted: &str,
+) -> Result<()> {
+    let name = path.display().to_string();
+    let diff = similar::TextDiff::from_lines(original, formatted);
+
+    let rendered = diff
+        .unified_diff()
+        .context_radius(3)
+        .header(&name, &name)
+        .to_string();
+
+    if cli.message_format == MessageFormat::Json {
+        let line =
+            serde_json::json!({ "path": path, "status": "would-reformat", "diff": rendered });
+
+        writeln!(out, "{line}").map_err(Error::Stdout)?;
+        return Ok(());
+    }
+
+    let removed = Paint::new().fg_color(Some(AnsiColor::Red.into()));
+    let added = Paint::new().fg_color(Some(AnsiColor::Green.into()));
+    let hunk = Paint::new().fg_color(Some(AnsiColor::Cyan.into()));
+
+    for line in rendered.lines() {
+        let paint = if line.starts_with("---") || line.starts_with("+++") {
+            Paint::new().bold()
+        } else if line.starts_with('-') {
+            removed
+        } else if line.starts_with('+') {
+            added
+        } else if line.starts_with("@@") {
+            hunk
+        } else {
+            Paint::new()
+        };
+
+        writeln!(out, "{paint}{line}{paint:#}").map_err(Error::Stdout)?;
+    }
+    Ok(())
+}
+
+fn report_error(err: &mut impl Write, format: MessageFormat, error: &Error) {
+    let written = if format == MessageFormat::Json {
+        let line = serde_json::json!({ "status": "error", "code": error.code(), "message": error.to_string() });
+        writeln!(err, "{line}")
+    } else {
+        let paint = Paint::new().bold().fg_color(Some(AnsiColor::Red.into()));
+        writeln!(err, "{paint}error{paint:#}: {error}")
+    };
+    let _ = written;
+}

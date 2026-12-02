@@ -1,0 +1,52 @@
+[package]
+name = "java-formatter-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+java-formatter.path = ".."
+libfuzzer-sys = "0.4.13"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[[bin]]
+name = "java_lossless"
+path = "fuzz_targets/java_lossless.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "java_format"
+path = "fuzz_targets/java_format.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_parse"
+path = "fuzz_targets/config_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gradle_format"
+path = "fuzz_targets/gradle_format.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pom_format"
+path = "fuzz_targets/pom_format.rs"
+test = false
+doc = false
+bench = false

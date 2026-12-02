@@ -1,0 +1,5 @@
+use-tabs = true
+max-width = 400
+
+[maven]
+canonical-order = false

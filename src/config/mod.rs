@@ -13,12 +13,12 @@ use std::{
 
 use parking_lot::Mutex;
 
+use self::{editorconfig::EditorConfig, layers::env_layer};
 pub use self::{
     layers::{ConfigFile, Layer, Resolved},
     presets::Preset,
     style::{GradleStyle, JavaStyle, LineEnding, MavenStyle, OperatorPosition, Style},
 };
-use self::{editorconfig::EditorConfig, layers::env_layer};
 use crate::error::{Error, Result};
 
 pub const CONFIG_NAMES: [&str; 2] = ["java-formatter.toml", ".java-formatter.toml"];
@@ -34,11 +34,7 @@ pub struct Options {
 }
 
 impl Options {
-    pub fn from_process(
-        no_config: bool,
-        config_file: Option<PathBuf>,
-        cli: Layer,
-    ) -> Result<Self> {
+    pub fn from_process(no_config: bool, config_file: Option<PathBuf>, cli: Layer) -> Result<Self> {
         Ok(Self {
             no_config,
             config_file,
@@ -53,6 +49,7 @@ pub fn global_config_path(lookup: impl Fn(&str) -> Option<PathBuf>) -> Option<Pa
     if let Some(path) = lookup("JAVA_FORMATTER_CONFIG") {
         return Some(path);
     }
+
     let base = lookup("XDG_CONFIG_HOME")
         .filter(|path| path.is_absolute())
         .or_else(|| lookup("HOME").map(|home| home.join(".config")))?;
@@ -106,6 +103,7 @@ impl Resolver {
             }
 
             let mut editor = Layer::new(EDITORCONFIG);
+
             for config in self.editor_chain(dir).iter() {
                 config.values_for(&file, &mut editor.values);
             }
@@ -150,10 +148,14 @@ impl Resolver {
             (_, Some(parent)) => self.project_chain(parent)?.as_ref().clone(),
             (_, None) => Vec::new(),
         };
+
         chain.extend(own.map(Arc::new));
 
         let chain = Arc::new(chain);
-        self.projects.lock().insert(dir.to_path_buf(), chain.clone());
+
+        self.projects
+            .lock()
+            .insert(dir.to_path_buf(), chain.clone());
         Ok(chain)
     }
 
@@ -172,9 +174,11 @@ impl Resolver {
             (_, Some(parent)) => self.editor_chain(parent).as_ref().clone(),
             (_, None) => Vec::new(),
         };
+
         chain.extend(own.map(Arc::new));
 
         let chain = Arc::new(chain);
+
         self.editors.lock().insert(dir.to_path_buf(), chain.clone());
         chain
     }

@@ -1,0 +1,48 @@
+# java-formatter
+
+A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, and `fuzz/`, which is its own workspace.
+
+## Pipeline
+
+- **Java:** `java::lexer` → `java::parser` (a lossless CST) → `java::rewrite` (import plan, `final` plan, paragraphs) → `java::format` (CST to `doc::Doc`) → `doc::printer` (fits the width) → `java::verify` (safety check).
+- **Other files:** `gradle/` and `maven/` format line- and tree-wise.
+- **Entry points:** `format_file` in `src/lib.rs` handles BOM and line endings and dispatches by `FileKind`. `runner` walks the tree and formats files in parallel.
+
+## Invariants
+
+- Lexing is lossless: tokens plus trivia rebuild the input byte for byte.
+- Output is safe. The formatted output reparses, its token stream equals the input's after the enabled rewrites, and its comments are the same multiset. Anything else is `Error::UnsafeFormat`, and the file is left alone.
+- Formatting is idempotent under every profile in `tests/support/profiles.rs`.
+- There are no comments in any Rust source. `cargo xtask no-comments` enforces this, and a PostToolUse hook runs it after every edit.
+- Rust is formatted with `rust-formatter`, never `cargo fmt`.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `cargo nextest run` | All tests except the javac differential |
+| `cargo nextest run --run-ignored only` | The javac differential (`tests/javac_tests.rs`) |
+| `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, `rust-formatter --check`, no-comments |
+| `cargo xtask corpus <dirs…> [--profile NAME]` | Format real trees under every profile; failures go to `corpus-failures/` |
+| `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` |
+| `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate `tests/expected` |
+| `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |
+
+## Rules
+
+| File | Covers |
+| --- | --- |
+| `.claude/rules/code-style.md` | Rust style, dependencies, the no-comments check |
+| `.claude/rules/errors.md` | The error enum and exit codes |
+| `.claude/rules/java-syntax.md` | Lexer, CST and parser |
+| `.claude/rules/java-printing.md` | Doc IR, printer, layout and comment placement |
+| `.claude/rules/java-rewrites.md` | Imports, modifiers, `final`, braces, literals, and the verifier |
+| `.claude/rules/paragraphs.md` | Semantic statement paragraphs |
+| `.claude/rules/build-files.md` | Gradle, properties, version catalogs and POMs |
+| `.claude/rules/configuration.md` | Settings, layers, presets and migrations |
+| `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
+| `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |
+
+User-facing documentation is in `README.md`, `docs/configuration.md` and `docs/style-options.md`.
+
+Open work is in `docs/ROADMAP.md`, which indexes `docs/FEATURES.md` and `docs/TESTING.md`. Read it before starting new work. A change that implements an entry deletes it.

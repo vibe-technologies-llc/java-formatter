@@ -1,0 +1,6 @@
+use-tabs = true
+max-width = 80
+
+[java]
+binary-operator-position = "start"
+indent-switch-cases = false

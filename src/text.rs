@@ -32,6 +32,7 @@ impl Decoded {
         };
 
         let mut out = String::with_capacity(formatted.len() + 8);
+
         if self.bom {
             out.push(BOM);
         }
@@ -57,6 +58,9 @@ mod tests {
             decoded.encode(&decoded.body, LineEnding::Auto),
             "\u{feff}a\r\nb\r\n"
         );
-        assert_eq!(decoded.encode(&decoded.body, LineEnding::Lf), "\u{feff}a\nb\n");
+        assert_eq!(
+            decoded.encode(&decoded.body, LineEnding::Lf),
+            "\u{feff}a\nb\n"
+        );
     }
 }

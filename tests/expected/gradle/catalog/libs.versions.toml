@@ -1,0 +1,33 @@
+# Version catalog for the sample project.
+# See https://docs.gradle.org/current/userguide/platforms.html
+
+[versions]
+agp = "8.7.3" # keep in sync with Android Studio
+androidxJunit = "1.2.1"
+# Compose is managed by the BOM
+composeBom = "2024.12.01"
+coreKtx = "1.15.0"
+junit = "4.13.2"
+kotlin = "2.1.0"
+
+[libraries]
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
+androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
+# UI toolkit
+androidx-ui = { group = "androidx.compose.ui", name = "ui" }
+guava = { module = "com.google.guava:guava", version = { strictly = "[33.0, 34.0[", prefer = "33.3.1-jre" } }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+
+[bundles]
+compose = ["androidx-ui", "androidx-material3"]
+testing = [
+    "junit", # unit tests
+    # instrumented tests
+    "androidx-junit",
+]

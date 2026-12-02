@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    fmt::Write as _,
     path::{Path, PathBuf},
 };
 
@@ -10,7 +11,7 @@ use super::{
     presets::Preset,
     schema::{FILE_KEYS, Kind, SECTIONS, SETTINGS, Value, env_var, setting, suggest},
 };
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, parse_toml_document};
 
 #[derive(Clone, Debug, Default)]
 pub struct Layer {
@@ -37,11 +38,13 @@ impl Layer {
             self.preset = Some(parse_preset(&self.origin, raw)?);
             return Ok(());
         }
+
         let setting = known(&self.origin, key)?;
         let value = setting
             .kind
             .parse_str(raw)
             .ok_or_else(|| invalid(&self.origin, setting.key, &setting.kind, raw))?;
+
         self.values.push((setting.key, value));
         Ok(())
     }
@@ -65,11 +68,12 @@ pub struct ConfigFile {
 impl ConfigFile {
     pub fn parse(path: &Path, text: &str) -> Result<Self> {
         let origin = path.display().to_string();
-        let document: DocumentMut = text.parse().map_err(|source| Error::ConfigSyntax {
-            origin: origin.clone(),
-            source,
-        })?;
-        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let document: DocumentMut =
+            parse_toml_document(text).map_err(|source| Error::ConfigSyntax {
+                origin: origin.clone(),
+                source,
+            })?;
+        let dir = path.parent().map_or_default(Path::to_path_buf);
 
         let mut root = false;
         let mut overrides = Vec::new();
@@ -83,9 +87,9 @@ impl ConfigFile {
                         .ok_or_else(|| invalid(&origin, "root", &Kind::Bool, &render(item)))?;
                 }
                 "overrides" => {
-                    let tables = item.as_array_of_tables().ok_or_else(|| {
-                        invalid(&origin, "overrides", &Kind::List, &render(item))
-                    })?;
+                    let tables = item
+                        .as_array_of_tables()
+                        .ok_or_else(|| invalid(&origin, "overrides", &Kind::List, &render(item)))?;
                     for (index, table) in tables.iter().enumerate() {
                         overrides.push(parse_override(&origin, index, table)?);
                     }
@@ -171,12 +175,15 @@ pub fn glob(origin: &str, pattern: &str) -> Result<globset::Glob> {
 
 fn read_entry(layer: &mut Layer, section: &str, key: &str, item: &Item) -> Result<()> {
     if section.is_empty() && SECTIONS.contains(&key) {
-        let table = item.as_table_like().ok_or_else(|| Error::InvalidSettingValue {
-            origin: layer.origin.clone(),
-            key: key.to_owned(),
-            expected: "a table".to_owned(),
-            found: render(item),
-        })?;
+        let table = item
+            .as_table_like()
+            .ok_or_else(|| Error::InvalidSettingValue {
+                origin: layer.origin.clone(),
+                key: key.to_owned(),
+                expected: "a table".to_owned(),
+                found: render(item),
+            })?;
+
         for (inner, value) in table.iter() {
             read_entry(layer, key, inner, value)?;
         }
@@ -190,6 +197,7 @@ fn read_entry(layer: &mut Layer, section: &str, key: &str, item: &Item) -> Resul
             expected: "a preset name".to_owned(),
             found: render(item),
         })?;
+
         layer.preset = Some(parse_preset(&layer.origin, name)?);
         return Ok(());
     }
@@ -209,6 +217,7 @@ fn read_entry(layer: &mut Layer, section: &str, key: &str, item: &Item) -> Resul
     };
     let setting = known(&layer.origin, &qualified)?;
     let value = from_toml(&layer.origin, setting.key, &setting.kind, item)?;
+
     layer.values.push((setting.key, value));
     Ok(())
 }
@@ -277,6 +286,7 @@ pub fn env_layer(lookup: impl Fn(&str) -> Option<String>) -> Result<Layer> {
                 .kind
                 .parse_str(&raw)
                 .ok_or_else(|| invalid(&var, setting.key, &setting.kind, &raw))?;
+
             layer.values.push((setting.key, value));
         }
     }
@@ -295,6 +305,7 @@ impl Resolved {
             values: BTreeMap::new(),
             origins: BTreeMap::new(),
         };
+
         for setting in SETTINGS {
             resolved.values.insert(setting.key, (setting.default)());
             resolved.origins.insert(setting.key, "default".to_owned());
@@ -318,10 +329,11 @@ impl Resolved {
 
     pub fn render(&self) -> String {
         let mut out = String::new();
+
         for setting in SETTINGS {
             let value = &self.values[setting.key];
             let origin = &self.origins[setting.key];
-            out.push_str(&format!("{} = {value}  # {origin}\n", setting.key));
+            let _ = writeln!(out, "{} = {value}  # {origin}", setting.key);
         }
         out
     }
@@ -333,6 +345,13 @@ mod tests {
 
     fn parse(text: &str) -> Result<ConfigFile> {
         ConfigFile::parse(Path::new("/p/java-formatter.toml"), text)
+    }
+
+    #[test]
+    fn malformed_inline_tables_are_rejected_without_panicking() {
+        let text = "={.............................]\u{2}]..................................................\n.}\n[";
+
+        assert!(matches!(parse(text), Err(Error::ConfigSyntax { .. })));
     }
 
     #[test]
@@ -356,10 +375,16 @@ mod tests {
     #[test]
     fn unknown_keys_name_the_closest_one() {
         let error = parse("[java]\nfinal-local = true\n").unwrap_err();
+
         assert!(matches!(
             error,
-            Error::UnknownSetting { suggestion: Some("java.final-locals"), .. }
-                | Error::UnknownSetting { suggestion: Some("final-locals"), .. }
+            Error::UnknownSetting {
+                suggestion: Some("java.final-locals"),
+                ..
+            } | Error::UnknownSetting {
+                suggestion: Some("final-locals"),
+                ..
+            }
         ));
     }
 
@@ -382,12 +407,8 @@ mod tests {
         )
         .unwrap();
 
-        let test = file
-            .layers_for(Path::new("/p/src/test/A.java"))
-            .count();
-        let main = file
-            .layers_for(Path::new("/p/src/main/A.java"))
-            .count();
+        let test = file.layers_for(Path::new("/p/src/test/A.java")).count();
+        let main = file.layers_for(Path::new("/p/src/main/A.java")).count();
 
         assert_eq!(test, 2);
         assert_eq!(main, 1);
@@ -412,6 +433,7 @@ mod tests {
             (name == "JAVA_FORMATTER_JAVA_FINAL_LOCALS").then(|| "yes".to_owned())
         })
         .unwrap();
+
         assert_eq!(layer.values, vec![("java.final-locals", Value::Bool(true))]);
     }
 }

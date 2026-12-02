@@ -59,7 +59,10 @@ impl Kind {
             Self::List => Some(Value::List(if trimmed.is_empty() {
                 Vec::new()
             } else {
-                trimmed.split(',').map(|item| item.trim().to_owned()).collect()
+                trimmed
+                    .split(',')
+                    .map(|item| item.trim().to_owned())
+                    .collect()
             })),
         }
     }
@@ -256,8 +259,10 @@ fn distance(left: &str, right: &str) -> usize {
 
     for (row, a) in left.chars().enumerate() {
         let mut current = vec![row + 1; right.len() + 1];
+
         for (column, b) in right.iter().enumerate() {
             let substitution = previous[column] + usize::from(a != *b);
+
             current[column + 1] = substitution
                 .min(previous[column + 1] + 1)
                 .min(current[column] + 1);
@@ -281,6 +286,7 @@ mod tests {
                 (Kind::Choice(choices), Value::Choice(value)) => choices.contains(value),
                 _ => false,
             };
+
             assert!(ok, "{}", setting.key);
         }
     }
