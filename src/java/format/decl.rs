@@ -3,7 +3,10 @@ use std::collections::HashSet;
 use super::Formatter;
 use crate::{
     doc::Doc,
-    java::syntax::{Child, Node, NodeKind, is_type_decl},
+    java::{
+        lexer::TokenKind,
+        syntax::{Child, Node, NodeKind, is_type_decl},
+    },
 };
 
 const MODIFIER_ORDER: &[&str] = &[
@@ -305,22 +308,31 @@ impl Formatter<'_> {
 
     fn directive(&self, node: &Node) -> Doc {
         let mut parts = Vec::new();
-        let mut previous: Option<&str> = None;
+        let mut previous: Option<(&str, bool)> = None;
 
         for child in &node.children {
-            let (doc, text) = match child {
-                Child::Token(token) => (self.tok(*token), self.text(*token)),
-                Child::Node(annotation) => (self.annotation(annotation), "@"),
+            let (doc, text, word) = match child {
+                Child::Token(token) => (
+                    self.tok(*token),
+                    self.text(*token),
+                    matches!(
+                        self.lexed.kind(*token),
+                        TokenKind::Ident | TokenKind::Keyword
+                    ),
+                ),
+                Child::Node(annotation) => (self.annotation(annotation), "@", false),
             };
 
-            if let Some(before) = previous
-                && !matches!(text, "." | "," | ";")
-                && before != "."
-            {
-                parts.push(Doc::space());
+            if let Some((before, before_word)) = previous {
+                let closes = matches!(text, "," | ";");
+                let qualifies = (text == "." && before_word) || (before == "." && word);
+
+                if !closes && !qualifies {
+                    parts.push(Doc::space());
+                }
             }
             parts.push(doc);
-            previous = Some(text);
+            previous = Some((text, word));
         }
         Doc::concat(parts)
     }

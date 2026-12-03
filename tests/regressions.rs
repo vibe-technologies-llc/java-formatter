@@ -12,6 +12,8 @@ use java_formatter::{
 };
 
 const CASES: &[&str] = &[
+    "module\nl{. 0;}",
+    "module a { requires 1 .x; exports a. 0; }",
     "{\\u<<5;}",
     "class A { int \\u\u{e9}5; }",
     "class G {\npublic Object a(@Override @Ok /* c */ int a0) {\n}\n}\n",
