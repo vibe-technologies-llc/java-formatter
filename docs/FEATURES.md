@@ -2,14 +2,6 @@
 
 ## Annotations
 
-- [M] **Annotation ordering.** Add `java.sort-annotations = "none" | "length" | "alphabetical"`, default `none`, with values in every preset and a profile in `tests/support/profiles.rs`.
-  - **`length`.** Orders the declaration annotations in front of a member, class, parameter or local by printed width, shortest first. That gives the stepped look of `@Override` over `@Nullable` over `@SuppressWarnings("unchecked")`. Ties go by name, then by source order.
-  - **`alphabetical`.** Orders by simple name, then by printed text.
-  - **What may move.** Only the leading run of annotations before the first modifier or the type moves. Type annotations after the modifiers (`public @NonNull String`) stay where they are.
-  - **What blocks a sort.** A comment between two annotations ends the sortable run, as it does for imports. Repeated annotations (`@Tag("a") @Tag("b")`) keep their relative order, because `getAnnotationsByType` reports them in source order.
-  - **Layout.** Each annotation keeps its line or inline placement under the existing layout rules.
-  - **Verifier.** `verify.rs` must compare each leading annotation run as a multiset. Otherwise every reordered file is `UnsafeFormat`.
-  - **javac differential.** Annotation order is recorded in the class file, so fixtures with the setting on only need to compile, as with the `final` rewrites.
 - [M] **Element ordering inside annotations.** Order the element-value pairs in an annotation (`@Column(nullable = false, name = "id")`) to follow the order in which the annotation type declares its elements (`String name(); boolean nullable();`).
   - The setting is `java.sort-annotation-elements`, off by default.
   - **Where the order comes from.** This entry covers annotation types declared in the same file or in the same source tree.

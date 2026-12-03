@@ -93,6 +93,7 @@ pub struct Setting {
 
 pub const LINE_ENDINGS: &[&str] = &["auto", "lf", "crlf"];
 pub const OPERATOR_POSITIONS: &[&str] = &["end", "start"];
+pub const ANNOTATION_ORDERS: &[&str] = &["none", "length", "alphabetical"];
 pub const SECTIONS: [&str; 3] = ["java", "gradle", "maven"];
 
 pub fn intellij_import_layout() -> Vec<String> {
@@ -177,6 +178,11 @@ pub static SETTINGS: &[Setting] = &[
         key: "java.sort-modifiers",
         kind: Kind::Bool,
         default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.sort-annotations",
+        kind: Kind::Choice(ANNOTATION_ORDERS),
+        default: || Value::Choice("none"),
     },
     Setting {
         key: "java.sort-imports",

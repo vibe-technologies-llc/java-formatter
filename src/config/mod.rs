@@ -17,7 +17,9 @@ use self::{editorconfig::EditorConfig, layers::env_layer};
 pub use self::{
     layers::{ConfigFile, Layer, Resolved},
     presets::Preset,
-    style::{GradleStyle, JavaStyle, LineEnding, MavenStyle, OperatorPosition, Style},
+    style::{
+        AnnotationOrder, GradleStyle, JavaStyle, LineEnding, MavenStyle, OperatorPosition, Style,
+    },
 };
 use crate::error::{Error, Result};
 

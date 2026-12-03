@@ -6,6 +6,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.final-locals", "true"),
             ("java.final-parameters", "true"),
             ("java.final-catch-parameters", "true"),
+            ("java.sort-annotations", "length"),
             ("java.add-braces", "true"),
             ("java.blank-lines-between-members", "2"),
         ],
@@ -19,6 +20,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("use-tabs", "true"),
             ("java.binary-operator-position", "start"),
             ("java.indent-switch-cases", "false"),
+            ("java.sort-annotations", "alphabetical"),
         ],
     ),
     (

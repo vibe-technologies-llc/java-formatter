@@ -19,6 +19,13 @@ pub enum OperatorPosition {
     Start,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnnotationOrder {
+    Source,
+    Length,
+    Alphabetical,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JavaStyle {
     pub blank_lines_between_members: usize,
@@ -30,6 +37,7 @@ pub struct JavaStyle {
     pub final_parameters: bool,
     pub final_catch_parameters: bool,
     pub sort_modifiers: bool,
+    pub sort_annotations: AnnotationOrder,
     pub sort_imports: bool,
     pub import_layout: Vec<String>,
     pub remove_unused_imports: bool,
@@ -123,6 +131,11 @@ impl Style {
                 final_parameters: read.flag("java.final-parameters"),
                 final_catch_parameters: read.flag("java.final-catch-parameters"),
                 sort_modifiers: read.flag("java.sort-modifiers"),
+                sort_annotations: match read.choice("java.sort-annotations") {
+                    "length" => AnnotationOrder::Length,
+                    "alphabetical" => AnnotationOrder::Alphabetical,
+                    _ => AnnotationOrder::Source,
+                },
                 sort_imports: read.flag("java.sort-imports"),
                 import_layout: read.list("java.import-layout"),
                 remove_unused_imports: read.flag("java.remove-unused-imports"),

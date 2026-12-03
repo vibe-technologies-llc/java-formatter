@@ -807,6 +807,7 @@ impl Formatter<'_> {
             }),
         };
 
+        let leading = self.order_annotations(leading);
         let mut lines = Vec::new();
         let mut inline = Vec::new();
 

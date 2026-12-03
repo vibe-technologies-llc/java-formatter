@@ -147,8 +147,35 @@ fn separator() -> impl Strategy<Value = String> {
     ]
 }
 
+fn annotations() -> impl Strategy<Value = String> {
+    prop::collection::vec(
+        (
+            prop::sample::select(
+                &[
+                    "@Override",
+                    "@Deprecated",
+                    "@SuppressWarnings(\"unchecked\")",
+                    "@Tag(\"a\")",
+                    "@Tag(\"long\")",
+                    "@a.b.Nullable",
+                    "@Ok /* c */",
+                ][..],
+            ),
+            prop::sample::select(&[" ", "\n"][..]),
+        ),
+        0..4,
+    )
+    .prop_map(|annotations| {
+        annotations
+            .iter()
+            .flat_map(|(annotation, gap)| [*annotation, *gap])
+            .collect()
+    })
+}
+
 fn method() -> impl Strategy<Value = String> {
     (
+        annotations(),
         prop::sample::select(
             &[
                 "public ",
@@ -159,16 +186,19 @@ fn method() -> impl Strategy<Value = String> {
             ][..],
         ),
         name(),
-        prop::collection::vec((prop::sample::select(&TYPES[..4]), name()), 0..4),
+        prop::collection::vec(
+            (annotations(), prop::sample::select(&TYPES[..4]), name()),
+            0..4,
+        ),
         prop::collection::vec((statement(), separator()), 0..8),
     )
-        .prop_map(|(modifiers, name, params, body)| {
+        .prop_map(|(annotations, modifiers, name, params, body)| {
             let params: Vec<String> = params
                 .iter()
                 .enumerate()
-                .map(|(index, (ty, param))| {
+                .map(|(index, (annotations, ty, param))| {
                     let ty = if *ty == "var" { "int" } else { ty };
-                    format!("{ty} {param}{index}")
+                    format!("{annotations}{ty} {param}{index}")
                 })
                 .collect();
             let body: String = body
@@ -176,7 +206,7 @@ fn method() -> impl Strategy<Value = String> {
                 .flat_map(|(statement, gap)| [statement.as_str(), gap.as_str()])
                 .collect();
             format!(
-                "{modifiers}Object {name}({}) {{\n{body}}}",
+                "{annotations}{modifiers}Object {name}({}) {{\n{body}}}",
                 params.join(", ")
             )
         })

@@ -5,7 +5,10 @@ use super::{
     parser::parse,
     syntax::{Child, Node, NodeKind},
 };
-use crate::{config::JavaStyle, error::UnsafeReason};
+use crate::{
+    config::{AnnotationOrder, JavaStyle},
+    error::UnsafeReason,
+};
 
 const BODY_OWNERS: [NodeKind; 5] = [
     NodeKind::IfStmt,
@@ -108,6 +111,16 @@ impl Canonical {
         self.tokens.push((text, token));
     }
 
+    fn isolated(lexed: &Lexed<'_>, node: &Node, java: &JavaStyle) -> Vec<(String, usize)> {
+        let mut inner = Self {
+            tokens: Vec::new(),
+            imports: BTreeSet::new(),
+        };
+
+        inner.walk(lexed, node, java);
+        inner.tokens
+    }
+
     fn walk(&mut self, lexed: &Lexed<'_>, node: &Node, java: &JavaStyle) {
         match node.kind {
             NodeKind::ImportDecl => {
@@ -122,12 +135,23 @@ impl Canonical {
             }
             NodeKind::Modifiers => {
                 let mut keywords = Vec::new();
+                let mut leading = Vec::new();
+                let mut after_keyword = false;
 
                 for child in &node.children {
                     match child {
+                        Child::Node(annotation)
+                            if !after_keyword
+                                && java.sort_annotations != AnnotationOrder::Source =>
+                        {
+                            leading.push(Self::isolated(lexed, annotation, java));
+                        }
                         Child::Node(annotation) => self.walk(lexed, annotation, java),
                         Child::Token(token) => {
                             let text = lexed.text(*token);
+
+                            after_keyword = true;
+
                             let dropped = text == "final" && java.adds_final();
                             if !dropped {
                                 keywords.push((text.to_owned(), *token));
@@ -135,7 +159,17 @@ impl Canonical {
                         }
                     }
                 }
+                leading.sort_by(|left, right| {
+                    let texts = |tokens: &Vec<(String, usize)>| {
+                        tokens
+                            .iter()
+                            .map(|(text, _)| text.clone())
+                            .collect::<Vec<_>>()
+                    };
+                    texts(left).cmp(&texts(right))
+                });
                 keywords.sort();
+                self.tokens.extend(leading.into_iter().flatten());
                 self.tokens.extend(keywords);
                 return;
             }

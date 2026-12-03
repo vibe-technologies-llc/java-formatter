@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 
-use java_formatter::{FileKind, format_file};
+use java_formatter::{FileKind, config::AnnotationOrder, format_file};
 use walkdir::WalkDir;
 
 use crate::fixtures::{fixtures, style_for};
@@ -97,8 +97,9 @@ fn formatted_java_fixtures_compile_to_the_same_class_files() {
             continue;
         }
 
-        let changes_constants = style.java.adds_final();
-        if !changes_constants && class_files(&before) != class_files(&after) {
+        let changes_class_files =
+            style.java.adds_final() || style.java.sort_annotations != AnnotationOrder::Source;
+        if !changes_class_files && class_files(&before) != class_files(&after) {
             failures.push(format!(
                 "{}: formatting changed the compiled class files",
                 fixture.display()

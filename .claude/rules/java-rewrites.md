@@ -27,6 +27,13 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
     - gathering them into one block would carry imports across the other declarations or into and out of verbatim text
   - The verifier compares imports as a set.
 - **Modifiers**. These are sorted into JLS order (`MODIFIER_ORDER` in `format/decl.rs`), with annotations kept in front. The verifier sorts modifiers before comparing.
+- **Annotation order** (`java.sort-annotations`, `format/annotations.rs`).
+  - Only the leading annotations of a `Modifiers` node move, those before the first keyword. Type annotations after a modifier stay put.
+  - A comment that stays where it is printed pins the annotations on both sides of it: a line comment, or a block comment placed `OwnLine` or `InlineBefore`, in the trivia of an annotation's `@` that `item()` has not already emitted. Only the stretches between pinned annotations are sorted. A trailing block comment followed by a newline does not pin, because it becomes a line suffix and moves to the end of the line, so pinning on it would not be idempotent. Comments after the last annotation pin nothing, since they print with that annotation or with the next token.
+  - The sort key is built from tokens only, never from comments, which can move: the flat text puts a space after `,` and around `=` and binary operators. `length` sorts by its width, then by name; `alphabetical` sorts by simple name, then by flat text.
+  - Annotations with the same name keep their source order: the sort decides the slots a name occupies, and those slots are refilled in source order. `getAnnotationsByType` reports repeated annotations in that order.
+  - `AnnotationLayout::Preserve` reads the source's last annotation before sorting.
+  - With the setting on, the verifier sorts each leading run, canonicalised one annotation at a time, before comparing. Annotation order reaches the class file, so the javac differential only requires such fixtures to compile.
 - **`final`** (`rewrite/finals.rs`).
   - A candidate is any local in statement position that has an initializer, any enhanced-`for` variable, with `final-parameters` any parameter of a method or constructor with a body, and with `final-catch-parameters` any `catch` parameter, multi-catch included.
   - A candidate is rejected when its name is assigned (`=`, a compound assignment, `++`/`--`) anywhere in the enclosing member. Shadowing is deliberately ignored, which errs on the side of not adding `final`.

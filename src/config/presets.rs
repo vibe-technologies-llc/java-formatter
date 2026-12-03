@@ -59,6 +59,7 @@ impl Preset {
             ("continuation-width", Value::Int(continuation)),
             ("max-width", Value::Int(width)),
             ("java.binary-operator-position", Value::Choice(position)),
+            ("java.sort-annotations", Value::Choice("none")),
             ("java.import-layout", Value::List(layout)),
         ]
     }
