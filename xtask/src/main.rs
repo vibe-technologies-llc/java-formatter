@@ -43,7 +43,9 @@ enum Task {
         #[arg(long, value_name = "DIR", default_value = "corpus-failures")]
         out: PathBuf,
     },
-    #[command(about = "Run every fuzz target, seeding each corpus from the test fixtures")]
+    #[command(
+        about = "Run every fuzz target, seeding each corpus from the test fixtures and past regressions"
+    )]
     Fuzz {
         #[arg(long, default_value_t = 60)]
         seconds: u64,

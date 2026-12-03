@@ -69,31 +69,50 @@ fn targets(root: &Path) -> Result<Vec<String>, Error> {
 fn seed(root: &Path, target: &str, corpus: &Path) -> Result<(), Error> {
     fs::create_dir_all(corpus).map_err(|source| Error::io(corpus, source))?;
 
+    seed_fixtures(root, target, corpus)?;
+    seed_regressions(root, target, corpus)
+}
+
+fn seed_fixtures(root: &Path, target: &str, corpus: &Path) -> Result<(), Error> {
     let Some((_, dir, extensions)) = SEEDS.iter().find(|(name, _, _)| *name == target) else {
         return Ok(());
     };
     let source_dir: PathBuf = root.join(dir);
 
+    copy_tree(&source_dir, corpus, "seed", |path| {
+        path.extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| extensions.contains(&ext))
+    })
+}
+
+fn seed_regressions(root: &Path, target: &str, corpus: &Path) -> Result<(), Error> {
+    let source_dir = root.join("tests/regressions").join(target);
+
+    copy_tree(&source_dir, corpus, "regression", |_| true)
+}
+
+fn copy_tree(
+    source_dir: &Path,
+    corpus: &Path,
+    prefix: &str,
+    wanted: impl Fn(&Path) -> bool,
+) -> Result<(), Error> {
     if !source_dir.is_dir() {
         return Ok(());
     }
-    for entry in WalkDir::new(&source_dir) {
+    for entry in WalkDir::new(source_dir) {
         let entry = entry?;
-        let matches = entry
-            .path()
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| extensions.contains(&ext));
 
-        if !entry.file_type().is_file() || !matches {
+        if !entry.file_type().is_file() || !wanted(entry.path()) {
             continue;
         }
 
         let relative = entry
             .path()
-            .strip_prefix(&source_dir)
+            .strip_prefix(source_dir)
             .unwrap_or(entry.path());
-        let name = format!("seed-{}", relative.to_string_lossy().replace('/', "__"));
+        let name = format!("{prefix}-{}", relative.to_string_lossy().replace('/', "__"));
         let destination = corpus.join(name);
 
         fs::copy(entry.path(), &destination).map_err(|source| Error::io(&destination, source))?;

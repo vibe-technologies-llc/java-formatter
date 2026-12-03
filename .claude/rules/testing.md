@@ -46,7 +46,7 @@ paths:
 - `gradle_format`
 - `pom_format`
 
-`cargo xtask fuzz` seeds each target's corpus from the fixtures and runs with `--sanitizer none` and `-timeout=10`, so an input that takes over 10 s fails the run as a crash. That is enough because `unsafe` is forbidden. A crash becomes a file under `tests/regressions/<target>/` before it is fixed; the `fuzz-and-triage` skill has the steps.
+`cargo xtask fuzz` seeds each target's corpus from the fixtures and from `tests/regressions/<target>/`, then runs with `--sanitizer none` and `-timeout=10`, so an input that takes over 10 s fails the run as a crash. That is enough because `unsafe` is forbidden. A crash becomes a file under `tests/regressions/<target>/` before it is fixed; the `fuzz-and-triage` skill has the steps.
 
 ## Corpus sweeps and benches
 
