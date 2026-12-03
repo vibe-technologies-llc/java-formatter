@@ -12,6 +12,8 @@ use java_formatter::{
 };
 
 const CASES: &[&str] = &[
+    "{\\u<<5;}",
+    "class A { int \\u\u{e9}5; }",
     "class G {\npublic Object a(@Override @Ok /* c */ int a0) {\n}\n}\n",
     "class G {\npublic Object a(@Override @Ok /* c */\nint a0) {\n}\n}\n",
     "class G {\npublic Object a(@Ok /* c */\n@Override int a0) {\n}\n}\n",

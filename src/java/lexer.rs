@@ -299,7 +299,7 @@ impl Lexer<'_> {
                     .rest()
                     .bytes()
                     .take(4)
-                    .filter(u8::is_ascii_hexdigit)
+                    .take_while(u8::is_ascii_hexdigit)
                     .count();
 
                 self.pos += digits;
@@ -545,6 +545,20 @@ mod tests {
         assert!(lex("\"abc\nx").unterminated.is_some());
         assert!(lex("/* abc").unterminated.is_some());
         assert!(lex("\"\"\" abc").unterminated.is_some());
+    }
+
+    #[test]
+    fn unicode_escapes_take_only_leading_hex_digits() {
+        assert_eq!(
+            kinds("\\u<<5"),
+            vec![
+                (TokenKind::Ident, "\\u"),
+                (TokenKind::Op, "<<"),
+                (TokenKind::IntLit, "5"),
+            ]
+        );
+        assert_eq!(kinds("\\u\u{e9}5"), vec![(TokenKind::Ident, "\\u\u{e9}5")]);
+        assert_eq!(kinds("a\\u00e9b"), vec![(TokenKind::Ident, "a\\u00e9b")]);
     }
 
     #[test]
