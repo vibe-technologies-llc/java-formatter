@@ -70,7 +70,7 @@ pub fn format_unverified<'a>(
         }
     })?;
 
-    let output = format::format_tree(&lexed, &tree, style, context.annotations);
+    let output = format::format_tree(&lexed, &tree, style, context);
     Ok((lexed, tree, output))
 }
 

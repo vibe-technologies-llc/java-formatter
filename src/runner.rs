@@ -14,6 +14,7 @@ use crate::{
     Context, FileKind, Style,
     cli::{Cli, ColorChoice, MessageFormat},
     config::{Layer, Options, Resolver},
+    dependencies::{Library, Repositories, project_dir},
     error::{Error, Result},
     format_file_with,
     java::index::{AnnotationIndex, source_root},
@@ -34,12 +35,14 @@ enum Mode {
 struct Indexes {
     roots: HashMap<PathBuf, PathBuf>,
     built: HashMap<PathBuf, AnnotationIndex>,
+    projects: HashMap<PathBuf, PathBuf>,
+    libraries: HashMap<PathBuf, Library>,
     empty: AnnotationIndex,
 }
 
 impl Indexes {
     fn build(files: &[PathBuf], resolver: &Resolver) -> Self {
-        let roots: HashMap<PathBuf, PathBuf> = files
+        let wanted: Vec<(PathBuf, PathBuf, Option<PathBuf>)> = files
             .par_iter()
             .filter_map(|path| {
                 let style = resolver.style(path).ok()?;
@@ -49,27 +52,63 @@ impl Indexes {
                 }
 
                 let source = fs::read_to_string(path).ok()?;
-                Some((path.clone(), source_root(path, &source)))
+                let project = style
+                    .java
+                    .dependency_annotations
+                    .then(|| project_dir(path))
+                    .flatten();
+
+                Some((path.clone(), source_root(path, &source), project))
             })
+            .collect();
+        let roots: HashMap<PathBuf, PathBuf> = wanted
+            .iter()
+            .map(|(path, root, _)| (path.clone(), root.clone()))
+            .collect();
+        let projects: HashMap<PathBuf, PathBuf> = wanted
+            .into_iter()
+            .filter_map(|(path, _, project)| Some((path, project?)))
             .collect();
         let distinct: BTreeSet<&PathBuf> = roots.values().collect();
         let built = distinct
             .into_par_iter()
             .map(|root| (root.clone(), AnnotationIndex::build(root)))
             .collect();
+        let repositories = Repositories::from_env();
+        let distinct: BTreeSet<&PathBuf> = projects.values().collect();
+
+        let libraries = distinct
+            .into_par_iter()
+            .map(|project| {
+                (
+                    project.clone(),
+                    Library::for_project(project, &repositories),
+                )
+            })
+            .collect();
 
         Self {
             roots,
             built,
+            projects,
+            libraries,
             empty: AnnotationIndex::default(),
         }
     }
 
-    fn for_file(&self, path: &Path) -> &AnnotationIndex {
-        self.roots
-            .get(path)
-            .and_then(|root| self.built.get(root))
-            .unwrap_or(&self.empty)
+    fn context(&self, path: &Path, allow_errors: bool) -> Context<'_> {
+        Context {
+            annotations: self
+                .roots
+                .get(path)
+                .and_then(|root| self.built.get(root))
+                .unwrap_or(&self.empty),
+            library: self
+                .projects
+                .get(path)
+                .and_then(|project| self.libraries.get(project)),
+            allow_errors,
+        }
     }
 }
 
@@ -155,10 +194,7 @@ fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32>
         files
             .par_iter()
             .map(|path| {
-                let context = Context {
-                    annotations: indexes.for_file(path),
-                    allow_errors: cli.allow_errors,
-                };
+                let context = indexes.context(path, cli.allow_errors);
                 (path.clone(), process(path, &resolver, mode, &context))
             })
             .collect()
@@ -221,7 +257,8 @@ fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Re
     let kind = FileKind::detect(&path).unwrap_or(FileKind::Java);
     let style = resolver.style(&path)?;
 
-    let index = if kind == FileKind::Java && style.java.sort_annotation_elements {
+    let sorts_elements = kind == FileKind::Java && style.java.sort_annotation_elements;
+    let index = if sorts_elements {
         let root = source_root(&path, &source);
 
         rayon::ThreadPoolBuilder::new()
@@ -231,9 +268,14 @@ fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Re
     } else {
         AnnotationIndex::default()
     };
+    let library = (sorts_elements && style.java.dependency_annotations)
+        .then(|| project_dir(&path))
+        .flatten()
+        .map(|project| Library::for_project(&project, &Repositories::from_env()));
 
     let context = Context {
         annotations: &index,
+        library: library.as_ref(),
         allow_errors: cli.allow_errors,
     };
     let formatted = format_file_with(kind, &source, &style, &path, &context)?;

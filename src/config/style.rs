@@ -39,6 +39,8 @@ pub struct JavaStyle {
     pub sort_modifiers: bool,
     pub sort_annotations: AnnotationOrder,
     pub sort_annotation_elements: bool,
+    pub annotation_elements: BTreeMap<String, Vec<String>>,
+    pub dependency_annotations: bool,
     pub sort_imports: bool,
     pub import_layout: Vec<String>,
     pub remove_unused_imports: bool,
@@ -145,6 +147,8 @@ impl Style {
                     _ => AnnotationOrder::Source,
                 },
                 sort_annotation_elements: read.flag("java.sort-annotation-elements"),
+                annotation_elements: read.table("java.annotation-elements"),
+                dependency_annotations: read.flag("java.dependency-annotations"),
                 sort_imports: read.flag("java.sort-imports"),
                 import_layout: read.list("java.import-layout"),
                 remove_unused_imports: read.flag("java.remove-unused-imports"),
@@ -202,6 +206,13 @@ impl Reader<'_> {
         match self.value(key) {
             Value::List(items) => items.clone(),
             _ => Vec::new(),
+        }
+    }
+
+    fn table(&self, key: &str) -> BTreeMap<String, Vec<String>> {
+        match self.value(key) {
+            Value::Table(entries) => entries.clone(),
+            _ => BTreeMap::new(),
         }
     }
 }

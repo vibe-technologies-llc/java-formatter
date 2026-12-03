@@ -1,0 +1,5 @@
+[java]
+sort-annotation-elements = true
+
+[java.annotation-elements]
+"java.lang.Deprecated" = ["since", "forRemoval"]

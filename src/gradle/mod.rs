@@ -1,5 +1,5 @@
 mod catalog;
-mod lexer;
+pub(crate) mod lexer;
 mod properties;
 mod script;
 mod sort;

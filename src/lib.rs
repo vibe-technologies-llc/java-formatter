@@ -1,5 +1,6 @@
 pub mod cli;
 pub mod config;
+pub mod dependencies;
 pub mod doc;
 pub mod error;
 pub mod gradle;
@@ -54,6 +55,7 @@ static EMPTY_INDEX: AnnotationIndex = AnnotationIndex::new();
 #[derive(Clone, Copy, Debug)]
 pub struct Context<'a> {
     pub annotations: &'a AnnotationIndex,
+    pub library: Option<&'a dependencies::Library>,
     pub allow_errors: bool,
 }
 
@@ -61,6 +63,7 @@ impl Default for Context<'_> {
     fn default() -> Self {
         Self {
             annotations: &EMPTY_INDEX,
+            library: None,
             allow_errors: false,
         }
     }

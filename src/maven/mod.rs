@@ -1,6 +1,6 @@
 mod format;
 mod order;
-mod xml;
+pub(crate) mod xml;
 
 use std::path::Path;
 

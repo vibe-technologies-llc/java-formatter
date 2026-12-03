@@ -8,10 +8,10 @@ use std::{cell::RefCell, collections::HashSet};
 
 pub use self::comments::Placement;
 use crate::{
+    Context,
     config::Style,
     doc::{Doc, PrintOptions, print},
     java::{
-        index::AnnotationIndex,
         lexer::{Lexed, TokenKind},
         rewrite::{
             elements::{self, ElementOrders},
@@ -33,17 +33,12 @@ pub struct Formatter<'a> {
     consumed: RefCell<HashSet<usize>>,
 }
 
-pub fn format_tree(
-    lexed: &Lexed<'_>,
-    tree: &Node,
-    style: &Style,
-    index: &AnnotationIndex,
-) -> String {
+pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Context<'_>) -> String {
     let formatter = Formatter {
         lexed,
         style,
         finals: finals::plan(lexed, tree, &style.java),
-        elements: elements::plan(lexed, tree, &style.java, index),
+        elements: elements::plan(lexed, tree, &style.java, context),
         regions: off_regions(lexed),
         imports: ImportPlan::build(lexed, tree, &style.java),
         consumed: RefCell::default(),

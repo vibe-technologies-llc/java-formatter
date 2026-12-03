@@ -1,4 +1,8 @@
-use std::{fmt, ops::RangeInclusive};
+use std::{collections::BTreeMap, fmt, ops::RangeInclusive};
+
+use toml_edit::{Item, Value as TomlValue};
+
+use crate::error::parse_toml_document;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
@@ -6,6 +10,18 @@ pub enum Value {
     Int(i64),
     Choice(&'static str),
     List(Vec<String>),
+    Table(BTreeMap<String, Vec<String>>),
+}
+
+fn write_strings(f: &mut fmt::Formatter<'_>, items: &[String]) -> fmt::Result {
+    f.write_str("[")?;
+    for (index, item) in items.iter().enumerate() {
+        if index > 0 {
+            f.write_str(", ")?;
+        }
+        write!(f, "\"{item}\"")?;
+    }
+    f.write_str("]")
 }
 
 impl fmt::Display for Value {
@@ -14,15 +30,15 @@ impl fmt::Display for Value {
             Self::Bool(value) => write!(f, "{value}"),
             Self::Int(value) => write!(f, "{value}"),
             Self::Choice(value) => write!(f, "\"{value}\""),
-            Self::List(items) => {
-                f.write_str("[")?;
-                for (index, item) in items.iter().enumerate() {
-                    if index > 0 {
-                        f.write_str(", ")?;
-                    }
-                    write!(f, "\"{item}\"")?;
+            Self::List(items) => write_strings(f, items),
+            Self::Table(entries) => {
+                f.write_str("{")?;
+                for (index, (key, items)) in entries.iter().enumerate() {
+                    f.write_str(if index > 0 { ", " } else { " " })?;
+                    write!(f, "\"{key}\" = ")?;
+                    write_strings(f, items)?;
                 }
-                f.write_str("]")
+                f.write_str(if entries.is_empty() { "}" } else { " }" })
             }
         }
     }
@@ -34,6 +50,7 @@ pub enum Kind {
     Int(RangeInclusive<i64>),
     Choice(&'static [&'static str]),
     List,
+    ElementTable,
 }
 
 impl Kind {
@@ -43,6 +60,10 @@ impl Kind {
             Self::Int(range) => format!("an integer in {}..={}", range.start(), range.end()),
             Self::Choice(choices) => format!("one of {}", choices.join(", ")),
             Self::List => "a list of strings".to_owned(),
+            Self::ElementTable => {
+                "a table of qualified annotation names to lists of distinct element names"
+                    .to_owned()
+            }
         }
     }
 
@@ -64,6 +85,9 @@ impl Kind {
                     .map(|item| item.trim().to_owned())
                     .collect()
             })),
+            Self::ElementTable => parse_toml_document(&format!("table = {trimmed}"))
+                .ok()
+                .and_then(|document| element_table(document.get("table")?)),
         }
     }
 
@@ -83,6 +107,41 @@ impl Kind {
             _ => None,
         }
     }
+}
+
+pub fn element_table(item: &Item) -> Option<Value> {
+    let table = item.as_table_like()?;
+    let mut entries = BTreeMap::new();
+
+    for (key, value) in table.iter() {
+        let elements: Vec<String> = value
+            .as_array()?
+            .iter()
+            .map(|element| match element {
+                TomlValue::String(text) => Some(text.value().clone()),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        let distinct: std::collections::BTreeSet<&String> = elements.iter().collect();
+
+        if !key.split('.').all(is_identifier)
+            || !elements.iter().all(|element| is_identifier(element))
+            || distinct.len() != elements.len()
+        {
+            return None;
+        }
+        entries.insert(key.to_owned(), elements);
+    }
+    Some(Value::Table(entries))
+}
+
+fn is_identifier(text: &str) -> bool {
+    let mut chars = text.chars();
+
+    chars
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_' || first == '$')
+        && chars.all(|rest| rest.is_alphanumeric() || rest == '_' || rest == '$')
 }
 
 pub struct Setting {
@@ -186,6 +245,16 @@ pub static SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "java.sort-annotation-elements",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
+        key: "java.annotation-elements",
+        kind: Kind::ElementTable,
+        default: || Value::Table(BTreeMap::new()),
+    },
+    Setting {
+        key: "java.dependency-annotations",
         kind: Kind::Bool,
         default: || Value::Bool(false),
     },
@@ -297,7 +366,9 @@ mod tests {
         for setting in SETTINGS {
             let value = (setting.default)();
             let ok = match (&setting.kind, &value) {
-                (Kind::Bool, Value::Bool(_)) | (Kind::List, Value::List(_)) => true,
+                (Kind::Bool, Value::Bool(_))
+                | (Kind::List, Value::List(_))
+                | (Kind::ElementTable, Value::Table(_)) => true,
                 (Kind::Int(range), Value::Int(value)) => range.contains(value),
                 (Kind::Choice(choices), Value::Choice(value)) => choices.contains(value),
                 _ => false,

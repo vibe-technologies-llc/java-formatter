@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::{
+    Context,
     config::JavaStyle,
+    dependencies::Found,
     java::{
         index::{AnnotationIndex, declared_types, package_name},
         lexer::{Lexed, TriviaKind},
@@ -17,7 +19,7 @@ pub fn plan(
     lexed: &Lexed<'_>,
     tree: &Node,
     java: &JavaStyle,
-    shared: &AnnotationIndex,
+    context: &Context<'_>,
 ) -> ElementOrders {
     let mut orders = ElementOrders::new();
 
@@ -29,7 +31,13 @@ pub fn plan(
 
     own.add_tree(lexed, tree);
 
-    let scope = Scope::of(lexed, tree, &own, shared);
+    let sources = Sources {
+        own: &own,
+        shared: context.annotations,
+        configured: &java.annotation_elements,
+        library: context.library,
+    };
+    let scope = Scope::of(lexed, tree, sources);
 
     tree.walk(&mut |node| {
         if node.kind == NodeKind::Annotation
@@ -41,22 +49,44 @@ pub fn plan(
     orders
 }
 
-struct Scope<'a> {
-    lexed: &'a Lexed<'a>,
+#[derive(Clone, Copy)]
+struct Sources<'a> {
     own: &'a AnnotationIndex,
     shared: &'a AnnotationIndex,
+    configured: &'a BTreeMap<String, Vec<String>>,
+    library: Option<&'a crate::dependencies::Library>,
+}
+
+impl Sources<'_> {
+    fn find(&self, qualified: &str) -> Option<Found> {
+        for index in [self.own, self.shared] {
+            if index.contains(qualified) {
+                return Some(
+                    index
+                        .elements(qualified)
+                        .map_or(Found::Conflicting, |elements| {
+                            Found::Elements(elements.into())
+                        }),
+                );
+            }
+        }
+        if let Some(elements) = self.configured.get(qualified) {
+            return Some(Found::Elements(elements.as_slice().into()));
+        }
+        self.library?.lookup(qualified)
+    }
+}
+
+struct Scope<'a> {
+    lexed: &'a Lexed<'a>,
+    sources: Sources<'a>,
     package: String,
     named: BTreeMap<String, BTreeSet<String>>,
     on_demand: Vec<String>,
 }
 
 impl<'a> Scope<'a> {
-    fn of(
-        lexed: &'a Lexed<'a>,
-        tree: &Node,
-        own: &'a AnnotationIndex,
-        shared: &'a AnnotationIndex,
-    ) -> Self {
+    fn of(lexed: &'a Lexed<'a>, tree: &Node, sources: Sources<'a>) -> Self {
         let package = package_name(lexed, tree);
         let mut named: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         let mut on_demand = vec![IMPLICIT_PACKAGE.to_owned()];
@@ -90,8 +120,7 @@ impl<'a> Scope<'a> {
 
         Self {
             lexed,
-            own,
-            shared,
+            sources,
             package: package.join("."),
             named,
             on_demand,
@@ -151,7 +180,7 @@ impl<'a> Scope<'a> {
         Some((tokens[0], order))
     }
 
-    fn resolve(&self, written: &str) -> Option<&'a [String]> {
+    fn resolve(&self, written: &str) -> Option<Vec<String>> {
         let (first, rest) = match written.split_once('.') {
             Some((first, rest)) => (first, Some(rest)),
             None => (written, None),
@@ -207,14 +236,13 @@ impl<'a> Scope<'a> {
     }
 
     fn contains(&self, qualified: &str) -> bool {
-        self.own.contains(qualified) || self.shared.contains(qualified)
+        self.sources.find(qualified).is_some()
     }
 
-    fn elements(&self, qualified: &str) -> Option<&'a [String]> {
-        if self.own.contains(qualified) {
-            self.own.elements(qualified)
-        } else {
-            self.shared.elements(qualified)
+    fn elements(&self, qualified: &str) -> Option<Vec<String>> {
+        match self.sources.find(qualified)? {
+            Found::Elements(elements) => Some(elements.to_vec()),
+            Found::Conflicting => None,
         }
     }
 }
@@ -228,13 +256,37 @@ mod tests {
     };
 
     fn orders(source: &str, shared: &AnnotationIndex) -> Vec<Vec<String>> {
+        orders_with(source, shared, &[])
+    }
+
+    fn orders_with(
+        source: &str,
+        shared: &AnnotationIndex,
+        configured: &[(&str, &[&str])],
+    ) -> Vec<Vec<String>> {
         let lexed = lex(source);
         let tree = parse(&lexed).unwrap();
         let mut java = Style::default().java;
 
         java.sort_annotation_elements = true;
+        java.annotation_elements = configured
+            .iter()
+            .map(|(name, elements)| {
+                (
+                    (*name).to_owned(),
+                    elements
+                        .iter()
+                        .map(|element| (*element).to_owned())
+                        .collect(),
+                )
+            })
+            .collect();
 
-        let plan = plan(&lexed, &tree, &java, shared);
+        let context = Context {
+            annotations: shared,
+            ..Context::default()
+        };
+        let plan = plan(&lexed, &tree, &java, &context);
         let mut found = Vec::new();
 
         tree.walk(&mut |node| {
@@ -326,5 +378,31 @@ mod tests {
             "import lib.*;\nimport other.*;\nclass C { @Column(length = 3, name = \"n\") int f; }";
 
         assert_eq!(orders(source, &shared), Vec::<Vec<String>>::new());
+    }
+
+    #[test]
+    fn the_configured_table_orders_types_no_source_declares() {
+        let source = "import jakarta.persistence.Column;\nclass C { @Column(nullable = false, name = \"n\") int f; @jakarta.persistence.Table(schema = \"s\", name = \"t\") int g; }";
+        let configured: &[(&str, &[&str])] = &[
+            ("jakarta.persistence.Column", &["name", "nullable"]),
+            ("jakarta.persistence.Table", &["name", "catalog", "schema"]),
+        ];
+
+        assert_eq!(
+            orders_with(source, &AnnotationIndex::default(), configured),
+            vec![vec!["name", "nullable"], vec!["name", "schema"]]
+        );
+    }
+
+    #[test]
+    fn a_declaration_in_the_source_root_wins_over_the_configured_table() {
+        let shared = AnnotationIndex::from_source(COLUMN);
+        let source = "import lib.Column;\nclass C { @Column(length = 3, name = \"n\") int f; }";
+        let configured: &[(&str, &[&str])] = &[("lib.Column", &["length", "name"])];
+
+        assert_eq!(
+            orders_with(source, &shared, configured),
+            vec![vec!["name", "length"]]
+        );
     }
 }

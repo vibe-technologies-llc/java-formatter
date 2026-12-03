@@ -14,6 +14,9 @@ const ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    
 const SORTED_ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    @Column(name = \"id\", nullable = false)\n    long id;\n}\n";
 const SORT_ELEMENTS: &str = "[java]\nsort-annotation-elements = true\n";
 
+#[path = "support/classes.rs"]
+mod classes;
+
 struct Sandbox {
     dir: TempDir,
 }
@@ -521,4 +524,79 @@ fn allow_errors_formats_around_broken_code() {
         sandbox.read("A.java"),
         "class A {\n    int bad = ;\n    void run() {\n        int x = 1;\n        foo(x + ;\n    }\n}\n"
     );
+}
+
+#[test]
+fn dependency_annotations_come_from_the_local_maven_repository() {
+    let sandbox = Sandbox::new();
+    let entity = "package app;\n\nimport org.lib.Column;\n\nclass Entity {\n    @Column(length = 3, name = \"n\")\n    int f;\n}\n";
+
+    sandbox
+        .write(
+            "home/.m2/repository/org/lib/lib/1.0/lib-1.0.pom",
+            "<project><groupId>org.lib</groupId><artifactId>lib</artifactId><version>1.0</version></project>",
+        )
+        .write(
+            "pom.xml",
+            "<project><groupId>app</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>org.lib</groupId><artifactId>lib</artifactId><version>1.0</version></dependency></dependencies></project>",
+        )
+        .write("java-formatter.toml", SORT_ELEMENTS)
+        .write("src/main/java/app/Entity.java", entity);
+    classes::write_jar(
+        &sandbox.path("home/.m2/repository/org/lib/lib/1.0/lib-1.0.jar"),
+        &[(
+            "org/lib/Column.class",
+            classes::annotation_class("org/lib/Column", &["name", "length"]),
+        )],
+    );
+
+    sandbox.command().arg("src").assert().code(0);
+
+    assert_eq!(sandbox.read("src/main/java/app/Entity.java"), entity);
+
+    sandbox
+        .command()
+        .args(["--set", "java.dependency-annotations=true", "src"])
+        .assert()
+        .code(0);
+
+    assert_eq!(
+        sandbox.read("src/main/java/app/Entity.java"),
+        entity.replace("length = 3, name = \"n\"", "name = \"n\", length = 3")
+    );
+}
+
+#[test]
+fn the_element_table_can_be_set_inline() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("java-formatter.toml", SORT_ELEMENTS).write(
+        "A.java",
+        "class A {\n    @x.Y(b = 1, a = 2)\n    int f;\n}\n",
+    );
+
+    sandbox
+        .command()
+        .args([
+            "--set",
+            "java.annotation-elements={ \"x.Y\" = [\"a\", \"b\"] }",
+            "A.java",
+        ])
+        .assert()
+        .code(0);
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        "class A {\n    @x.Y(a = 2, b = 1)\n    int f;\n}\n"
+    );
+
+    sandbox
+        .command()
+        .args([
+            "--set",
+            "java.annotation-elements={ \"x.Y\" = [\"a\", \"a\"] }",
+            "A.java",
+        ])
+        .assert()
+        .code(2);
 }

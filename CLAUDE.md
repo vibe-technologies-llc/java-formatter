@@ -6,6 +6,7 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 
 - **Java:** `java::lexer` → `java::parser` (a lossless CST) → `java::rewrite` (import plan, `final` plan, paragraphs) → `java::format` (CST to `doc::Doc`) → `doc::printer` (fits the width) → `java::verify` (safety check).
 - **Other files:** `gradle/` and `maven/` format line- and tree-wise.
+- **Dependencies:** `dependencies/` resolves a project's jars from its build files and the local caches, for `java.dependency-annotations`.
 - **Entry points:** `format_file` in `src/lib.rs` handles BOM and line endings and dispatches by `FileKind`. `runner` walks the tree and formats files in parallel.
 
 ## Invariants
@@ -40,6 +41,7 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 | `.claude/rules/java-rewrites.md` | Imports, modifiers, `final`, braces, literals, and the verifier |
 | `.claude/rules/paragraphs.md` | Semantic statement paragraphs |
 | `.claude/rules/build-files.md` | Gradle, properties, version catalogs and POMs |
+| `.claude/rules/dependencies.md` | Reading annotation element orders from a project's dependency jars |
 | `.claude/rules/configuration.md` | Settings, layers, presets and migrations |
 | `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
 | `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |

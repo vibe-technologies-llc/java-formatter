@@ -9,7 +9,9 @@ use toml_edit::{DocumentMut, Item, Table, Value as TomlValue};
 
 use super::{
     presets::Preset,
-    schema::{FILE_KEYS, Kind, SECTIONS, SETTINGS, Value, env_var, setting, suggest},
+    schema::{
+        FILE_KEYS, Kind, SECTIONS, SETTINGS, Value, element_table, env_var, setting, suggest,
+    },
 };
 use crate::error::{Error, Result, parse_toml_document};
 
@@ -228,6 +230,7 @@ fn from_toml(origin: &str, key: &str, kind: &Kind, item: &Item) -> Result<Value>
         Kind::Int(_) => item.as_integer().and_then(|value| kind.int(value)),
         Kind::Choice(_) => item.as_str().and_then(|value| kind.choice(value)),
         Kind::List => Some(Value::List(strings(origin, key, item)?)),
+        Kind::ElementTable => element_table(item),
     };
     parsed.ok_or_else(|| invalid(origin, key, kind, &render(item)))
 }
