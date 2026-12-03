@@ -236,7 +236,7 @@ fn used_identifiers(lexed: &Lexed<'_>, tree: &Node, imports: &[&Node]) -> HashSe
         .flat_map(|node| node.tokens())
         .chain(
             tree.children_of(NodeKind::PackageDecl)
-                .flat_map(Node::tokens),
+                .flat_map(Node::direct_tokens),
         )
         .collect();
 
@@ -494,5 +494,19 @@ class A {}",
 
         assert_eq!(kept, vec![vec!["import a . Unused"]]);
         assert_eq!(dropped, Vec::<Vec<String>>::new());
+    }
+
+    #[test]
+    fn package_annotations_keep_their_imports() {
+        let java = Style::default().java;
+        let sections = plan(
+            "@NullMarked\npackage a.b;\n\nimport org.jspecify.annotations.NullMarked;\n",
+            &java,
+        );
+
+        assert_eq!(
+            sections,
+            vec![vec!["import org . jspecify . annotations . NullMarked"]]
+        );
     }
 }

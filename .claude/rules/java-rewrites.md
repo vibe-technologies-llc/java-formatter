@@ -12,7 +12,7 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
 - **Imports** (`rewrite/imports.rs`). `ImportPlan` lists the sections of first-token indices.
   - Sorting uses `java.import-layout` patterns, longest prefix first, with static and non-static imports matched separately.
   - Exact duplicates are removed.
-  - With `remove-unused-imports`, a single-type import is dropped when its simple name appears in no identifier outside the package and import declarations, and in no word of a `/**` or `///` comment.
+  - With `remove-unused-imports`, a single-type import is dropped when its simple name appears in no identifier outside the package name and the import declarations (annotations on the package count as uses), and in no word of a `/**` or `///` comment.
   - Wildcard, module and commented imports are never removed. An import counts as commented when:
     - it has an inner comment, or a trailing one as `comments.rs` classifies it: a line comment on its line, or a block comment followed by a newline. A block comment that runs into the next token belongs to that token, or
     - a comment sits directly above it, with no blank line between (`comment_directly_above`).
