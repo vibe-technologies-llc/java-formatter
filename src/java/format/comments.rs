@@ -333,10 +333,14 @@ impl Formatter<'_> {
             .all(|line| line.trim_start().starts_with('*'));
 
         if !starred {
-            return Doc::concat([Doc::BreakParent, Doc::verbatim(text)]);
+            return Doc::concat([Doc::FlushSuffixes, Doc::BreakParent, Doc::verbatim(text)]);
         }
 
-        let mut parts = vec![Doc::BreakParent, Doc::text(lines[0].trim_end())];
+        let mut parts = vec![
+            Doc::FlushSuffixes,
+            Doc::BreakParent,
+            Doc::text(lines[0].trim_end()),
+        ];
 
         for line in &lines[1..] {
             parts.push(Doc::hardline());

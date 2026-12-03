@@ -12,6 +12,8 @@ use java_formatter::{
 };
 
 const CASES: &[&str] = &[
+    "{/**/\n/*\n*/}",
+    "class A { void f() {/**/\n/*\nplain\n*/} }",
     "//\n\nimport p;/**/;",
     "class A {\n    //\n\n    /**/ int x;\n}\n",
     "/**/import s;\n//\n\nimport r;",

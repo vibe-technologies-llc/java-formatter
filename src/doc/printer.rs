@@ -113,6 +113,7 @@ impl<'a> Printer<'a, '_> {
         }
         match doc {
             Doc::Nil | Doc::BreakParent => {}
+            Doc::FlushSuffixes => self.flush_suffixes(indent),
             Doc::Text(text) => {
                 self.out.push_str(text);
                 self.column += text.width();
@@ -208,6 +209,28 @@ impl<'a> Printer<'a, '_> {
         self.stack
             .push(Command::new(indent.clone(), separator_mode, separator));
         self.stack.push(Command::new(indent, content_mode, content));
+    }
+
+    fn flush_suffixes(&mut self, indent: Rc<Indentation>) {
+        if self.suffixes.is_empty() {
+            return;
+        }
+        if self
+            .suffixes
+            .iter()
+            .any(|suffix| is_line_comment(suffix.doc))
+        {
+            self.line(indent, Mode::Break, LineKind::Fresh, &FRESH_LINE);
+            return;
+        }
+
+        self.trim_trailing_spaces();
+        self.stack
+            .push(Command::new(indent, Mode::Flat, &SPACE_LINE));
+
+        let pending: Vec<_> = self.suffixes.drain(..).rev().collect();
+
+        self.stack.extend(pending);
     }
 
     fn line(&mut self, indent: Rc<Indentation>, mode: Mode, kind: LineKind, doc: &'a Doc) {
@@ -344,7 +367,10 @@ fn fits(mode: Mode, doc: &Doc, rest: &[Command<'_>], width: usize) -> bool {
         };
 
         match doc {
-            Doc::Nil | Doc::BreakParent | Doc::Line(LineKind::AfterLineComment) => {}
+            Doc::Nil
+            | Doc::BreakParent
+            | Doc::FlushSuffixes
+            | Doc::Line(LineKind::AfterLineComment) => {}
             Doc::Text(text) => remaining -= signed(text.width()),
             Doc::Verbatim(text) => match text.split_once('\n') {
                 Some((first, _)) => return remaining - signed(first.width()) >= 0,
@@ -394,6 +420,7 @@ fn fits(mode: Mode, doc: &Doc, rest: &[Command<'_>], width: usize) -> bool {
 }
 
 static FRESH_LINE: Doc = Doc::Line(LineKind::Fresh);
+static SPACE_LINE: Doc = Doc::Line(LineKind::Space);
 
 fn flat_width(doc: &Doc) -> usize {
     match doc {
@@ -406,7 +433,7 @@ fn flat_width(doc: &Doc) -> usize {
         Doc::IfBreak { flat, .. } => flat_width(flat),
         Doc::Choice { preferred, .. } => flat_width(preferred),
         Doc::Line(LineKind::Space) => 1,
-        Doc::Nil | Doc::BreakParent | Doc::Line(_) => 0,
+        Doc::Nil | Doc::BreakParent | Doc::FlushSuffixes | Doc::Line(_) => 0,
     }
 }
 

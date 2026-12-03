@@ -34,6 +34,7 @@ pub enum Doc {
         flat: Box<Doc>,
     },
     LineSuffix(Box<Doc>),
+    FlushSuffixes,
     BreakParent,
     Isolate(Box<Doc>),
     Choice {
@@ -176,7 +177,8 @@ impl Doc {
             | Self::Verbatim(_)
             | Self::Line(_)
             | Self::Isolate(_)
-            | Self::LineSuffix(_) => false,
+            | Self::LineSuffix(_)
+            | Self::FlushSuffixes => false,
         }
     }
 
@@ -196,7 +198,9 @@ impl Doc {
                 preferred,
                 fallback,
             } => preferred.contains_hardline() || fallback.contains_hardline(),
-            Self::Nil | Self::Text(_) | Self::Line(_) | Self::BreakParent => false,
+            Self::Nil | Self::Text(_) | Self::Line(_) | Self::BreakParent | Self::FlushSuffixes => {
+                false
+            }
         }
     }
 }
