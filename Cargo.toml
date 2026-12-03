@@ -9,7 +9,7 @@ repository = "https://github.com/vibe-technologies-llc/java-formatter"
 readme = "README.md"
 keywords = ["java", "formatter", "gradle", "maven", "fmt"]
 categories = ["development-tools", "command-line-utilities"]
-exclude = [".cargo", ".claude", "fuzz"]
+exclude = [".cargo", ".claude", "fuzz", "gradle-plugin"]
 
 [workspace]
 members = ["xtask"]

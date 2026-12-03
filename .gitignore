@@ -3,3 +3,6 @@
 /fuzz/target
 /fuzz/artifacts
 /fuzz/corpus
+/gradle-plugin/build
+/gradle-plugin/.gradle
+/gradle-plugin/.kotlin

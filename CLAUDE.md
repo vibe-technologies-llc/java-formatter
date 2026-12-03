@@ -1,6 +1,6 @@
 # java-formatter
 
-A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, and `fuzz/`, which is its own workspace.
+A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, and `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build.
 
 ## Pipeline
 
@@ -27,6 +27,7 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 | `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate `tests/expected` |
 | `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |
+| `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests (needs JDK 17+) |
 
 ## Rules
 
@@ -42,7 +43,8 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 | `.claude/rules/configuration.md` | Settings, layers, presets and migrations |
 | `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
 | `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |
+| `.claude/rules/gradle-plugin.md` | The Gradle plugin: tasks, wiring, binary lookup and its tests |
 
-User-facing documentation is in `README.md`, `docs/configuration.md` and `docs/style-options.md`.
+User-facing documentation is in `README.md`, `docs/configuration.md`, `docs/style-options.md` and `docs/gradle-plugin.md`.
 
 Open work is in `docs/ROADMAP.md`, which indexes `docs/FEATURES.md` and `docs/TESTING.md`. Read it before starting new work. A change that implements an entry deletes it.

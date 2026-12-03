@@ -3,6 +3,7 @@ mod comments;
 mod corpus;
 mod error;
 mod fuzz;
+mod gradle_plugin;
 
 use std::{path::PathBuf, process::ExitCode};
 
@@ -49,6 +50,10 @@ enum Task {
         #[arg(long, value_name = "NAME", help = "Run only this target")]
         target: Option<String>,
     },
+    #[command(
+        about = "Build the Gradle plugin and run its functional tests against a fresh debug binary"
+    )]
+    GradlePlugin,
 }
 
 fn main() -> ExitCode {
@@ -60,6 +65,7 @@ fn main() -> ExitCode {
         Task::NoComments { paths } => comments::run(&root, &paths),
         Task::Corpus { dirs, profile, out } => corpus::run(&dirs, &profile, &out),
         Task::Fuzz { seconds, target } => fuzz::run(&root, seconds, target.as_deref()),
+        Task::GradlePlugin => gradle_plugin::run(&root),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,

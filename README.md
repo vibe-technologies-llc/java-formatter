@@ -55,6 +55,19 @@ Directories are walked and formatted in parallel. The walk honours `.gitignore` 
 
 The exit code is `0` on success, `1` when `--check` or `--diff` finds files to change, and `2` on any error. `--message-format json` prints one JSON object per file.
 
+## Gradle plugin
+
+`gradle-plugin/` holds a Gradle plugin that runs the formatter in a build. Apply it next to `java`:
+
+```kotlin
+plugins {
+    java
+    id("java-formatter")
+}
+```
+
+Once applied, `compileJava` formats the Java sources and build files before compiling, and `check` fails on unformatted files. The tasks are `javaFormat` and `javaFormatCheck`. The plugin calls the installed `java-formatter` binary, and the build is configured in a `javaFormatter { }` block. [docs/gradle-plugin.md](docs/gradle-plugin.md) covers applying it, the defaults and every option.
+
 ## Configuration
 
 Settings layer from built-in defaults, through a global file, `.editorconfig` and every `java-formatter.toml` between the project root and the file, up to environment variables and `--set`. [docs/configuration.md](docs/configuration.md) describes the layers. [docs/style-options.md](docs/style-options.md) lists every option.
@@ -84,6 +97,7 @@ max-width = 140
 | `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate the expected golden output |
 | `cargo bench` | Single-file and whole-tree benchmarks |
+| `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests; needs JDK 17+ |
 
 ## License
 

@@ -7,6 +7,9 @@
 *.gradle text eol=lf
 *.kts text eol=lf
 LICENSE text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
 
 tests/fixtures/encoding/** -text
 tests/expected/encoding/** -text
