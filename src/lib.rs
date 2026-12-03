@@ -49,8 +49,25 @@ impl FileKind {
     }
 }
 
+static EMPTY_INDEX: AnnotationIndex = AnnotationIndex::new();
+
+#[derive(Clone, Copy, Debug)]
+pub struct Context<'a> {
+    pub annotations: &'a AnnotationIndex,
+    pub allow_errors: bool,
+}
+
+impl Default for Context<'_> {
+    fn default() -> Self {
+        Self {
+            annotations: &EMPTY_INDEX,
+            allow_errors: false,
+        }
+    }
+}
+
 pub fn format_file(kind: FileKind, source: &str, style: &Style, path: &Path) -> Result<String> {
-    format_file_with(kind, source, style, path, &AnnotationIndex::default())
+    format_file_with(kind, source, style, path, &Context::default())
 }
 
 pub fn format_file_with(
@@ -58,12 +75,12 @@ pub fn format_file_with(
     source: &str,
     style: &Style,
     path: &Path,
-    index: &AnnotationIndex,
+    context: &Context<'_>,
 ) -> Result<String> {
     let decoded = text::Decoded::new(source);
 
     let formatted = match kind {
-        FileKind::Java => java::format_with(&decoded.body, style, path, index)?,
+        FileKind::Java => java::format_with(&decoded.body, style, path, context)?,
         FileKind::GradleGroovy => {
             gradle::format_script(&decoded.body, gradle::Dialect::Groovy, style, path)?
         }

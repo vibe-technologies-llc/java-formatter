@@ -50,8 +50,11 @@ cargo install --path .
 | `java-formatter --stdin --stdin-filepath src/App.java` | Format standard input for an editor; the path picks the language and configuration |
 | `java-formatter --preset google --set java.final-locals=true` | Override settings for this run |
 | `java-formatter --print-config src/App.java` | Show every effective setting and where it came from |
+| `java-formatter --allow-errors Broken.java` | Format the parts of a Java file that parse and keep each broken statement, member or declaration verbatim |
 
 Directories are walked and formatted in parallel. The walk honours `.gitignore` and `.java-formatter-ignore`. `--jobs N` limits the number of worker threads.
+
+A Java file with a syntax error is left untouched and reported, unless `--allow-errors` is given.
 
 The exit code is `0` on success, `1` when `--check` or `--diff` finds files to change, and `2` on any error. `--message-format json` prints one JSON object per file.
 
@@ -93,8 +96,8 @@ max-width = 140
 | `cargo nextest run` | Unit, golden, CLI, property and docs tests |
 | `cargo nextest run --run-ignored only` | The javac differential test, which needs `javac` |
 | `cargo xtask check` | Tests, clippy, `rust-formatter --check` and the no-comments check |
-| `cargo xtask fuzz --seconds 300` | Every fuzz target, seeded from the fixtures |
-| `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output |
+| `cargo xtask fuzz --seconds 300` | Every fuzz target, seeded from the fixtures and past findings |
+| `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output; `--javac --classpath CP` also compares class files |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate the expected golden output |
 | `cargo bench` | Single-file and whole-tree benchmarks |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests; needs JDK 17+ |

@@ -46,6 +46,8 @@ A run of block comments that ends on the token's line is all InlineBefore, which
 - `item()` and `take_leading()` emit a statement's or member's own-line comments outside its group. That way a hardline inside a comment cannot cut short the group's fits measurement. Tokens whose comments have been emitted are recorded in `consumed`.
 - Javadoc and other `*`-aligned block comments are re-indented. Any other block comment is printed verbatim.
 
-## Formatter-off regions
+## Formatter-off regions and broken code
 
 `@formatter:off`/`on` and `java-formatter:off`/`on` regions apply to whole items: members, statements and declarations. A region is decided from token positions; the item's leading comments do not count. An item that overlaps a region is printed verbatim from its first leading comment to its last trailing comment.
+
+`Error` nodes from `--allow-errors` take the same path: `verbatim_span` always returns their span. Member gaps next to a verbatim item keep the source's blank lines.

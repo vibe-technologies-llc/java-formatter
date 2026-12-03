@@ -19,7 +19,7 @@ use crate::{
             imports::ImportPlan,
             off_regions,
         },
-        syntax::Node,
+        syntax::{Node, NodeKind},
     },
 };
 
@@ -136,7 +136,9 @@ impl Formatter<'_> {
     }
 
     pub fn verbatim_span(&self, node: &Node) -> Option<(usize, usize)> {
-        if self.regions.is_empty() {
+        let broken = node.kind == NodeKind::Error;
+
+        if self.regions.is_empty() && !broken {
             return None;
         }
 
@@ -164,7 +166,7 @@ impl Formatter<'_> {
             let nested = region_start >= token_start && region_end <= token_end;
             region_start < token_end && region_end > token_start && !nested
         });
-        overlaps.then_some((start as usize, end as usize))
+        (overlaps || broken).then_some((start as usize, end as usize))
     }
 
     pub fn verbatim(&self, span: (usize, usize)) -> Doc {

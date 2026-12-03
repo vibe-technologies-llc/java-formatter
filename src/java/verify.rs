@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::{
     lexer::{Lexed, TokenKind, TriviaKind, lex},
-    parser::parse,
+    parser::{Recovery, parse_with},
     syntax::{Child, Node, NodeKind},
 };
 use crate::{
@@ -23,6 +23,7 @@ pub fn check(
     tree: &Node,
     output: &str,
     java: &JavaStyle,
+    recovery: Recovery,
 ) -> Result<(), UnsafeReason> {
     let formatted = lex(output);
 
@@ -30,7 +31,8 @@ pub fn check(
         return Err(UnsafeReason::OutputDoesNotParse);
     }
 
-    let formatted_tree = parse(&formatted).map_err(|_| UnsafeReason::OutputDoesNotParse)?;
+    let formatted_tree =
+        parse_with(&formatted, recovery).map_err(|_| UnsafeReason::OutputDoesNotParse)?;
 
     let before = Canonical::of(input, tree, java);
     let after = Canonical::of(&formatted, &formatted_tree, java);

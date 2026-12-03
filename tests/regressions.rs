@@ -7,11 +7,13 @@ use std::{
 };
 
 use java_formatter::{
-    Error, Style,
+    Context, Error, Style,
     java::{self, lexer::lex},
 };
 
 const CASES: &[&str] = &[
+    "/**/import s;\n//\n\nimport r;",
+    "//\n\n/**/ import s;\n",
     "import s;/**/{}",
     "import s; /* a */ /* b */ class A {}",
     "module\nl{. 0;}",
@@ -76,16 +78,23 @@ fn inputs(target: &str) -> Vec<(PathBuf, Vec<u8>)> {
 fn check_stable(name: &str, style: &Style, source: &str, origin: &str) {
     let path = Path::new("Regression.java");
 
-    let once = match java::format(source, style, path) {
-        Ok(once) => once,
-        Err(error @ Error::UnsafeFormat { .. }) => panic!("profile {name} on {origin}: {error}"),
-        Err(_) => return,
-    };
-    let twice = java::format(&once, style, path).unwrap_or_else(|error| {
-        panic!("profile {name} on {origin}: the output no longer formats: {error}")
-    });
+    for allow_errors in [false, true] {
+        let context = Context {
+            allow_errors,
+            ..Context::default()
+        };
+        let mode = format!("profile {name}, allow-errors {allow_errors}, on {origin}");
+        let once = match java::format_with(source, style, path, &context) {
+            Ok(once) => once,
+            Err(error @ Error::UnsafeFormat { .. }) => panic!("{mode}: {error}"),
+            Err(_) => continue,
+        };
 
-    assert_eq!(twice, once, "profile {name} is not idempotent on {origin}");
+        let twice = java::format_with(&once, style, path, &context)
+            .unwrap_or_else(|error| panic!("{mode}: the output no longer formats: {error}"));
+
+        assert_eq!(twice, once, "{mode}: not idempotent");
+    }
 }
 
 #[test]

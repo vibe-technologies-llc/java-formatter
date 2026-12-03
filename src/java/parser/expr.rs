@@ -199,7 +199,7 @@ impl Parser<'_, '_> {
             self.bump(&mut children);
             while self.ok() && !self.at(")") {
                 children.push(Child::Node(self.pattern()?));
-                if !self.eat(",", &mut children) {
+                if !self.list_comma(")", &mut children) {
                     break;
                 }
             }
@@ -356,7 +356,7 @@ impl Parser<'_, '_> {
                 } else {
                     params.push(Child::Node(self.param()));
                 }
-                if !self.eat(",", &mut params) {
+                if !self.list_comma(")", &mut params) {
                     break;
                 }
                 self.progress_guard(before, "a lambda parameter");
@@ -618,7 +618,7 @@ impl Parser<'_, '_> {
             let before = self.pos;
 
             children.push(Child::Node(self.expr()));
-            if !self.eat(",", &mut children) {
+            if !self.list_comma(")", &mut children) {
                 break;
             }
             self.progress_guard(before, "an argument");

@@ -81,7 +81,7 @@ impl Parser<'_, '_> {
             } else {
                 children.push(Child::Node(self.element_value()));
             }
-            if !self.eat(",", &mut children) {
+            if !self.list_comma(")", &mut children) {
                 break;
             }
             self.progress_guard(before, "an annotation argument");
@@ -317,7 +317,7 @@ impl Parser<'_, '_> {
             self.varargs(&mut component);
             self.expect_ident(&mut component);
             header.push(Child::Node(Node::new(NodeKind::RecordComponent, component)));
-            if !self.eat(",", &mut header) {
+            if !self.list_comma(")", &mut header) {
                 break;
             }
             self.progress_guard(before, "a record component");
@@ -382,10 +382,7 @@ impl Parser<'_, '_> {
 
     fn members(&mut self, children: &mut Children) {
         while self.ok() && !self.at("}") && !self.at_eof() {
-            let before = self.pos;
-
-            children.push(Child::Node(self.member()));
-            self.progress_guard(before, "a member declaration");
+            self.item_or_error(children, "a member declaration", Self::member);
         }
     }
 
@@ -424,7 +421,7 @@ impl Parser<'_, '_> {
                 }
             }
             children.push(Child::Node(Node::new(NodeKind::TypeParam, param)));
-            if !self.eat(",", &mut children) {
+            if !self.list_comma(">", &mut children) {
                 break;
             }
             self.progress_guard(before, "a type parameter");
@@ -441,7 +438,7 @@ impl Parser<'_, '_> {
             let before = self.pos;
 
             children.push(Child::Node(self.param()));
-            if !self.eat(",", &mut children) {
+            if !self.list_comma(")", &mut children) {
                 break;
             }
             self.progress_guard(before, "a parameter");

@@ -16,9 +16,15 @@ use super::{
 const TYPE_KEYWORDS: [&str; 4] = ["class", "interface", "enum", "record"];
 const ANNOTATION_MARKER: &str = "@interface";
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnnotationIndex {
     types: BTreeMap<String, Declared>,
+}
+
+impl Default for AnnotationIndex {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +34,13 @@ enum Declared {
 }
 
 impl AnnotationIndex {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            types: BTreeMap::new(),
+        }
+    }
+
     #[must_use]
     pub fn from_source(source: &str) -> Self {
         let mut index = Self::default();

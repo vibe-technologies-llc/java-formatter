@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use rayon::prelude::*;
 
 use crate::{
-    FileKind, Style,
+    Context, FileKind, Style,
     cli::{Cli, ColorChoice, MessageFormat},
     config::{Layer, Options, Resolver},
     error::{Error, Result},
@@ -155,8 +155,11 @@ fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32>
         files
             .par_iter()
             .map(|path| {
-                let index = indexes.for_file(path);
-                (path.clone(), process(path, &resolver, mode, index))
+                let context = Context {
+                    annotations: indexes.for_file(path),
+                    allow_errors: cli.allow_errors,
+                };
+                (path.clone(), process(path, &resolver, mode, &context))
             })
             .collect()
     });
@@ -229,7 +232,11 @@ fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Re
         AnnotationIndex::default()
     };
 
-    let formatted = format_file_with(kind, &source, &style, &path, &index)?;
+    let context = Context {
+        annotations: &index,
+        allow_errors: cli.allow_errors,
+    };
+    let formatted = format_file_with(kind, &source, &style, &path, &context)?;
     let changed = formatted != source;
 
     match mode {
@@ -307,12 +314,7 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn process(
-    path: &Path,
-    resolver: &Resolver,
-    mode: Mode,
-    index: &AnnotationIndex,
-) -> Result<Change> {
+fn process(path: &Path, resolver: &Resolver, mode: Mode, context: &Context<'_>) -> Result<Change> {
     let bytes = fs::read(path).map_err(|source| Error::io(path, source))?;
     let original = String::from_utf8(bytes).map_err(|_| Error::InvalidUtf8 {
         path: path.to_path_buf(),
@@ -322,7 +324,7 @@ fn process(
     })?;
     let style = resolver.style(path)?;
 
-    let formatted = format_file_with(kind, &original, &style, path, index)?;
+    let formatted = format_file_with(kind, &original, &style, path, context)?;
 
     if formatted == original {
         return Ok(Change::Unchanged);

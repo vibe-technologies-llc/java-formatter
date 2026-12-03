@@ -8,27 +8,34 @@ pub mod verify;
 
 use std::path::Path;
 
-use self::{index::AnnotationIndex, lexer::lex, parser::parse};
+use self::{
+    lexer::lex,
+    parser::{Recovery, parse_with},
+};
 use crate::{
+    Context,
     config::Style,
     error::{Error, Result},
 };
 
 pub fn format(source: &str, style: &Style, path: &Path) -> Result<String> {
-    format_with(source, style, path, &AnnotationIndex::default())
+    format_with(source, style, path, &Context::default())
 }
 
 pub fn format_with(
     source: &str,
     style: &Style,
     path: &Path,
-    index: &AnnotationIndex,
+    context: &Context<'_>,
 ) -> Result<String> {
-    let (lexed, tree, output) = format_unverified(source, style, path, index)?;
+    let (lexed, tree, output) = format_unverified(source, style, path, context)?;
+    let recovery = recovery(context);
 
-    verify::check(&lexed, &tree, &output, &style.java).map_err(|reason| Error::UnsafeFormat {
-        path: path.to_path_buf(),
-        reason,
+    verify::check(&lexed, &tree, &output, &style.java, recovery).map_err(|reason| {
+        Error::UnsafeFormat {
+            path: path.to_path_buf(),
+            reason,
+        }
     })?;
     Ok(output)
 }
@@ -37,7 +44,7 @@ pub fn format_unverified<'a>(
     source: &'a str,
     style: &Style,
     path: &Path,
-    index: &AnnotationIndex,
+    context: &Context<'_>,
 ) -> Result<(lexer::Lexed<'a>, syntax::Node, String)> {
     let lexed = lex(source);
 
@@ -48,7 +55,7 @@ pub fn format_unverified<'a>(
         });
     }
 
-    let tree = parse(&lexed).map_err(|error| {
+    let tree = parse_with(&lexed, recovery(context)).map_err(|error| {
         let token = lexed.tokens[error.token];
         Error::JavaSyntax {
             path: path.to_path_buf(),
@@ -63,6 +70,14 @@ pub fn format_unverified<'a>(
         }
     })?;
 
-    let output = format::format_tree(&lexed, &tree, style, index);
+    let output = format::format_tree(&lexed, &tree, style, context.annotations);
     Ok((lexed, tree, output))
+}
+
+fn recovery(context: &Context<'_>) -> Recovery {
+    if context.allow_errors {
+        Recovery::On
+    } else {
+        Recovery::Off
+    }
 }

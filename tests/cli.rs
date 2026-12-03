@@ -500,3 +500,25 @@ fn annotation_elements_stay_put_without_the_setting_or_the_type() {
     assert_eq!(sandbox.read("off/src/app/Entity.java"), ENTITY);
     assert_eq!(sandbox.read("missing/src/app/Entity.java"), ENTITY);
 }
+
+#[test]
+fn allow_errors_formats_around_broken_code() {
+    let sandbox = Sandbox::new();
+    let broken = "class A {\n  int bad = ;\n  void run() { int x=1; foo(x + ; }\n}\n";
+
+    sandbox.write("A.java", broken);
+    sandbox.command().arg("A.java").assert().code(2);
+
+    assert_eq!(sandbox.read("A.java"), broken);
+
+    sandbox
+        .command()
+        .args(["--allow-errors", "A.java"])
+        .assert()
+        .code(0);
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        "class A {\n    int bad = ;\n    void run() {\n        int x = 1;\n        foo(x + ;\n    }\n}\n"
+    );
+}

@@ -20,4 +20,11 @@ paths:
     - The key is sound only because a speculation closure captures nothing, so its result depends on nothing outside the key. Keep it that way.
   - **`MAX_DEPTH`** (160) bounds nesting. Deeper input is a `JavaSyntax` error, not a stack overflow. Exceeding it is fatal even inside a speculation (`too_deep`), so depth never changes a memoised outcome. The CLI also runs on 256 MiB stacks.
   - `no_lambda` suppresses lambda parsing in `case` labels and guards, where `->` belongs to the switch.
+  - **Trailing commas** are rejected (`list_comma`) where Java forbids them: arguments, parameters, lambda parameters, record components and patterns, type parameters and arguments, and annotation arguments. Array initialisers, annotation element arrays and enum constants keep accepting them. An accepted trailing comma would be dropped by the printer and turn into an `UnsafeFormat`.
+  - **Recovery** (`parse_recovering`, `Recovery::On`, behind `--allow-errors`). The statement loops of blocks and switch groups, the member loop of class bodies and the top-level loop go through `item_or_error`. When an item fails outside any speculation, the parser rewinds to the item's start and restores `no_lambda` and depth. It then skips to a sync point and wraps the skipped tokens in an `Error` node:
+    - a `;` outside braces
+    - the `}` that closes a brace group opened in the item, unless `)`, `,`, `.` or `]` follows, plus a `;` right after it
+    - an unmatched `}`, which is left for the enclosing block, or taken alone when nothing else was skipped
+
+    Parentheses are not counted, so `foo(x + ;` ends at its `;`. A `speculate` started after an error fails at once and records nothing, so recovery never meets a poisoned memo. Nesting too deeply stays fatal.
 - **Corpus.** The parser handles all 15,403 files of the JDK 25 `src.zip` and all of MCP-Reborn. Any change to the parser is re-swept with `cargo xtask corpus`.

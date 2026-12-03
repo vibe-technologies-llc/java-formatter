@@ -19,10 +19,7 @@ impl Parser<'_, '_> {
 
     fn statements_until_close(&mut self, children: &mut Children) {
         while self.ok() && !self.at("}") && !self.at_eof() {
-            let before = self.pos;
-
-            children.push(Child::Node(self.statement()));
-            self.progress_guard(before, "a statement");
+            self.item_or_error(children, "a statement", Self::statement);
         }
     }
 
@@ -392,10 +389,7 @@ impl Parser<'_, '_> {
             children.push(Child::Node(self.switch_label()));
         }
         while self.ok() && !self.at("}") && !self.at_switch_label() && !self.at_eof() {
-            let before = self.pos;
-
-            children.push(Child::Node(self.statement()));
-            self.progress_guard(before, "a statement");
+            self.item_or_error(&mut children, "a statement", Self::statement);
         }
         Node::new(NodeKind::SwitchGroup, children)
     }

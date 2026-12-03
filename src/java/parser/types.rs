@@ -130,6 +130,9 @@ impl Parser<'_, '_> {
                 break;
             }
             self.bump(&mut children);
+            if self.at(">") {
+                return None;
+            }
         }
         if !self.at(">") {
             return None;

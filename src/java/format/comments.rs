@@ -126,6 +126,22 @@ impl Formatter<'_> {
         newlines.saturating_sub(1)
     }
 
+    fn blank_lines_after_own_line(&self, token: usize, own: &[Classified]) -> usize {
+        let Some(last) = own.last() else {
+            return 0;
+        };
+        let newlines: usize = self
+            .lexed
+            .leading_trivia(token)
+            .iter()
+            .skip_while(|item| item.start <= last.trivia.start)
+            .take_while(|item| item.kind == TriviaKind::Whitespace)
+            .map(|item| self.lexed.trivia_text(item).matches('\n').count())
+            .sum();
+
+        newlines.saturating_sub(1)
+    }
+
     pub fn has_own_line_comments(&self, token: usize) -> bool {
         self.classify(token)
             .iter()
@@ -180,7 +196,7 @@ impl Formatter<'_> {
     pub fn header_comment_count(&self, token: usize) -> usize {
         let own = self.own_line(token);
 
-        if self.blank_lines_after_comments(token) > 0 {
+        if self.blank_lines_after_own_line(token, &own) > 0 {
             return own.len();
         }
         (1..own.len())

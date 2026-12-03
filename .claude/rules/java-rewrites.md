@@ -49,4 +49,4 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
 - **Braces** (`java.add-braces`) are synthesized around single-statement bodies. The verifier unwraps single-statement blocks on both sides when it compares.
 - **Long suffix** `l` → `L`; the verifier uppercases the suffix on both sides.
 
-`verify::check` builds a canonical token stream for the input and for the output, compares them, compares the comment multisets, and reparses the output. It runs on every file, because it costs one extra lex and parse.
+`verify::check` builds a canonical token stream for the input and for the output, compares them, compares the comment multisets, and reparses the output, with recovery when `--allow-errors` is on. Tokens of `Error` nodes enter the canonical stream raw, so no rewrite may touch broken code. It runs on every file, because it costs one extra lex and parse.

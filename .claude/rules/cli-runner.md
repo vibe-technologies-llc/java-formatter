@@ -17,5 +17,6 @@ paths:
   - Human output is coloured through `anstream`/`anstyle` (`--color`).
   - JSON output (`--message-format json`) prints one object per file: `path`, `status` and `diff`, or `status: "error"` with `code` and `message`.
   - Errors go to stderr and successful reports to stdout.
+- **`--allow-errors`** sets `Context::allow_errors`, which `format_file_with` passes down to the parser and the verifier. Without it a Java syntax error is `JavaSyntax` and the file is untouched.
 - **Stdin.** `--stdin` reads one file. `--stdin-filepath` chooses both the language and the configuration directory.
 - **Identity.** The program identifies itself by name and version only. No network access, telemetry, user names or e-mail addresses ever appear in requests, defaults, fixtures or generated output.

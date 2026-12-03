@@ -27,6 +27,7 @@ paths:
   `JAVA_FORMATTER_PROPTEST_CASES` sets the case count (default 256). The generator only produces Java that parses; lambdas appear only as arguments.
 - **`tests/regressions.rs`** holds every fuzz finding.
   - `CASES` is a list of readable sources, each checked to be safe and idempotent under every profile.
+  - Every case and artifact runs with and without `--allow-errors`.
   - It also replays the minimised artifacts in `tests/regressions/java_format/` (first byte picks the profile) and `tests/regressions/java_lossless/` exactly as the fuzz targets do.
   - An `UnsafeFormat` is a failure. Only rejected input (syntax errors) may return an error.
 - **`tests/cli.rs`** runs the binary in a sandbox with `HOME` and `XDG_CONFIG_HOME` inside it and the rest of the environment cleared. It covers configuration layering, ignore files, exit codes and JSON output.
@@ -41,7 +42,7 @@ paths:
 `fuzz/` is its own workspace. The targets are:
 
 - `java_lossless`
-- `java_format`: its first byte picks the profile. It panics on `UnsafeFormat` or on output that is not idempotent.
+- `java_format`: its first byte picks the profile. Each input runs with and without `--allow-errors`. It panics on `UnsafeFormat` or on output that is not idempotent.
 - `config_parse`
 - `gradle_format`
 - `pom_format`

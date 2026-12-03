@@ -54,6 +54,12 @@ pub struct Cli {
     pub stdin_filepath: Option<PathBuf>,
 
     #[arg(
+        long,
+        help = "Format the parts of a Java file that parse and keep the rest verbatim, instead of leaving a file with a syntax error alone"
+    )]
+    pub allow_errors: bool,
+
+    #[arg(
         short,
         long,
         value_name = "N",

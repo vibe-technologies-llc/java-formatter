@@ -12,6 +12,7 @@ use super::{
 
 const MAX_DEPTH: usize = 160;
 const TOO_DEEP: &str = "less deeply nested code";
+const NEXT_LIST_ITEM: &str = "another item after `,`";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParseError {
@@ -20,6 +21,14 @@ pub struct ParseError {
 }
 
 pub fn parse(lexed: &Lexed<'_>) -> Result<Node, ParseError> {
+    parse_with(lexed, Recovery::Off)
+}
+
+pub fn parse_recovering(lexed: &Lexed<'_>) -> Result<Node, ParseError> {
+    parse_with(lexed, Recovery::On)
+}
+
+pub fn parse_with(lexed: &Lexed<'_>, recovery: Recovery) -> Result<Node, ParseError> {
     let mut parser = Parser {
         lexed,
         pos: 0,
@@ -28,6 +37,8 @@ pub fn parse(lexed: &Lexed<'_>) -> Result<Node, ParseError> {
         no_lambda: false,
         failed: HashSet::new(),
         too_deep: None,
+        recovery,
+        speculating: 0,
     };
 
     let unit = parser.compilation_unit();
@@ -35,6 +46,12 @@ pub fn parse(lexed: &Lexed<'_>) -> Result<Node, ParseError> {
         Some(error) => Err(error),
         None => Ok(unit),
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recovery {
+    Off,
+    On,
 }
 
 type Children = Vec<Child>;
@@ -49,6 +66,8 @@ struct Parser<'a, 'src> {
     no_lambda: bool,
     failed: HashSet<Attempt>,
     too_deep: Option<usize>,
+    recovery: Recovery,
+    speculating: usize,
 }
 
 impl<'src> Parser<'_, 'src> {
@@ -134,6 +153,17 @@ impl<'src> Parser<'_, 'src> {
         }
     }
 
+    fn list_comma(&mut self, closer: &str, children: &mut Children) -> bool {
+        if !self.eat(",", children) {
+            return false;
+        }
+        if self.at(closer) {
+            self.fail(NEXT_LIST_ITEM);
+            return false;
+        }
+        true
+    }
+
     fn expect_ident(&mut self, children: &mut Children) {
         if self.at_ident() {
             self.bump(children);
@@ -155,7 +185,7 @@ impl<'src> Parser<'_, 'src> {
     fn speculate<T>(&mut self, attempt: impl FnOnce(&mut Self) -> Option<T>) -> Option<T> {
         let key: Attempt = (Location::caller(), self.pos, self.no_lambda);
 
-        if self.failed.contains(&key) {
+        if self.error.is_some() || self.failed.contains(&key) {
             return None;
         }
 
@@ -163,7 +193,12 @@ impl<'src> Parser<'_, 'src> {
         let error = self.error;
         let no_lambda = self.no_lambda;
         let depth = self.depth;
+
+        self.speculating += 1;
+
         let result = attempt(self);
+
+        self.speculating -= 1;
 
         if let Some(token) = self.too_deep {
             self.error = Some(ParseError {
@@ -213,23 +248,97 @@ impl<'src> Parser<'_, 'src> {
         }
     }
 
+    fn can_recover(&self) -> bool {
+        self.recovery == Recovery::On
+            && self.speculating == 0
+            && self.too_deep.is_none()
+            && self.error.is_some()
+    }
+
+    fn item_or_error(
+        &mut self,
+        children: &mut Children,
+        expected: &'static str,
+        parse: impl FnOnce(&mut Self) -> Node,
+    ) {
+        let before = self.pos;
+        let no_lambda = self.no_lambda;
+        let depth = self.depth;
+
+        children.push(Child::Node(parse(self)));
+        self.progress_guard(before, expected);
+
+        if !self.can_recover() {
+            return;
+        }
+
+        children.pop();
+        self.pos = before;
+        self.error = None;
+        self.no_lambda = no_lambda;
+        self.depth = depth;
+
+        let mut skipped = Vec::new();
+
+        self.skip_to_sync(&mut skipped);
+        children.push(Child::Node(Node::new(NodeKind::Error, skipped)));
+    }
+
+    fn skip_to_sync(&mut self, skipped: &mut Children) {
+        let mut depth = 0usize;
+
+        while !self.at_eof() {
+            let text = self.text_at(0);
+            let operator = self.kind_at(0) == TokenKind::Op;
+
+            match text {
+                "{" if operator => depth += 1,
+                "}" if operator && depth == 0 => {
+                    if skipped.is_empty() {
+                        self.bump(skipped);
+                    }
+                    return;
+                }
+                "}" if operator => {
+                    depth -= 1;
+                    self.bump(skipped);
+                    if depth == 0 && !self.continues_after_block() {
+                        if self.text_at(0) == ";" && self.kind_at(0) == TokenKind::Op {
+                            self.bump(skipped);
+                        }
+                        return;
+                    }
+                    continue;
+                }
+                ";" if operator && depth == 0 => {
+                    self.bump(skipped);
+                    return;
+                }
+                _ => {}
+            }
+            self.bump(skipped);
+        }
+    }
+
+    fn continues_after_block(&self) -> bool {
+        self.kind_at(0) == TokenKind::Op && matches!(self.text_at(0), ")" | "," | "." | "]")
+    }
+
     fn compilation_unit(&mut self) -> Node {
         let mut children = Vec::new();
 
         while self.ok() && !self.at_eof() {
-            let before = self.pos;
-            let node = if self.at("import") {
-                self.import_decl()
-            } else if let Some(node) = self.package_decl() {
-                node
-            } else if let Some(node) = self.module_decl() {
-                node
-            } else {
-                self.member()
-            };
-
-            children.push(Child::Node(node));
-            self.progress_guard(before, "a declaration");
+            self.item_or_error(&mut children, "a declaration", |parser| {
+                if parser.at("import") {
+                    parser.import_decl()
+                } else if let Some(node) = parser.package_decl() {
+                    node
+                } else if let Some(node) = parser.module_decl() {
+                    node
+                } else {
+                    parser.member()
+                }
+            });
         }
 
         if self.pos < self.lexed.eof() {
@@ -342,6 +451,72 @@ impl<'src> Parser<'_, 'src> {
 mod tests {
     use super::*;
     use crate::java::lexer::lex;
+
+    fn errors(source: &str) -> Vec<String> {
+        let lexed = lex(source);
+        let tree = parse_recovering(&lexed).expect("recovery accepts broken input");
+        let mut found = Vec::new();
+
+        tree.walk(&mut |node| {
+            if node.kind == NodeKind::Error {
+                let text: Vec<&str> = node
+                    .tokens()
+                    .into_iter()
+                    .map(|token| lexed.text(token))
+                    .collect();
+
+                found.push(text.join(" "));
+            }
+        });
+        found
+    }
+
+    #[test]
+    fn trailing_commas_are_rejected_where_java_forbids_them() {
+        for source in [
+            "class A { void f() { g(a,); } }",
+            "@A(x = 1,) class B {}",
+            "class C<T,> {}",
+            "class D { java.util.Map<A,> m; }",
+            "record R(int a,) {}",
+            "class J { void f(int a,) {} }",
+            "s(t e,){}",
+        ] {
+            assert!(parse(&lex(source)).is_err(), "{source}");
+        }
+        parses("class L { int[] a = {1,}; @A({1,}) int b; enum E { X, } }");
+    }
+
+    #[test]
+    fn recovery_wraps_only_the_broken_item() {
+        let source =
+            "class A { int a = ; void f() { int x = 1; foo(x + ; if (x > 0) { g(); } } int b; }";
+
+        assert!(parse(&lex(source)).is_err());
+        assert_eq!(errors(source), vec!["int a = ;", "foo ( x + ;"]);
+    }
+
+    #[test]
+    fn recovery_keeps_the_enclosing_brace_and_trailing_blocks() {
+        assert_eq!(
+            errors("class A { void f() { x = new Y() { }.z(; } }"),
+            vec!["x = new Y ( ) { } . z ( ;"]
+        );
+        assert_eq!(
+            errors("class A { void f() { broken { a; } b(); } }"),
+            vec!["broken { a ; }"]
+        );
+        assert_eq!(errors("} class A {}"), vec!["}"]);
+        assert_eq!(errors("class }\nclass B {}"), vec!["class", "}"]);
+    }
+
+    #[test]
+    fn recovery_never_happens_inside_speculation() {
+        assert_eq!(
+            errors("class A { void f() { run(() -> { a = ; }); } }"),
+            vec!["a = ;"]
+        );
+    }
 
     fn parses(source: &str) {
         let lexed = lex(source);
