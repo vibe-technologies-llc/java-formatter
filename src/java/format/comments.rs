@@ -240,7 +240,7 @@ impl Formatter<'_> {
             parts.push(comments);
             parts.push(Doc::hardline());
 
-            let after = self.blank_lines_after_comments(token);
+            let after = self.blank_lines_after_own_line(token, &own);
             for _ in 0..after.min(self.style.max_blank_lines) {
                 parts.push(Doc::hardline());
             }
