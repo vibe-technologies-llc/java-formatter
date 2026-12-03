@@ -30,6 +30,7 @@ Every setting below can be written in a configuration file, set through an envir
 | `java.paragraphs` | `true` | bool | Semantic statement paragraphs; see below. |
 | `java.final-locals` | `false` | bool | Adds `final` to local variables and enhanced-`for` variables that are initialised and never reassigned. |
 | `java.final-parameters` | `false` | bool | Adds `final` to parameters of methods and constructors with a body that never reassign them. |
+| `java.final-catch-parameters` | `false` | bool | Adds `final` to `catch` parameters that the handler never reassigns, including multi-catch parameters. |
 | `java.sort-modifiers` | `true` | bool | Orders modifiers as the JLS recommends: `public protected private abstract default static sealed non-sealed final transient volatile synchronized native strictfp`. Annotations stay in front. |
 | `java.sort-imports` | `true` | bool | Sorts imports into the groups of `java.import-layout`. |
 | `java.import-layout` | `["*", "", "javax.*", "java.*", "", "static *"]` | list | Import groups in order. Each entry is a prefix pattern, `static` marks static imports, and `""` separates groups with a blank line. An import goes to the longest matching pattern. |

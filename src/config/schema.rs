@@ -169,6 +169,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Bool(false),
     },
     Setting {
+        key: "java.final-catch-parameters",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.sort-modifiers",
         kind: Kind::Bool,
         default: || Value::Bool(true),

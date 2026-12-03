@@ -28,6 +28,7 @@ pub struct JavaStyle {
     pub paragraphs: bool,
     pub final_locals: bool,
     pub final_parameters: bool,
+    pub final_catch_parameters: bool,
     pub sort_modifiers: bool,
     pub sort_imports: bool,
     pub import_layout: Vec<String>,
@@ -35,6 +36,13 @@ pub struct JavaStyle {
     pub add_braces: bool,
     pub uppercase_long_suffix: bool,
     pub indent_switch_cases: bool,
+}
+
+impl JavaStyle {
+    #[must_use]
+    pub fn adds_final(&self) -> bool {
+        self.final_locals || self.final_parameters || self.final_catch_parameters
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -113,6 +121,7 @@ impl Style {
                 paragraphs: read.flag("java.paragraphs"),
                 final_locals: read.flag("java.final-locals"),
                 final_parameters: read.flag("java.final-parameters"),
+                final_catch_parameters: read.flag("java.final-catch-parameters"),
                 sort_modifiers: read.flag("java.sort-modifiers"),
                 sort_imports: read.flag("java.sort-imports"),
                 import_layout: read.list("java.import-layout"),

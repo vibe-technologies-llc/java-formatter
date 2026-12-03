@@ -128,8 +128,7 @@ impl Canonical {
                         Child::Node(annotation) => self.walk(lexed, annotation, java),
                         Child::Token(token) => {
                             let text = lexed.text(*token);
-                            let dropped =
-                                text == "final" && (java.final_locals || java.final_parameters);
+                            let dropped = text == "final" && java.adds_final();
                             if !dropped {
                                 keywords.push((text.to_owned(), *token));
                             }

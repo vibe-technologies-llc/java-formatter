@@ -516,6 +516,10 @@ impl Formatter<'_> {
         Doc::concat(parts)
     }
     fn catch_clause(&self, node: &Node) -> Doc {
+        let add_final = node
+            .child(NodeKind::CatchType)
+            .and_then(Node::first_token)
+            .is_some_and(|token| self.wants_final(token));
         let mut parts = Vec::new();
 
         for child in &node.children {
@@ -529,7 +533,7 @@ impl Formatter<'_> {
                 Child::Node(inner) => match inner.kind {
                     NodeKind::Modifiers => {
                         parts.push(
-                            self.modifiers(inner, AnnotationLayout::Inline, false)
+                            self.modifiers(inner, AnnotationLayout::Inline, add_final)
                                 .inline,
                         );
                     }

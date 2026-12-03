@@ -97,7 +97,7 @@ fn formatted_java_fixtures_compile_to_the_same_class_files() {
             continue;
         }
 
-        let changes_constants = style.java.final_locals || style.java.final_parameters;
+        let changes_constants = style.java.adds_final();
         if !changes_constants && class_files(&before) != class_files(&after) {
             failures.push(format!(
                 "{}: formatting changed the compiled class files",

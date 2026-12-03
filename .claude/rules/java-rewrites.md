@@ -28,11 +28,11 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
   - The verifier compares imports as a set.
 - **Modifiers**. These are sorted into JLS order (`MODIFIER_ORDER` in `format/decl.rs`), with annotations kept in front. The verifier sorts modifiers before comparing.
 - **`final`** (`rewrite/finals.rs`).
-  - A candidate is any local in statement position that has an initializer, any enhanced-`for` variable, and, with `final-parameters`, any parameter of a method or constructor with a body.
+  - A candidate is any local in statement position that has an initializer, any enhanced-`for` variable, with `final-parameters` any parameter of a method or constructor with a body, and with `final-catch-parameters` any `catch` parameter, multi-catch included.
   - A candidate is rejected when its name is assigned (`=`, a compound assignment, `++`/`--`) anywhere in the enclosing member. Shadowing is deliberately ignored, which errs on the side of not adding `final`.
-  - `for (;;)` init variables, resources, catch parameters, pattern bindings and lambda parameters are never touched.
+  - `for (;;)` init variables, resources, pattern bindings and lambda parameters are never touched.
   - Making a local `final` can turn it into a constant variable, so the javac differential only requires such fixtures to compile.
-  - When either `final` setting is on, the verifier drops every `final` modifier on both sides before comparing. It cannot tell a planned `final` from a stray one, so `finals::plan` alone decides where `final` may appear.
+  - When any `final` setting is on (`JavaStyle::adds_final`), the verifier drops every `final` modifier on both sides before comparing. It cannot tell a planned `final` from a stray one, so `finals::plan` alone decides where `final` may appear.
 - **Braces** (`java.add-braces`) are synthesized around single-statement bodies. The verifier unwraps single-statement blocks on both sides when it compares.
 - **Long suffix** `l` → `L`; the verifier uppercases the suffix on both sides.
 

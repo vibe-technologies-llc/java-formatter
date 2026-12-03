@@ -29,10 +29,6 @@
   - **Smaller fallback.** A `[java.annotation-elements]` table in the config: `"jakarta.persistence.Column" = ["name", "nullable", …]`.
   - Unresolved types stay untouched.
 
-## Rewrites
-
-- [S] **`java.final-catch-parameters`.** Make catch parameters `final` when they are never reassigned in the handler. This was in the first plan but did not ship. `finals.rs` currently excludes catch parameters outright.
-
 ## Modes
 
 - [L] **`--allow-errors`.** Format the parts of a file the parser understands, and keep the broken parts verbatim.

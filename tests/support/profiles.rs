@@ -5,6 +5,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
         &[
             ("java.final-locals", "true"),
             ("java.final-parameters", "true"),
+            ("java.final-catch-parameters", "true"),
             ("java.add-braces", "true"),
             ("java.blank-lines-between-members", "2"),
         ],

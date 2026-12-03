@@ -13,7 +13,7 @@ const UPDATE_OPERATORS: [&str; 2] = ["++", "--"];
 pub fn plan(lexed: &Lexed<'_>, tree: &Node, java: &JavaStyle) -> HashSet<usize> {
     let mut targets = HashSet::new();
 
-    if !java.final_locals && !java.final_parameters {
+    if !java.final_locals && !java.final_parameters && !java.final_catch_parameters {
         return targets;
     }
 
@@ -21,6 +21,7 @@ pub fn plan(lexed: &Lexed<'_>, tree: &Node, java: &JavaStyle) -> HashSet<usize> 
         lexed,
         locals: java.final_locals,
         parameters: java.final_parameters,
+        catch_parameters: java.final_catch_parameters,
     };
 
     planner.members(tree, &mut targets);
@@ -31,6 +32,7 @@ struct Planner<'a> {
     lexed: &'a Lexed<'a>,
     locals: bool,
     parameters: bool,
+    catch_parameters: bool,
 }
 
 impl Planner<'_> {
@@ -62,6 +64,16 @@ impl Planner<'_> {
                     targets.insert(token);
                 }
             }
+        }
+
+        if self.catch_parameters {
+            unit.walk(&mut |node| {
+                if node.kind == NodeKind::CatchClause
+                    && let Some(token) = self.catch_candidate(node, &assigned)
+                {
+                    targets.insert(token);
+                }
+            });
         }
 
         if !self.locals {
@@ -108,6 +120,23 @@ impl Planner<'_> {
             return None;
         }
         statement.child(NodeKind::Type)?.first_token()
+    }
+
+    fn catch_candidate(&self, clause: &Node, assigned: &HashSet<String>) -> Option<usize> {
+        if self.is_final(clause) {
+            return None;
+        }
+
+        let catch_type = clause.child(NodeKind::CatchType)?;
+        let name = clause
+            .direct_tokens()
+            .map(|token| self.lexed.text(token))
+            .find(|text| !matches!(*text, "catch" | "(" | ")"))?;
+
+        if assigned.contains(name) {
+            return None;
+        }
+        catch_type.first_token()
     }
 
     fn final_candidate(&self, node: &Node, assigned: &HashSet<String>) -> Option<usize> {
