@@ -52,6 +52,13 @@ impl JavaStyle {
     pub fn adds_final(&self) -> bool {
         self.final_locals || self.final_parameters || self.final_catch_parameters
     }
+
+    #[must_use]
+    pub fn changes_class_files(&self) -> bool {
+        self.adds_final()
+            || self.sort_annotations != AnnotationOrder::Source
+            || self.sort_annotation_elements
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

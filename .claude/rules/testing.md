@@ -52,4 +52,10 @@ paths:
 
 - **Corpus.** `cargo xtask corpus <dirs…>` formats every supported file under every profile, twice. It reports by error code. Rejected input, meaning syntax errors, is counted but does not fail the run. Failing inputs, and the first-pass output, are copied to `corpus-failures/<profile>/<code>/`.
   - The JDK 25 sources, MCP-Reborn, and the POMs in `~/.m2` plus the local Gradle builds are all clean.
+  - **`--javac`** (`xtask/src/javac.rs`) adds a bytecode differential for every Java file that is stable and that formatting changed.
+    - Files are grouped by source root (`index::source_root`), and each root is mirrored into a scratch *shadow*.
+    - Each side compiles as one javac batch: the originals from the shadow, and the formatted copies with `[copies, shadow]` on the source path. Both use `-g:none -implicit:none` and the optional `--classpath`.
+    - When the original batch fails, every file javac names is deleted from the shadow and dropped from the batch, and the batch is retried, for up to 32 rounds. Dependents of a broken file then fail in their own files, which is how "skip files that do not compile before formatting" works on a partly compilable tree. Files that javac names on the formatted side are `javac-output-does-not-compile`.
+    - The class files must be byte-identical unless `JavaStyle::changes_class_files`, which `tests/javac_tests.rs` uses as well. A differing class is blamed on the file whose path matches its top-level name, or on the whole root when none does.
+    - `each_file_gets_its_own_verdict_from_one_batch` (ignored, needs javac) pins every verdict. MCP-Reborn is clean under `default` and `rewrites`.
 - **Benches.** `benches/format.rs` measures a 400-method file and a tree checked with one thread against all cores.

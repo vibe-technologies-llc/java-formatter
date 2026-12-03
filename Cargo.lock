@@ -1271,6 +1271,7 @@ dependencies = [
  "clap",
  "java-formatter",
  "rayon",
+ "tempfile",
  "thiserror",
  "walkdir",
 ]

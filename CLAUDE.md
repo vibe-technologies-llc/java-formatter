@@ -23,7 +23,7 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 | `cargo nextest run` | All tests except the javac differential |
 | `cargo nextest run --run-ignored only` | The javac differential (`tests/javac_tests.rs`) |
 | `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, `rust-formatter --check`, no-comments |
-| `cargo xtask corpus <dirs…> [--profile NAME]` | Format real trees under every profile; failures go to `corpus-failures/` |
+| `cargo xtask corpus <dirs…> [--profile NAME] [--javac [--classpath CP]]` | Format real trees under every profile; failures go to `corpus-failures/`. `--javac` also compares class files |
 | `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` and `tests/regressions` |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate `tests/expected` |
 | `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |

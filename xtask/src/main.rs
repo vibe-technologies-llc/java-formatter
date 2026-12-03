@@ -4,8 +4,13 @@ mod corpus;
 mod error;
 mod fuzz;
 mod gradle_plugin;
+mod javac;
 
-use std::{path::PathBuf, process::ExitCode};
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use clap::{Parser, Subcommand};
 
@@ -42,6 +47,18 @@ enum Task {
         profile: String,
         #[arg(long, value_name = "DIR", default_value = "corpus-failures")]
         out: PathBuf,
+        #[arg(
+            long,
+            help = "Also compile each changed Java file before and after formatting and compare the class files"
+        )]
+        javac: bool,
+        #[arg(
+            long,
+            value_name = "PATH",
+            requires = "javac",
+            help = "The classpath javac compiles against"
+        )]
+        classpath: Option<OsString>,
     },
     #[command(
         about = "Run every fuzz target, seeding each corpus from the test fixtures and past regressions"
@@ -65,7 +82,13 @@ fn main() -> ExitCode {
     let outcome = match cli.task {
         Task::Check => check::run(&root),
         Task::NoComments { paths } => comments::run(&root, &paths),
-        Task::Corpus { dirs, profile, out } => corpus::run(&dirs, &profile, &out),
+        Task::Corpus {
+            dirs,
+            profile,
+            out,
+            javac,
+            classpath,
+        } => corpus_task(&dirs, &profile, &out, javac, classpath),
         Task::Fuzz { seconds, target } => fuzz::run(&root, seconds, target.as_deref()),
         Task::GradlePlugin => gradle_plugin::run(&root),
     };
@@ -104,4 +127,16 @@ fn run_command(command: &mut std::process::Command) -> Result<(), Error> {
     } else {
         Err(Error::CommandFailed { program, status })
     }
+}
+
+fn corpus_task(
+    dirs: &[PathBuf],
+    profile: &str,
+    out: &Path,
+    javac: bool,
+    classpath: Option<OsString>,
+) -> Result<(), Error> {
+    let javac = javac.then(|| javac::Javac::new(classpath)).transpose()?;
+
+    corpus::run(dirs, profile, out, javac.as_ref())
 }
