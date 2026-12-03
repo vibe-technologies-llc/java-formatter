@@ -97,8 +97,9 @@ fn formatted_java_fixtures_compile_to_the_same_class_files() {
             continue;
         }
 
-        let changes_class_files =
-            style.java.adds_final() || style.java.sort_annotations != AnnotationOrder::Source;
+        let changes_class_files = style.java.adds_final()
+            || style.java.sort_annotations != AnnotationOrder::Source
+            || style.java.sort_annotation_elements;
         if !changes_class_files && class_files(&before) != class_files(&after) {
             failures.push(format!(
                 "{}: formatting changed the compiled class files",

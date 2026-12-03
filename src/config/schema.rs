@@ -185,6 +185,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Choice("none"),
     },
     Setting {
+        key: "java.sort-annotation-elements",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.sort-imports",
         kind: Kind::Bool,
         default: || Value::Bool(true),

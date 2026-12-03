@@ -1,3 +1,4 @@
+pub mod elements;
 pub mod finals;
 pub mod imports;
 pub mod paragraphs;

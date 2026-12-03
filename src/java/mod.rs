@@ -1,4 +1,5 @@
 pub mod format;
+pub mod index;
 pub mod lexer;
 pub mod parser;
 pub mod rewrite;
@@ -7,14 +8,23 @@ pub mod verify;
 
 use std::path::Path;
 
-use self::{lexer::lex, parser::parse};
+use self::{index::AnnotationIndex, lexer::lex, parser::parse};
 use crate::{
     config::Style,
     error::{Error, Result},
 };
 
 pub fn format(source: &str, style: &Style, path: &Path) -> Result<String> {
-    let (lexed, tree, output) = format_unverified(source, style, path)?;
+    format_with(source, style, path, &AnnotationIndex::default())
+}
+
+pub fn format_with(
+    source: &str,
+    style: &Style,
+    path: &Path,
+    index: &AnnotationIndex,
+) -> Result<String> {
+    let (lexed, tree, output) = format_unverified(source, style, path, index)?;
 
     verify::check(&lexed, &tree, &output, &style.java).map_err(|reason| Error::UnsafeFormat {
         path: path.to_path_buf(),
@@ -27,6 +37,7 @@ pub fn format_unverified<'a>(
     source: &'a str,
     style: &Style,
     path: &Path,
+    index: &AnnotationIndex,
 ) -> Result<(lexer::Lexed<'a>, syntax::Node, String)> {
     let lexed = lex(source);
 
@@ -52,6 +63,6 @@ pub fn format_unverified<'a>(
         }
     })?;
 
-    let output = format::format_tree(&lexed, &tree, style);
+    let output = format::format_tree(&lexed, &tree, style, index);
     Ok((lexed, tree, output))
 }

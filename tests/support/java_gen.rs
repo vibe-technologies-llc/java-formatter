@@ -159,6 +159,8 @@ fn annotations() -> impl Strategy<Value = String> {
                     "@Tag(\"long\")",
                     "@a.b.Nullable",
                     "@Ok /* c */",
+                    "@Pair(a = 1, b = 2)",
+                    "@Pair(c = 3, /* x */ a = 1)",
                 ][..],
             ),
             prop::sample::select(&[" ", "\n"][..]),
@@ -219,6 +221,7 @@ fn member() -> impl Strategy<Value = String> {
         1 => (name(), prop::collection::vec(name(), 1..5))
             .prop_map(|(name, constants)| format!("enum E{name} {{ {} }}", constants.join(", ").to_uppercase())),
         1 => name().prop_map(|name| format!("record R{name}(int a, String b) {{}}")),
+        1 => Just("@interface Pair { int c(); int b() default 0; int a(); }".to_owned()),
         1 => comment().prop_map(|comment| format!("{comment}\n")),
     ]
 }

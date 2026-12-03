@@ -11,8 +11,14 @@ use crate::{
     config::Style,
     doc::{Doc, PrintOptions, print},
     java::{
+        index::AnnotationIndex,
         lexer::{Lexed, TokenKind},
-        rewrite::{finals, imports::ImportPlan, off_regions},
+        rewrite::{
+            elements::{self, ElementOrders},
+            finals,
+            imports::ImportPlan,
+            off_regions,
+        },
         syntax::Node,
     },
 };
@@ -21,16 +27,23 @@ pub struct Formatter<'a> {
     pub lexed: &'a Lexed<'a>,
     pub style: &'a Style,
     finals: HashSet<usize>,
+    elements: ElementOrders,
     regions: Vec<(u32, u32)>,
     imports: ImportPlan,
     consumed: RefCell<HashSet<usize>>,
 }
 
-pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style) -> String {
+pub fn format_tree(
+    lexed: &Lexed<'_>,
+    tree: &Node,
+    style: &Style,
+    index: &AnnotationIndex,
+) -> String {
     let formatter = Formatter {
         lexed,
         style,
         finals: finals::plan(lexed, tree, &style.java),
+        elements: elements::plan(lexed, tree, &style.java, index),
         regions: off_regions(lexed),
         imports: ImportPlan::build(lexed, tree, &style.java),
         consumed: RefCell::default(),
@@ -112,6 +125,10 @@ impl Formatter<'_> {
             }
             _ => Doc::text(text),
         }
+    }
+
+    pub fn element_order(&self, open: usize) -> Option<&[usize]> {
+        self.elements.get(&open).map(Vec::as_slice)
     }
 
     pub fn wants_final(&self, type_token: usize) -> bool {

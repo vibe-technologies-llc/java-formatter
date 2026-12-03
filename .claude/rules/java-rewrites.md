@@ -34,6 +34,12 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
   - Annotations with the same name keep their source order: the sort decides the slots a name occupies, and those slots are refilled in source order. `getAnnotationsByType` reports repeated annotations in that order.
   - `AnnotationLayout::Preserve` reads the source's last annotation before sorting.
   - With the setting on, the verifier sorts each leading run, canonicalised one annotation at a time, before comparing. Annotation order reaches the class file, so the javac differential only requires such fixtures to compile.
+- **Element order** (`java.sort-annotation-elements`, `rewrite/elements.rs`, `index.rs`).
+  - `AnnotationIndex` maps a qualified name (nested types joined with `.`) to its element names in declaration order. A name declared twice with different orders is `Conflicting` and resolves to nothing.
+  - The formatter always indexes the file's own tree, and those entries win over the shared index. `java::format` therefore handles annotation types declared in the same file without any index.
+  - Resolution follows Java's precedence: types declared in the file and single-type imports (static included) first, then the same package, then on-demand imports and `java.lang`, then a fully qualified name. A first segment found in the first tier settles the name even when its type is not indexed, so an import from outside the tree is never mistaken for an indexed type. Two candidates in one tier mean the annotation is left alone.
+  - A list is reordered only when it has at least two pairs, all `name = value`, with distinct names that the type declares, and no comment on any token after `(`. The plan maps the `(` token to the new order, and `annotation_args` reorders the value docs while the commas stay in place.
+  - The verifier compares every all-pairs list of two or more as a sorted multiset of canonicalised pairs. The order reaches the class file, so the javac differential only requires such fixtures to compile.
 - **`final`** (`rewrite/finals.rs`).
   - A candidate is any local in statement position that has an initializer, any enhanced-`for` variable, with `final-parameters` any parameter of a method or constructor with a body, and with `final-catch-parameters` any `catch` parameter, multi-catch included.
   - A candidate is rejected when its name is assigned (`=`, a compound assignment, `++`/`--`) anywhere in the enclosing member. Shadowing is deliberately ignored, which errs on the side of not adding `final`.

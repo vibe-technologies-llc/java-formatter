@@ -80,6 +80,14 @@ pub fn comments(lexed: &Lexed<'_>) -> Vec<String> {
     out
 }
 
+fn sort_by_text(groups: &mut [Vec<(String, usize)>]) {
+    groups.sort_by(|left, right| {
+        left.iter()
+            .map(|(text, _)| text)
+            .cmp(right.iter().map(|(text, _)| text))
+    });
+}
+
 struct Canonical {
     tokens: Vec<(String, usize)>,
     imports: BTreeSet<String>,
@@ -121,6 +129,41 @@ impl Canonical {
         inner.tokens
     }
 
+    fn sorted_pairs(&mut self, lexed: &Lexed<'_>, args: &Node, java: &JavaStyle) -> bool {
+        let pairs: Vec<&Node> = args.nodes().collect();
+
+        if pairs.len() < 2
+            || pairs
+                .iter()
+                .any(|pair| pair.kind != NodeKind::ElementValuePair)
+        {
+            return false;
+        }
+
+        let mut canonical: Vec<Vec<(String, usize)>> = pairs
+            .iter()
+            .map(|pair| Self::isolated(lexed, pair, java))
+            .collect();
+
+        sort_by_text(&mut canonical);
+
+        let mut separators = args.direct_tokens();
+
+        if let Some(open) = separators.next() {
+            self.push(lexed, open);
+        }
+        for pair in canonical {
+            self.tokens.extend(pair);
+            if let Some(separator) = separators.next() {
+                self.push(lexed, separator);
+            }
+        }
+        for rest in separators {
+            self.push(lexed, rest);
+        }
+        true
+    }
+
     fn walk(&mut self, lexed: &Lexed<'_>, node: &Node, java: &JavaStyle) {
         match node.kind {
             NodeKind::ImportDecl => {
@@ -159,21 +202,20 @@ impl Canonical {
                         }
                     }
                 }
-                leading.sort_by(|left, right| {
-                    let texts = |tokens: &Vec<(String, usize)>| {
-                        tokens
-                            .iter()
-                            .map(|(text, _)| text.clone())
-                            .collect::<Vec<_>>()
-                    };
-                    texts(left).cmp(&texts(right))
-                });
+                sort_by_text(&mut leading);
                 keywords.sort();
                 self.tokens.extend(leading.into_iter().flatten());
                 self.tokens.extend(keywords);
                 return;
             }
             _ => {}
+        }
+
+        if java.sort_annotation_elements
+            && node.kind == NodeKind::AnnotationArgs
+            && self.sorted_pairs(lexed, node, java)
+        {
+            return;
         }
 
         let owner = java.add_braces && BODY_OWNERS.contains(&node.kind);

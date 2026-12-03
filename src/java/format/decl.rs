@@ -896,16 +896,24 @@ impl Formatter<'_> {
         let tokens: Vec<usize> = node.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
         let separators: Vec<usize> = tokens[1..tokens.len() - 1].to_vec();
-        let values: Vec<Doc> = node
+        let mut values: Vec<Option<Doc>> = node
             .nodes()
             .map(|value| {
-                if value.kind == NodeKind::ElementValuePair {
+                Some(if value.kind == NodeKind::ElementValuePair {
                     self.element_pair(value)
                 } else {
                     self.element_value(value)
-                }
+                })
             })
             .collect();
+
+        let values: Vec<Doc> = match self.element_order(open) {
+            Some(order) => order
+                .iter()
+                .filter_map(|index| values.get_mut(*index).and_then(Option::take))
+                .collect(),
+            None => values.into_iter().flatten().collect(),
+        };
         self.delimited(open, values, &separators, close)
     }
 

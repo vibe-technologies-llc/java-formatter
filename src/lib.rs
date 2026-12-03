@@ -13,6 +13,7 @@ use std::path::Path;
 pub use crate::{
     config::Style,
     error::{Error, Result},
+    java::index::AnnotationIndex,
 };
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -49,10 +50,20 @@ impl FileKind {
 }
 
 pub fn format_file(kind: FileKind, source: &str, style: &Style, path: &Path) -> Result<String> {
+    format_file_with(kind, source, style, path, &AnnotationIndex::default())
+}
+
+pub fn format_file_with(
+    kind: FileKind,
+    source: &str,
+    style: &Style,
+    path: &Path,
+    index: &AnnotationIndex,
+) -> Result<String> {
     let decoded = text::Decoded::new(source);
 
     let formatted = match kind {
-        FileKind::Java => java::format(&decoded.body, style, path)?,
+        FileKind::Java => java::format_with(&decoded.body, style, path, index)?,
         FileKind::GradleGroovy => {
             gradle::format_script(&decoded.body, gradle::Dialect::Groovy, style, path)?
         }

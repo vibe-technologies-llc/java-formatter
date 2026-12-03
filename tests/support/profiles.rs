@@ -7,6 +7,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.final-parameters", "true"),
             ("java.final-catch-parameters", "true"),
             ("java.sort-annotations", "length"),
+            ("java.sort-annotation-elements", "true"),
             ("java.add-braces", "true"),
             ("java.blank-lines-between-members", "2"),
         ],

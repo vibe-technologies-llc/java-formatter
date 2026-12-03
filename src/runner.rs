@@ -1,4 +1,5 @@
 use std::{
+    collections::{BTreeSet, HashMap},
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -10,11 +11,12 @@ use parking_lot::Mutex;
 use rayon::prelude::*;
 
 use crate::{
-    FileKind,
+    FileKind, Style,
     cli::{Cli, ColorChoice, MessageFormat},
     config::{Layer, Options, Resolver},
     error::{Error, Result},
-    format_file,
+    format_file_with,
+    java::index::{AnnotationIndex, source_root},
 };
 
 pub const IGNORE_FILE: &str = ".java-formatter-ignore";
@@ -26,6 +28,53 @@ enum Mode {
     Write,
     Check,
     Diff,
+}
+
+#[derive(Debug, Default)]
+struct Indexes {
+    roots: HashMap<PathBuf, PathBuf>,
+    built: HashMap<PathBuf, AnnotationIndex>,
+    empty: AnnotationIndex,
+}
+
+impl Indexes {
+    fn build(files: &[PathBuf], resolver: &Resolver) -> Self {
+        let roots: HashMap<PathBuf, PathBuf> = files
+            .par_iter()
+            .filter_map(|path| {
+                let style = resolver.style(path).ok()?;
+
+                if !wants_index(path, &style) {
+                    return None;
+                }
+
+                let source = fs::read_to_string(path).ok()?;
+                Some((path.clone(), source_root(path, &source)))
+            })
+            .collect();
+        let distinct: BTreeSet<&PathBuf> = roots.values().collect();
+        let built = distinct
+            .into_par_iter()
+            .map(|root| (root.clone(), AnnotationIndex::build(root)))
+            .collect();
+
+        Self {
+            roots,
+            built,
+            empty: AnnotationIndex::default(),
+        }
+    }
+
+    fn for_file(&self, path: &Path) -> &AnnotationIndex {
+        self.roots
+            .get(path)
+            .and_then(|root| self.built.get(root))
+            .unwrap_or(&self.empty)
+    }
+}
+
+fn wants_index(path: &Path, style: &Style) -> bool {
+    style.java.sort_annotation_elements && FileKind::detect(path) == Some(FileKind::Java)
 }
 
 #[derive(Debug)]
@@ -101,9 +150,14 @@ fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32>
         .build()?;
 
     let outcomes: Vec<(PathBuf, Result<Change>)> = pool.install(|| {
+        let indexes = Indexes::build(&files, &resolver);
+
         files
             .par_iter()
-            .map(|path| (path.clone(), process(path, &resolver, mode)))
+            .map(|path| {
+                let index = indexes.for_file(path);
+                (path.clone(), process(path, &resolver, mode, index))
+            })
             .collect()
     });
 
@@ -164,7 +218,18 @@ fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Re
     let kind = FileKind::detect(&path).unwrap_or(FileKind::Java);
     let style = resolver.style(&path)?;
 
-    let formatted = format_file(kind, &source, &style, &path)?;
+    let index = if kind == FileKind::Java && style.java.sort_annotation_elements {
+        let root = source_root(&path, &source);
+
+        rayon::ThreadPoolBuilder::new()
+            .stack_size(STACK_SIZE)
+            .build()?
+            .install(|| AnnotationIndex::build(&root))
+    } else {
+        AnnotationIndex::default()
+    };
+
+    let formatted = format_file_with(kind, &source, &style, &path, &index)?;
     let changed = formatted != source;
 
     match mode {
@@ -242,7 +307,12 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn process(path: &Path, resolver: &Resolver, mode: Mode) -> Result<Change> {
+fn process(
+    path: &Path,
+    resolver: &Resolver,
+    mode: Mode,
+    index: &AnnotationIndex,
+) -> Result<Change> {
     let bytes = fs::read(path).map_err(|source| Error::io(path, source))?;
     let original = String::from_utf8(bytes).map_err(|_| Error::InvalidUtf8 {
         path: path.to_path_buf(),
@@ -252,7 +322,7 @@ fn process(path: &Path, resolver: &Resolver, mode: Mode) -> Result<Change> {
     })?;
     let style = resolver.style(path)?;
 
-    let formatted = format_file(kind, &original, &style, path)?;
+    let formatted = format_file_with(kind, &original, &style, path, index)?;
 
     if formatted == original {
         return Ok(Change::Unchanged);

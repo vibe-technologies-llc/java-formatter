@@ -9,6 +9,11 @@ const FORMATTED: &str = "class A {\n    void run() {\n        int x = 1;\n    }\
 const LONG_LINE: &str =
     "class A {\n    void run() {\n        call(alpha, bravo, charlie, delta);\n    }\n}\n";
 
+const COLUMN: &str = "package lib;\n\npublic @interface Column {\n    String name();\n\n    boolean nullable() default true;\n}\n";
+const ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    @Column(nullable = false, name = \"id\")\n    long id;\n}\n";
+const SORTED_ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    @Column(name = \"id\", nullable = false)\n    long id;\n}\n";
+const SORT_ELEMENTS: &str = "[java]\nsort-annotation-elements = true\n";
+
 struct Sandbox {
     dir: TempDir,
 }
@@ -403,6 +408,14 @@ fn parallel_and_serial_runs_produce_the_same_files() {
             }
         }
     }
+    for sandbox in [&serial, &parallel] {
+        sandbox.write("java-formatter.toml", SORT_ELEMENTS);
+        for copy in 0..8 {
+            sandbox
+                .write(&format!("copy{copy}/src/lib/Column.java"), COLUMN)
+                .write(&format!("copy{copy}/src/app/Entity.java"), ENTITY);
+        }
+    }
 
     serial.command().args(["--jobs", "1", "."]).assert().code(0);
     parallel
@@ -431,4 +444,59 @@ fn parallel_and_serial_runs_produce_the_same_files() {
             );
         }
     }
+}
+
+#[test]
+fn annotation_elements_follow_a_type_declared_elsewhere_in_the_source_root() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("java-formatter.toml", SORT_ELEMENTS)
+        .write("src/main/java/lib/Column.java", COLUMN)
+        .write("src/main/java/app/Entity.java", ENTITY);
+
+    sandbox
+        .command()
+        .arg("src/main/java/app/Entity.java")
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("src/main/java/app/Entity.java"), SORTED_ENTITY);
+}
+
+#[test]
+fn stdin_resolves_annotation_types_around_its_filepath() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("java-formatter.toml", SORT_ELEMENTS)
+        .write("src/main/java/lib/Column.java", COLUMN);
+
+    sandbox
+        .command()
+        .args([
+            "--stdin",
+            "--stdin-filepath",
+            "src/main/java/app/Entity.java",
+        ])
+        .write_stdin(ENTITY)
+        .assert()
+        .code(0)
+        .stdout(SORTED_ENTITY);
+}
+
+#[test]
+fn annotation_elements_stay_put_without_the_setting_or_the_type() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("off/src/lib/Column.java", COLUMN)
+        .write("off/src/app/Entity.java", ENTITY)
+        .write("missing/java-formatter.toml", SORT_ELEMENTS)
+        .write("missing/src/app/Entity.java", ENTITY);
+
+    sandbox.command().args(["off", "missing"]).assert().code(0);
+
+    assert_eq!(sandbox.read("off/src/app/Entity.java"), ENTITY);
+    assert_eq!(sandbox.read("missing/src/app/Entity.java"), ENTITY);
 }
