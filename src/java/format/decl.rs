@@ -895,6 +895,13 @@ impl Formatter<'_> {
     fn annotation_args(&self, node: &Node) -> Doc {
         let tokens: Vec<usize> = node.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
+
+        if let Some(array) = self.sole_array(node, close) {
+            let (close, after) = self.tok_split(close);
+
+            return Doc::concat([self.tok(open), self.element_value(array), close, after]);
+        }
+
         let separators: Vec<usize> = tokens[1..tokens.len() - 1].to_vec();
         let mut values: Vec<Option<Doc>> = node
             .nodes()
@@ -915,6 +922,17 @@ impl Formatter<'_> {
             None => values.into_iter().flatten().collect(),
         };
         self.delimited(open, values, &separators, close)
+    }
+
+    fn sole_array<'n>(&self, node: &'n Node, close: usize) -> Option<&'n Node> {
+        let mut values = node.nodes();
+
+        let array = values
+            .next()
+            .filter(|value| value.kind == NodeKind::ElementValueArray)?;
+        let quiet = |token: usize| self.lexed.comments_before(token).next().is_none();
+
+        (values.next().is_none() && quiet(array.first_token()?) && quiet(close)).then_some(array)
     }
 
     fn element_pair(&self, node: &Node) -> Doc {

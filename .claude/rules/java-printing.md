@@ -31,6 +31,7 @@ The defaults follow IntelliJ: 4-space indent, 8-space continuation, 120 columns,
 - A method chain breaks before every `.call()` once the chain has at least two calls and does not fit. A short or capitalised head (`List.of`, `this.x`) stays joined to its first call.
 - Enum constants go one per line when any constant has arguments, a body or annotations, or when the source already had them on separate lines.
 - The closing delimiter's trailing comment goes outside the group (`tok_split`). A `// comment` after `)` therefore never forces the list itself to break.
+- A sole element array in annotation arguments hugs the parentheses when no comment sits around it: `@Target({`, the elements one level in, then `})`.A sole element array with no comment around it hugs the parentheses: `@Target({`, the elements one level in, then `})`. Every other argument list goes through `delimited`.
 
 ## Comments
 
