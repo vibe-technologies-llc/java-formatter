@@ -2,6 +2,10 @@ use super::{Children, Parser};
 use crate::java::syntax::{Child, Node, NodeKind};
 
 const LOCAL_MODIFIERS: &[&str] = &["final", "abstract", "static", "strictfp"];
+const LOCAL_VAR_MODIFIERS: &[&str] = &["final"];
+const LOCAL_CLASS_MODIFIER: &str =
+    "only `abstract`, `final`, `static` or `strictfp` on a local type";
+const LOCAL_VAR_MODIFIER: &str = "only `final` on a local variable";
 const ASSIGNMENT_FOLLOWERS: &[&str] = &[
     "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ".", "[", "++", "--", ";", ">",
     ")", "::", ",",
@@ -132,10 +136,13 @@ impl Parser<'_, '_> {
             let modifiers = self.modifiers();
 
             if self.at_type_decl() {
+                self.restrict_modifiers(&modifiers, LOCAL_MODIFIERS, LOCAL_CLASS_MODIFIER);
+
                 let decl = self.member_after_modifiers(modifiers);
 
                 return Node::new(NodeKind::LocalClass, vec![Child::Node(decl)]);
             }
+            self.restrict_modifiers(&modifiers, LOCAL_VAR_MODIFIERS, LOCAL_VAR_MODIFIER);
             return self.local_var(modifiers, true);
         }
 
@@ -148,6 +155,18 @@ impl Parser<'_, '_> {
         children.push(Child::Node(self.expr()));
         self.expect(";", &mut children);
         Node::new(NodeKind::ExprStmt, children)
+    }
+
+    fn restrict_modifiers(&mut self, modifiers: &Node, allowed: &[&str], expected: &'static str) {
+        let stray = modifiers
+            .direct_tokens()
+            .find(|token| !allowed.contains(&self.lexed.text(*token)));
+
+        if let Some(token) = stray
+            && self.error.is_none()
+        {
+            self.error = Some(super::ParseError { token, expected });
+        }
     }
 
     pub(super) fn at_local_var(&mut self) -> bool {

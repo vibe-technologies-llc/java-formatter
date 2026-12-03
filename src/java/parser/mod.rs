@@ -472,6 +472,20 @@ mod tests {
     }
 
     #[test]
+    fn block_declarations_take_only_local_modifiers() {
+        for source in [
+            "class A { void f() { static public int x; } }",
+            "class A { void f() { static int x; } }",
+            "class A { void f() { static public class L {} } }",
+            "{static public v l;}",
+        ] {
+            fails(source);
+        }
+        parses("class A { void f() { final @X int x = 1; @X final var y = 2; } }");
+        parses("class A { void f() { abstract static class L {} final strictfp class M {} } }");
+    }
+
+    #[test]
     fn trailing_commas_are_rejected_where_java_forbids_them() {
         for source in [
             "class A { void f() { g(a,); } }",
