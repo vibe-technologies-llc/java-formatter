@@ -139,14 +139,7 @@ fn entry(lexed: &Lexed<'_>, node: &Node) -> Entry {
     let inner_comments = tokens[1..].iter().any(|token| has_comment(*token));
 
     let leading_comments = comment_directly_above(lexed, first_token);
-    let trailing_comments = last_token + 1 < lexed.tokens.len()
-        && lexed
-            .leading_trivia(last_token + 1)
-            .iter()
-            .take_while(|trivia| {
-                trivia.kind != TriviaKind::Whitespace || !lexed.trivia_text(trivia).contains('\n')
-            })
-            .any(|trivia| trivia.kind != TriviaKind::Whitespace);
+    let trailing_comments = has_trailing_comment(lexed, last_token);
 
     let blank_before = lexed
         .leading_trivia(first_token)
@@ -163,6 +156,28 @@ fn entry(lexed: &Lexed<'_>, node: &Node) -> Entry {
         commented: inner_comments || leading_comments || trailing_comments,
         blank_before,
     }
+}
+
+fn has_trailing_comment(lexed: &Lexed<'_>, token: usize) -> bool {
+    let next = token + 1;
+
+    if next >= lexed.tokens.len() {
+        return false;
+    }
+
+    let mut pending_block = false;
+
+    for trivia in lexed.leading_trivia(next) {
+        match trivia.kind {
+            TriviaKind::LineComment => return true,
+            TriviaKind::BlockComment => pending_block = true,
+            TriviaKind::Whitespace if lexed.trivia_text(trivia).contains('\n') => {
+                return pending_block;
+            }
+            TriviaKind::Whitespace => {}
+        }
+    }
+    pending_block && next == lexed.eof()
 }
 
 fn touches_off_region(lexed: &Lexed<'_>, imports: &[&Node]) -> bool {
@@ -465,5 +480,19 @@ mod tests {
         let sections = plan("import a.Unused; // keep\nclass A {}", &java);
 
         assert_eq!(sections, vec![vec!["import a . Unused"]]);
+    }
+
+    #[test]
+    fn a_block_comment_that_runs_into_the_next_token_does_not_keep_an_import() {
+        let java = Style::default().java;
+        let kept = plan(
+            "import a.Unused; /* keep */
+class A {}",
+            &java,
+        );
+        let dropped = plan("import a.Unused; /* class */ class A {}", &java);
+
+        assert_eq!(kept, vec![vec!["import a . Unused"]]);
+        assert_eq!(dropped, Vec::<Vec<String>>::new());
     }
 }

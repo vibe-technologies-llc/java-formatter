@@ -12,6 +12,8 @@ use java_formatter::{
 };
 
 const CASES: &[&str] = &[
+    "import s;/**/{}",
+    "import s; /* a */ /* b */ class A {}",
     "module\nl{. 0;}",
     "module a { requires 1 .x; exports a. 0; }",
     "{\\u<<5;}",
