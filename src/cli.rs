@@ -1,6 +1,9 @@
-use std::path::PathBuf;
+use std::{io::Write, path::PathBuf};
 
-use clap::{Parser, ValueEnum};
+use clap::{CommandFactory, Parser, ValueEnum};
+pub use clap_complete::Shell;
+
+const BIN_NAME: &str = "java-formatter";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum MessageFormat {
@@ -17,7 +20,7 @@ pub enum ColorChoice {
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "java-formatter",
+    name = BIN_NAME,
     version,
     about = "Format Java sources, Gradle scripts and Maven POMs",
     after_help = "Settings come from built-in defaults, a preset, the global config file, .editorconfig, every java-formatter.toml from the project root down to the file, --config-file, JAVA_FORMATTER_* variables and finally --preset/--set, each layer overriding the one before."
@@ -115,4 +118,19 @@ pub struct Cli {
 
     #[arg(short, long, help = "Print only errors")]
     pub quiet: bool,
+
+    #[arg(
+        long,
+        value_enum,
+        value_name = "SHELL",
+        exclusive = true,
+        help = "Print the completion script for SHELL to standard output"
+    )]
+    pub completions: Option<Shell>,
+}
+
+impl Cli {
+    pub fn write_completions(shell: Shell, out: &mut impl Write) {
+        clap_complete::generate(shell, &mut Self::command(), BIN_NAME, out);
+    }
 }

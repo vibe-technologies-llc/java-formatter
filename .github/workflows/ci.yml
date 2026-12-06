@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: cargo xtask check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: Install rust-formatter
+        run: cargo install --locked --git https://github.com/vibe-technologies-llc/rust-formatter
+      - run: cargo xtask check
+
+  gradle-plugin:
+    name: Gradle plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: cargo xtask gradle-plugin
+
+  arch-package:
+    name: Arch package
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build dependencies
+        run: pacman -Syu --noconfirm --needed git rust
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Build the package from this commit
+        run: |
+          git config --system --add safe.directory '*'
+          useradd --create-home builder
+          cp -r packaging/arch /home/builder/package
+          sed -i "s|^source=.*|source=(\"\$_name::git+file://$GITHUB_WORKSPACE#commit=$GITHUB_SHA\")|" /home/builder/package/PKGBUILD
+          chown -R builder: /home/builder/package
+          su builder -c 'cd /home/builder/package && makepkg --noconfirm'
+      - name: Install the package and check the completions
+        run: |
+          pacman -U --noconfirm /home/builder/package/*.pkg.tar.zst
+          java-formatter --version
+          test -s /usr/share/bash-completion/completions/java-formatter
+          test -s /usr/share/fish/vendor_completions.d/java-formatter.fish
+          test -s /usr/share/zsh/site-functions/_java-formatter

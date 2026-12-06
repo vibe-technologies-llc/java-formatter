@@ -1,6 +1,8 @@
 # java-formatter
 
-A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, and `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build.
+A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build, and `packaging/arch/PKGBUILD`, a `java-formatter-git` package that installs the binary and its shell completions.
+
+CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites.
 
 ## Pipeline
 

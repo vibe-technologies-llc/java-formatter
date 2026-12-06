@@ -600,3 +600,41 @@ fn the_element_table_can_be_set_inline() {
         .assert()
         .code(2);
 }
+
+#[test]
+fn completions_cover_every_shell_and_flag() {
+    let scripts = [
+        ("bash", "complete -F _java__formatter"),
+        ("fish", "complete -c java-formatter"),
+        ("zsh", "#compdef java-formatter"),
+        ("elvish", "edit:completion:arg-completer[java-formatter]"),
+        ("powershell", "Register-ArgumentCompleter"),
+    ];
+
+    for (shell, marker) in scripts {
+        Command::cargo_bin("java-formatter")
+            .expect("the binary is built")
+            .args(["--completions", shell])
+            .assert()
+            .code(0)
+            .stdout(
+                predicate::str::contains(marker).and(predicate::str::contains("stdin-filepath")),
+            );
+    }
+}
+
+#[test]
+fn completions_refuse_other_arguments() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", UNFORMATTED);
+
+    sandbox
+        .command()
+        .args(["--completions", "fish", "A.java"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::is_empty());
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}

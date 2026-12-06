@@ -6,3 +6,5 @@
 /gradle-plugin/build
 /gradle-plugin/.gradle
 /gradle-plugin/.kotlin
+/packaging/arch/*
+!/packaging/arch/PKGBUILD
