@@ -33,7 +33,7 @@ jobs:
         with:
           tool: nextest
       - name: Install rust-formatter
-        run: cargo install --locked --git https://github.com/vibe-technologies-llc/rust-formatter
+        run: cargo install --locked --git https://github.com/vibe-technologies-llc/rust-formatter rust-formatter
       - run: cargo xtask check
 
   gradle-plugin:
