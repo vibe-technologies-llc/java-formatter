@@ -324,15 +324,21 @@ impl Formatter<'_> {
         let tokens: Vec<usize> = node.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
         let mut separators: Vec<usize> = tokens[1..tokens.len() - 1].to_vec();
-        let items: Vec<Doc> = node.nodes().map(item).collect();
+        let count = node.nodes().count();
 
-        if items.is_empty() {
+        if count == 0 {
             return Doc::concat([self.tok(open), self.bare_with_dangling(close)]);
         }
 
-        let trailing = (separators.len() == items.len())
+        let trailing = (separators.len() == count)
             .then(|| separators.pop())
             .flatten();
+        let detached = self.detach_before_comma(
+            trailing,
+            ListEnding::MayBreak,
+            node.nodes().last().and_then(Node::last_token),
+        );
+        let items: Vec<Doc> = node.nodes().map(item).collect();
         let list = if self.fills(node, open, close) {
             self.filled(items, &separators)
         } else {
@@ -344,14 +350,43 @@ impl Formatter<'_> {
             Doc::indent(Doc::concat([
                 Doc::softline(),
                 list,
-                self.trailing_comma(trailing, ListEnding::MayBreak),
+                self.trailing_comma(trailing, ListEnding::MayBreak, detached),
             ])),
             Doc::softline(),
             self.tok(close),
         ]))
     }
 
-    pub fn trailing_comma(&self, existing: Option<usize>, ending: ListEnding) -> Doc {
+    pub fn detach_before_comma(
+        &self,
+        existing: Option<usize>,
+        ending: ListEnding,
+        last: Option<usize>,
+    ) -> Option<usize> {
+        let synthesized = existing.is_none()
+            && self.style.java.trailing_commas == TrailingCommas::Add
+            && !matches!(ending, ListEnding::Terminated);
+        let last = last.filter(|&token| synthesized && self.has_trailing_comments(token))?;
+
+        self.detach_trailing(last);
+        Some(last)
+    }
+
+    pub fn trailing_comma(
+        &self,
+        existing: Option<usize>,
+        ending: ListEnding,
+        detached: Option<usize>,
+    ) -> Doc {
+        let comma = self.comma(existing, ending);
+
+        match detached {
+            Some(token) => Doc::concat([comma, self.reattach_trailing(token)]),
+            None => comma,
+        }
+    }
+
+    fn comma(&self, existing: Option<usize>, ending: ListEnding) -> Doc {
         let kept = existing.map(|token| self.tok(token));
 
         if existing.is_some_and(|token| self.comma_has_comment(token)) {

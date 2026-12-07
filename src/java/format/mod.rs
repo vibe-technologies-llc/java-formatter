@@ -4,7 +4,10 @@ mod decl;
 mod expr;
 mod stmt;
 
-use std::{cell::RefCell, collections::HashSet};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 
 pub use self::comments::Placement;
 use crate::{
@@ -32,6 +35,7 @@ pub struct Formatter<'a> {
     regions: Vec<(u32, u32)>,
     imports: ImportPlan,
     consumed: RefCell<HashSet<usize>>,
+    detached: RefCell<HashMap<usize, bool>>,
 }
 
 pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Context<'_>) -> String {
@@ -44,6 +48,7 @@ pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Cont
         regions: off_regions(lexed),
         imports: ImportPlan::build(lexed, tree, &style.java, context.packages),
         consumed: RefCell::default(),
+        detached: RefCell::default(),
     };
     let doc = formatter.unit(tree);
     let printed = print(

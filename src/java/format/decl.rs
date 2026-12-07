@@ -567,11 +567,22 @@ impl Formatter<'_> {
         let mut contents = Vec::new();
 
         if !constants.is_empty() {
+            let forced_break = self.one_constant_per_line(&constants);
+            let ending = match (semicolon, forced_break) {
+                (Some(_), _) => ListEnding::Terminated,
+                (None, true) => ListEnding::Breaks,
+                (None, false) => ListEnding::MayBreak,
+            };
+            let detached = self.detach_before_comma(
+                trailing_comma,
+                ending,
+                constants.last().and_then(|constant| constant.last_token()),
+            );
+
             let docs: Vec<Doc> = constants
                 .iter()
                 .map(|constant| self.enum_constant(constant))
                 .collect();
-            let forced_break = self.one_constant_per_line(&constants);
             let line = if forced_break {
                 Doc::hardline()
             } else {
@@ -580,13 +591,7 @@ impl Formatter<'_> {
 
             let mut list = vec![self.separated(docs, &separators, &line)];
 
-            let ending = match (semicolon, forced_break) {
-                (Some(_), _) => ListEnding::Terminated,
-                (None, true) => ListEnding::Breaks,
-                (None, false) => ListEnding::MayBreak,
-            };
-
-            list.push(self.trailing_comma(trailing_comma, ending));
+            list.push(self.trailing_comma(trailing_comma, ending, detached));
             if let Some(semi) = semicolon {
                 list.push(self.tok(semi));
             }

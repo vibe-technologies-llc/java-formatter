@@ -291,6 +291,31 @@ impl Formatter<'_> {
     }
 
     pub fn trailing(&self, token: usize) -> Doc {
+        if let Some(withheld) = self.detached.borrow_mut().get_mut(&token) {
+            *withheld = true;
+            return Doc::Nil;
+        }
+        self.trailing_comments(token)
+    }
+
+    pub fn has_trailing_comments(&self, token: usize) -> bool {
+        self.classify(token + 1)
+            .iter()
+            .any(|comment| comment.placement == Placement::TrailingPrevious)
+    }
+
+    pub fn detach_trailing(&self, token: usize) {
+        self.detached.borrow_mut().insert(token, false);
+    }
+
+    pub fn reattach_trailing(&self, token: usize) -> Doc {
+        match self.detached.borrow_mut().remove(&token) {
+            Some(true) => self.trailing_comments(token),
+            Some(false) | None => Doc::Nil,
+        }
+    }
+
+    fn trailing_comments(&self, token: usize) -> Doc {
         let next = token + 1;
 
         if next >= self.lexed.tokens.len() {

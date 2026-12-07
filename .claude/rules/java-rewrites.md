@@ -68,6 +68,7 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
 - **Trailing commas** (`java.trailing-commas`, `Formatter::trailing_comma`). The comma before `}` of an enum, array initialiser or annotation element array is pulled out of the list and printed by that one function.
   - `preserve` prints the source comma. `remove` prints none. `add` prints `,` as plain text, `Doc::if_break` on a list that may stay flat, so only a broken list gets one and a flat list loses one it had. Enum constants forced one per line by hardlines do not mark their group broken, so `ListEnding::Breaks` prints the comma unconditionally; an enum with a `;` is `Terminated` and gets none.
   - A comma with a comment (before it, or trailing it) is always kept, because dropping it would drop the comment.
+  - A synthesized comma goes before the trailing comments of the last item's last token. `detach_before_comma` withholds them while the items are built, and `trailing_comma` prints them after the comma, which is where the next pass finds them, on the source comma. Left inside the item, a `//` comment's `BreakParent` would break the item's own groups on the first pass only.
   - With the setting not `preserve`, the verifier drops a `,` directly before `}` or `;` on both sides.
 - **Long suffix** `l` → `L`; the verifier uppercases the suffix on both sides.
 

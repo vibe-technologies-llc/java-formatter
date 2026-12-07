@@ -61,6 +61,11 @@ enum BeforeComma {
     B/* last */ ,
 }
 
+enum CommentedBare {
+    A,
+    B, // last
+}
+
 enum AfterComma {
     A,
     B,
@@ -129,6 +134,12 @@ class Annotated {
     int[] commentedBare = {
         1,
         2, // two
+    };
+
+    int[] commentedSum = {
+        1,
+        10000 + 8 * 60,
+        10000 + 7 * 60, // sum
     };
 
     int[] blockComma = {1, 2/* two */ ,};

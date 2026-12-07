@@ -81,6 +81,8 @@ const CASES: &[&str] = &[
     "class A {} /** trailing at the end of the file, long enough to need wrapping if it were reflowed */",
     "/**\n * a {@link B#c(int,\n * int) d} @e\n * <p>\n * @return\n * <p> x\n */\nclass A {}",
     "/**\n\u{b}*/n(g e,e e){}",
+    "class A {\n    int[] a = {\n 1,\n 10000 + 8 * 60, 10000 + 7 * 60 // c\n};\n}\n",
+    "enum E {\n    A, B(1) // c\n}\nenum F { A, B /* c */ }\n",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {
