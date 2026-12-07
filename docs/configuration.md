@@ -114,4 +114,6 @@ Where one key stands for several IDE options, the others are taken as long as th
 
 ## Ignoring files
 
-Directories are walked in parallel. The walk skips whatever `.gitignore`, `.ignore`, the global Git excludes and `.java-formatter-ignore` exclude; the last uses `.gitignore` syntax. `--no-ignore` turns all of these off. A file named directly on the command line is always formatted, unless `--changed` or `--since` is given and the file is not among the changed ones.
+Directories are walked in parallel. The walk skips whatever `.gitignore`, `.ignore`, the global Git excludes and `.java-formatter-ignore` exclude; the last uses `.gitignore` syntax. `--no-ignore` turns all of these off. A file named directly on the command line is always formatted, unless `--changed`, `--since` or `--git-diff` is given and the file is not among the changed ones.
+
+`--lines` and `--git-diff` format only parts of a file, as the README's usage section describes. They read the same configuration as a full run. The only setting they override is `line-ending`, because the lines outside the selection keep the endings the file has.

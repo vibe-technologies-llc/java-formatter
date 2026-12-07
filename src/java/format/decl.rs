@@ -171,7 +171,7 @@ impl Formatter<'_> {
         Doc::concat(parts)
     }
 
-    fn imports_block(&self, unit: &Node) -> Doc {
+    pub fn imports_block(&self, unit: &Node) -> Doc {
         let imports: Vec<&Node> = unit.children_of(NodeKind::ImportDecl).collect();
         let Some(first) = imports.first() else {
             return Doc::Nil;

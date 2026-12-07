@@ -7,7 +7,7 @@ mod profiles;
 
 use std::{path::Path, sync::LazyLock};
 
-use java_formatter::{Context, Error, Style, java};
+use java_formatter::{Context, Error, LineRange, LineSet, Style, java};
 use libfuzzer_sys::fuzz_target;
 
 static STYLES: LazyLock<Vec<(&str, Style)>> = LazyLock::new(|| {
@@ -66,6 +66,32 @@ fn check(name: &str, source: &str, style: &Style, context: &Context<'_>) {
     );
 }
 
+fn check_range(name: &str, source: &str, style: &Style, context: &Context<'_>, line: usize) {
+    let path = Path::new("Fuzz.java");
+    let Ok(whole) = java::format_with(source, style, path, context) else {
+        return;
+    };
+
+    let lines = LineSet::new([LineRange::new(line, line).expect("lines count from 1")]);
+    let ranged = Context {
+        lines: Some(&lines),
+        ..*context
+    };
+    let allow_errors = context.allow_errors;
+
+    let partial = java::format_with(source, style, path, &ranged).unwrap_or_else(|error| {
+        panic!("{name}, allow-errors {allow_errors}, line {line}: {error}")
+    });
+    let after = java::format_with(&partial, style, path, context).unwrap_or_else(|error| {
+        panic!("{name}, allow-errors {allow_errors}, line {line}: the output no longer formats: {error}")
+    });
+
+    assert_eq!(
+        after, whole,
+        "{name}, allow-errors {allow_errors}, line {line}: formatting by lines and then whole differs"
+    );
+}
+
 fuzz_target!(|data: &[u8]| {
     let Some((&selector, rest)) = data.split_first() else {
         return;
@@ -95,5 +121,9 @@ fuzz_target!(|data: &[u8]| {
             wildcard_style,
             &with_packages,
         );
+
+        let line = usize::from(selector) / STYLES.len() % source.lines().count().max(1) + 1;
+
+        check_range(&format!("profile {name}"), source, style, &context, line);
     }
 });

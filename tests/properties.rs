@@ -8,7 +8,7 @@ mod profiles;
 use std::{env, path::Path};
 
 use java_formatter::{
-    Context, Style,
+    Context, LineRange, LineSet, Style,
     config::{Layer, Resolved},
     java::{self, lexer::lex, parser::parse},
 };
@@ -98,6 +98,14 @@ fn profile(index: usize) -> (&'static str, Style) {
     (name, style)
 }
 
+fn line_set() -> impl Strategy<Value = LineSet> {
+    prop::collection::vec((1usize..60, 0usize..8), 0..4).prop_map(|ranges| {
+        LineSet::new(ranges.into_iter().map(|(start, length)| {
+            LineRange::new(start, start + length).expect("generated ranges are ordered")
+        }))
+    })
+}
+
 fn without_blank_lines(text: &str) -> String {
     text.lines()
         .filter(|line| !line.trim().is_empty())
@@ -132,6 +140,37 @@ proptest! {
         let twice = java::format(&once, &style, path);
         prop_assert!(twice.is_ok(), "profile {}: second pass {:?}\n{}", name, twice.err(), once);
         prop_assert_eq!(twice.unwrap_or_default(), once, "profile {} is not idempotent", name);
+    }
+
+    #[test]
+    fn formatting_ranges_then_the_whole_file_matches_formatting_the_whole_file(
+        source in java_gen::compilation_unit(),
+        lines in line_set(),
+        index in 0usize..16,
+    ) {
+        let (name, style) = profile(index);
+        let path = Path::new(PATH);
+        let context = Context { lines: Some(&lines), ..Context::default() };
+
+        let partial = java::format_with(&source, &style, path, &context);
+        prop_assert!(partial.is_ok(), "profile {}, lines {:?}: {:?}\n{}", name, lines, partial.err(), source);
+        let partial = partial.unwrap_or_default();
+
+        if !lines.overlaps(1, source.lines().count()) {
+            prop_assert_eq!(&partial, &source, "profile {}: no line was selected", name);
+        }
+
+        let whole = java::format(&source, &style, path).unwrap_or_default();
+        let after = java::format(&partial, &style, path);
+        prop_assert!(after.is_ok(), "profile {}: {:?}\n{}", name, after.err(), partial);
+        prop_assert_eq!(
+            after.unwrap_or_default(),
+            whole,
+            "profile {}, lines {:?}, partial output:\n{}",
+            name,
+            lines,
+            partial
+        );
     }
 
     #[test]
@@ -194,5 +233,33 @@ proptest! {
         let twice = java::format_with(&once, &style, path, &context);
         prop_assert!(twice.is_ok(), "{}: second pass {:?}\n{}", mode, twice.err(), once);
         prop_assert_eq!(twice.unwrap_or_default(), once, "{} {} is not idempotent:\n{}", mode, threshold, source);
+    }
+
+    #[test]
+    fn wildcard_rewrites_by_ranges_then_the_whole_file_match_the_whole_file(
+        source in wildcard_unit(),
+        lines in line_set(),
+        mode in prop::sample::select(&["expand", "collapse"][..]),
+        threshold in 1usize..4,
+    ) {
+        let packages = packages::universe(&[source.as_str()]);
+        let threshold = threshold.to_string();
+        let style = Style::with_settings(
+            "wildcards",
+            [("java.wildcard-imports", mode), ("java.wildcard-threshold", threshold.as_str())],
+        )
+        .expect("valid settings");
+        let context = Context { packages: Some(&packages), ..Context::default() };
+        let ranged = Context { lines: Some(&lines), ..context };
+        let path = Path::new(PATH);
+
+        let partial = java::format_with(&source, &style, path, &ranged);
+        prop_assert!(partial.is_ok(), "{} {}, lines {:?}: {:?}\n{}", mode, threshold, lines, partial.err(), source);
+        let partial = partial.unwrap_or_default();
+
+        let whole = java::format_with(&source, &style, path, &context).unwrap_or_default();
+        let after = java::format_with(&partial, &style, path, &context);
+        prop_assert!(after.is_ok(), "{}: {:?}\n{}", mode, after.err(), partial);
+        prop_assert_eq!(after.unwrap_or_default(), whole, "{} {}, lines {:?}, partial output:\n{}", mode, threshold, lines, partial);
     }
 }

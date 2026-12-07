@@ -585,13 +585,7 @@ impl Formatter<'_> {
                     .min(self.style.max_blank_lines)
             };
 
-            docs.push((
-                self.item(entry, |node| match node.kind {
-                    NodeKind::SwitchRule => self.switch_rule(node),
-                    _ => self.switch_group(node),
-                }),
-                blank,
-            ));
+            docs.push((self.item(entry, |node| self.switch_entry(node)), blank));
         }
 
         let contents = self.items(docs);
@@ -606,6 +600,13 @@ impl Formatter<'_> {
             Doc::hardline(),
             self.tok(close),
         ]))
+    }
+
+    pub fn switch_entry(&self, entry: &Node) -> Doc {
+        match entry.kind {
+            NodeKind::SwitchRule => self.switch_rule(entry),
+            _ => self.switch_group(entry),
+        }
     }
 
     fn switch_label(&self, label: &Node) -> Doc {

@@ -22,6 +22,8 @@ public abstract class JavaFormatterExtension {
 
     public abstract Property<String> getSince();
 
+    public abstract Property<Boolean> getChangedLinesOnly();
+
     public abstract Property<Boolean> getFormatBeforeCompile();
 
     public abstract Property<Boolean> getVerifyOnCheck();

@@ -12,7 +12,7 @@ use parking_lot::Mutex;
 use rayon::prelude::*;
 
 use crate::{
-    Context, FileKind, Style,
+    Context, FileKind, LineSet, Style,
     cli::{Cli, ColorChoice, MessageFormat},
     config::{Layer, Options, Resolver, WildcardImports, import::import_file},
     dependencies::{Jdk, Library, Repositories, project_dir},
@@ -156,6 +156,7 @@ impl Indexes {
                 .map(Arc::as_ref),
             packages: self.scopes.get(path).and_then(|key| self.packages.get(key)),
             allow_errors,
+            lines: None,
         }
     }
 }
@@ -286,8 +287,15 @@ fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) ->
         Mode::Write
     };
 
+    let explicit = (!cli.lines.is_empty()).then(|| LineSet::new(cli.lines.iter().copied()));
+
     if cli.stdin {
-        return stdin(cli, &resolver, mode, out);
+        return stdin(cli, &resolver, mode, explicit.as_ref(), out);
+    }
+    if explicit.is_some() && (cli.paths.len() != 1 || cli.paths[0].is_dir()) {
+        return Err(Error::LinesNeedOneFile {
+            paths: cli.paths.clone(),
+        });
     }
 
     let changed = changed_files(cli)?;
@@ -308,7 +316,13 @@ fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) ->
         files
             .par_iter()
             .map(|path| {
-                let context = indexes.context(path, cli.allow_errors);
+                let lines = explicit
+                    .as_ref()
+                    .or_else(|| changed.as_ref().and_then(|changed| changed.lines_of(path)));
+                let context = Context {
+                    lines,
+                    ..indexes.context(path, cli.allow_errors)
+                };
                 (path.clone(), process(path, &resolver, mode, &context))
             })
             .collect()
@@ -344,10 +358,13 @@ fn changed_files(cli: &Cli) -> Result<Option<ChangedFiles>> {
         return Ok(None);
     };
     let dir = env::current_dir().map_err(|source| Error::io(".", source))?;
+    let repository = Repository::discover(&dir)?;
 
-    Repository::discover(&dir)?
-        .changed_files(&baseline)
-        .map(Some)
+    if cli.git_diff {
+        repository.changed_lines(&baseline).map(Some)
+    } else {
+        repository.changed_files(&baseline).map(Some)
+    }
 }
 
 fn options(cli: &Cli) -> Result<Options> {
@@ -372,6 +389,7 @@ fn stdin(
     cli: &Cli,
     resolver: &Resolver,
     mode: Mode,
+    lines: Option<&LineSet>,
     out: &mut AutoStream<io::Stdout>,
 ) -> Result<i32> {
     let mut source = String::new();
@@ -434,6 +452,7 @@ fn stdin(
         library: library.map(Arc::as_ref),
         packages: packages.get(&key),
         allow_errors: cli.allow_errors,
+        lines,
     };
     let formatted = format_file_with(kind, &source, &style, &path, &context)?;
     let changed = formatted != source;

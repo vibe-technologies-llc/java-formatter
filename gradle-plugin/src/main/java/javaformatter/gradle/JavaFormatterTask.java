@@ -65,6 +65,9 @@ public abstract class JavaFormatterTask extends DefaultTask {
     @Optional
     public abstract Property<String> getSince();
 
+    @Input
+    public abstract Property<Boolean> getChangedLinesOnly();
+
     @Internal
     public abstract DirectoryProperty getProjectDirectory();
 
@@ -124,6 +127,9 @@ public abstract class JavaFormatterTask extends DefaultTask {
             arguments.add(getSince().get());
         } else if (getChangedOnly().get()) {
             arguments.add("--changed");
+        }
+        if (getChangedLinesOnly().get()) {
+            arguments.add("--git-diff");
         }
         if (getJobs().isPresent()) {
             arguments.add("--jobs");

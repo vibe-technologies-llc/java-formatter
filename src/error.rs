@@ -161,12 +161,27 @@ pub enum Error {
 
     #[error("{path}: the file holds no Eclipse formatter profile")]
     NoEclipseProfile { path: PathBuf },
+    #[error("`git diff` printed a hunk header it cannot read: `{header}`")]
+    GitHunkUnreadable { header: String },
+
+    #[error(
+        "--lines needs --stdin or exactly one file, not {}",
+        describe_paths(paths)
+    )]
+    LinesNeedOneFile { paths: Vec<PathBuf> },
 
     #[error(transparent)]
     Walk(#[from] ignore::Error),
 
     #[error("starting the worker pool: {0}")]
     ThreadPool(#[from] rayon::ThreadPoolBuildError),
+}
+
+fn describe_paths(paths: &[PathBuf]) -> String {
+    match paths {
+        [only] => format!("the directory {}", only.display()),
+        _ => format!("{} paths", paths.len()),
+    }
 }
 
 impl Error {
@@ -205,6 +220,8 @@ impl Error {
             Self::UnknownCodeStyle { .. } => "unknown-code-style",
             Self::NoProjectCodeStyle { .. } => "no-project-code-style",
             Self::NoEclipseProfile { .. } => "no-eclipse-profile",
+            Self::GitHunkUnreadable { .. } => "git-hunk-unreadable",
+            Self::LinesNeedOneFile { .. } => "lines-need-one-file",
             Self::Walk(_) => "walk",
             Self::ThreadPool(_) => "thread-pool",
         }

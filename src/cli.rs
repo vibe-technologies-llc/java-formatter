@@ -3,7 +3,7 @@ use std::{io::Write, path::PathBuf};
 use clap::{CommandFactory, Parser, ValueEnum};
 pub use clap_complete::Shell;
 
-use crate::git::Baseline;
+use crate::{git::Baseline, lines::LineRange};
 
 const BIN_NAME: &str = "java-formatter";
 
@@ -58,6 +58,21 @@ pub struct Cli {
         help = "Format only files changed since the merge base of REV and HEAD, including uncommitted and untracked files"
     )]
     pub since: Option<String>,
+
+    #[arg(
+        long,
+        conflicts_with = "stdin",
+        help = "Format only the members and statements that overlap the lines changed since HEAD, or since the merge base of --since REV; narrows the files like --changed"
+    )]
+    pub git_diff: bool,
+
+    #[arg(
+        long = "lines",
+        value_name = "START:END",
+        conflicts_with_all = ["changed", "since", "git_diff"],
+        help = "Format only the members and statements that overlap these lines of the input, 1-based and inclusive; repeatable, and needs --stdin or exactly one file"
+    )]
+    pub lines: Vec<LineRange>,
 
     #[arg(
         long,
@@ -156,7 +171,7 @@ pub struct Cli {
 
 impl Cli {
     pub fn baseline(&self) -> Option<Baseline> {
-        match (&self.since, self.changed) {
+        match (&self.since, self.changed || self.git_diff) {
             (Some(rev), _) => Some(Baseline::Since(rev.clone())),
             (None, true) => Some(Baseline::Head),
             (None, false) => None,

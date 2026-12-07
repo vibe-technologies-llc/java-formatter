@@ -2,6 +2,7 @@ mod annotations;
 mod comments;
 mod decl;
 mod expr;
+mod ranges;
 mod stmt;
 
 use std::{
@@ -50,16 +51,13 @@ pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Cont
         consumed: RefCell::default(),
         detached: RefCell::default(),
     };
+
+    if let Some(lines) = context.lines {
+        return formatter.ranges(tree, lines);
+    }
+
     let doc = formatter.unit(tree);
-    let printed = print(
-        &doc,
-        &PrintOptions {
-            max_width: style.max_width,
-            indent_width: style.indent_width,
-            continuation_width: style.continuation_width,
-            use_tabs: style.use_tabs,
-        },
-    );
+    let printed = print(&doc, &formatter.print_options());
 
     let trimmed = printed.trim_end_matches([' ', '\t', '\n']);
     let body = trimmed.trim_start_matches('\n');
@@ -71,6 +69,15 @@ pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Cont
 }
 
 impl Formatter<'_> {
+    fn print_options(&self) -> PrintOptions {
+        PrintOptions {
+            max_width: self.style.max_width,
+            indent_width: self.style.indent_width,
+            continuation_width: self.style.continuation_width,
+            use_tabs: self.style.use_tabs,
+        }
+    }
+
     pub fn text(&self, token: usize) -> &str {
         self.lexed.text(token)
     }
@@ -149,26 +156,30 @@ impl Formatter<'_> {
         let token_start = self.lexed.tokens[first].start;
         let token_end = self.lexed.tokens[last].end;
 
+        let overlaps = self.regions.iter().any(|&(region_start, region_end)| {
+            let nested = region_start >= token_start && region_end <= token_end;
+            region_start < token_end && region_end > token_start && !nested
+        });
+        (overlaps || broken).then(|| self.extended_span(first, last))
+    }
+
+    pub fn extended_span(&self, first: usize, last: usize) -> (usize, usize) {
         let start = self
             .classify(first)
             .iter()
             .filter(|comment| comment.placement != Placement::TrailingPrevious)
             .map(|comment| comment.trivia.start)
             .min()
-            .unwrap_or(token_start);
+            .unwrap_or(self.lexed.tokens[first].start);
         let end = self
             .classify(last + 1)
             .iter()
             .filter(|comment| comment.placement == Placement::TrailingPrevious)
             .map(|comment| comment.trivia.end)
             .max()
-            .unwrap_or(token_end);
+            .unwrap_or(self.lexed.tokens[last].end);
 
-        let overlaps = self.regions.iter().any(|&(region_start, region_end)| {
-            let nested = region_start >= token_start && region_end <= token_end;
-            region_start < token_end && region_end > token_start && !nested
-        });
-        (overlaps || broken).then_some((start as usize, end as usize))
+        (start as usize, end as usize)
     }
 
     pub fn verbatim(&self, span: (usize, usize)) -> Doc {

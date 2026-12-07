@@ -87,18 +87,20 @@ javaFormatter {
 | `jobs` | unset | `--jobs` |
 | `changedOnly` | `false` | `--changed`: format only the files that differ from `HEAD` or are untracked |
 | `since` | unset | `--since REV`: format only the files changed since the merge base of `REV` and `HEAD`; takes precedence over `changedOnly` |
+| `changedLinesOnly` | `false` | `--git-diff`: format only the members and statements on changed lines, against `HEAD` or against `since` when that is set |
 | `formatBeforeCompile` | `true` | Make every `JavaCompile` task depend on `javaFormat` |
 | `verifyOnCheck` | `true` | Make `check` depend on `javaFormatCheck` |
 
-`changedOnly` and `since` need `git` on the `PATH` and a project inside a repository, and the task fails otherwise, never formatting everything instead. Both are described in the README's usage section.
+`changedOnly`, `since` and `changedLinesOnly` need `git` on the `PATH` and a project inside a repository, and the task fails otherwise, never formatting everything instead. All three are described in the README's usage section.
 
-Five Gradle properties set the defaults without editing the build:
+Six Gradle properties set the defaults without editing the build:
 
 | Property | Option |
 | --- | --- |
 | `javaFormatter.executable` | `executable` |
 | `javaFormatter.changedOnly` | `changedOnly` |
 | `javaFormatter.since` | `since` |
+| `javaFormatter.changedLinesOnly` | `changedLinesOnly` |
 | `javaFormatter.formatBeforeCompile` | `formatBeforeCompile` |
 | `javaFormatter.verifyOnCheck` | `verifyOnCheck` |
 

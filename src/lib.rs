@@ -6,16 +6,19 @@ pub mod error;
 pub mod git;
 pub mod gradle;
 pub mod java;
+pub mod lines;
 pub mod maven;
 pub mod runner;
 mod text;
 
 use std::path::Path;
 
+use crate::config::LineEnding;
 pub use crate::{
     config::Style,
     error::{Error, Result},
     java::index::AnnotationIndex,
+    lines::{LineRange, LineSet},
 };
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -59,6 +62,7 @@ pub struct Context<'a> {
     pub library: Option<&'a dependencies::Library>,
     pub packages: Option<&'a java::packages::Packages>,
     pub allow_errors: bool,
+    pub lines: Option<&'a LineSet>,
 }
 
 impl Default for Context<'_> {
@@ -68,6 +72,7 @@ impl Default for Context<'_> {
             library: None,
             packages: None,
             allow_errors: false,
+            lines: None,
         }
     }
 }
@@ -85,6 +90,13 @@ pub fn format_file_with(
 ) -> Result<String> {
     let decoded = text::Decoded::new(source);
 
+    if let Some(lines) = context.lines
+        && kind != FileKind::Java
+        && !lines.overlaps(1, decoded.body.lines().count())
+    {
+        return Ok(source.to_owned());
+    }
+
     let formatted = match kind {
         FileKind::Java => java::format_with(&decoded.body, style, path, context)?,
         FileKind::GradleGroovy => {
@@ -98,5 +110,10 @@ pub fn format_file_with(
         FileKind::MavenPom => maven::format_pom(&decoded.body, style, path)?,
     };
 
-    Ok(decoded.encode(&formatted, style.line_ending))
+    let ending = if kind == FileKind::Java && context.lines.is_some() {
+        LineEnding::Auto
+    } else {
+        style.line_ending
+    };
+    Ok(decoded.encode(&formatted, ending))
 }

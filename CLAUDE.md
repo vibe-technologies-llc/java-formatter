@@ -13,6 +13,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 - **IDE styles:** `config::import` turns an IntelliJ scheme or Eclipse formatter profile into a `java-formatter.toml` for `--import-style`.
 - **Dependencies:** `dependencies/` resolves a project's jars from its build files and the local caches, and lists the JDK's packages from its `ct.sym`, for `java.dependency-annotations` and `java.wildcard-imports`. `java::packages` combines them with the source tree into the package lists, and the member types of static on-demand imports, that the wildcard rewrite and the verifier resolve names against.
 - **Entry points:** `format_file` in `src/lib.rs` handles BOM and line endings and dispatches by `FileKind`. `runner` walks the tree and formats files in parallel.
+- **Line ranges:** `--lines` and `--git-diff` put a `lines::LineSet` in `Context`. `java::format` then splices the formatted touched items into the source (`format/ranges.rs`), and other kinds are formatted whole or not at all.
 
 ## Invariants
 

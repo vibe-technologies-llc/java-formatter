@@ -72,3 +72,29 @@ With `java.javadoc-reflow`, `java/javadoc.rs` turns each `/**` comment whose lat
 `@formatter:off`/`on` and `java-formatter:off`/`on` regions apply to whole items: members, statements and declarations. A region is decided from token positions; the item's leading comments do not count. An item that overlaps a region is printed verbatim from its first leading comment to its last trailing comment.
 
 `Error` nodes from `--allow-errors` take the same path: `verbatim_span` always returns their span. Member gaps next to a verbatim item keep the source's blank lines.
+
+## Line ranges
+
+With `Context::lines` set (`--lines`, `--git-diff`), `format_tree` calls `Formatter::ranges` (`format/ranges.rs`) instead of printing the unit. The output is the source with some items replaced by their formatted text, and everything else is copied byte for byte.
+
+- **Items.**
+  - An item is a top-level declaration, a member, a statement, a `switch` entry, or the import block. In `in_place` mode each import is an item of its own.
+  - Its span is `extended_span`: from its first leading comment that is not `TrailingPrevious` to its last trailing comment. `verbatim_span` uses the same span.
+  - An item overlaps a range when any line of that span is in the `LineSet`. An item that `verbatim_span` already keeps (an off region or an `Error` node) is skipped.
+- **Opening.** Some items can be opened, and their children are then decided one by one:
+  - type declarations, to their members (enum constants stay with the enum)
+  - methods, constructors and initializers, to their body's statements
+  - blocks and `while`/`do`/`for`/`synchronized` bodies
+  - both branches of an `if` and its `else if` chain
+  - `try`, `catch` and `finally` blocks
+  - local classes
+  - a labeled statement, to its inner statement
+  - `switch` statements, to their entries
+
+  An overlapped item is formatted whole when it cannot be opened, or when a range touches one of its own lines: a line holding one of its tokens outside its openable children, its leading comments, or its trailing comment. Otherwise it is opened, and its header, braces and the gaps between its children stay as they are.
+- **Depth.** A formatted item is printed alone, as `item()` would print it, inside `depth` block indents. Each opened level adds one, and `switch` entries add one only with `java.indent-switch-cases`. Its text therefore matches what full formatting prints for it, whatever the source's indentation, and so the result reformats to the same file as the original (`tests/properties.rs`, `tests/regressions.rs` and the `java_format` fuzz target check this).
+- **Splicing** (`Selection::splice`):
+  - A formatted item always starts and ends its own line. Java whitespace before it on its line, `\r` and form feeds included, is dropped, and a line break goes after it when other source text follows on the same line.
+  - A touched import block is preceded by exactly one blank line when anything comes before it, and followed by exactly one when a declaration comes after it. The next line then starts at column 0, as full formatting places it. This matters when all the imports are removed and only their header comment is left, because that comment then belongs to the next item.
+  - An item that prints nothing, such as an import block whose imports were all removed, also takes its line break with it.
+- **Rewrites.** Plans are still made from the whole tree, so `final` and unused-import decisions see the whole file, but they only reach the output through formatted items. The verifier is unchanged: the untouched text equals the input, which every canonical comparison accepts.

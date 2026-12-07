@@ -24,7 +24,7 @@ paths:
 - **Wiring.**
   - `formatBeforeCompile` and `verifyOnCheck` are wired as `dependsOn(Provider<List<…>>)`, so they stay lazy and configuration-cache safe.
   - Each defaults from a `javaFormatter.*` Gradle property, then `true`.
-  - `changedOnly` (default `false`, property `javaFormatter.changedOnly`) passes `--changed`, and `since` (property `javaFormatter.since`) passes `--since`, which wins over `changedOnly` because the flags conflict. Both are task `@Input`s, and the binary does the git work from the project directory.
+  - `changedOnly` (default `false`, property `javaFormatter.changedOnly`) passes `--changed`, and `since` (property `javaFormatter.since`) passes `--since`, which wins over `changedOnly` because the flags conflict. `changedLinesOnly` (default `false`, property `javaFormatter.changedLinesOnly`) adds `--git-diff`, which combines with either. All three are task `@Input`s, and the binary does the git work from the project directory.
   - `javaFormatCheck` and every `SourceTask` must run after `javaFormat`.
 - **Default sources.**
   - Source sets: the `java` source directories, minus anything under the build directory, so generated code is never formatted and no generator task becomes a dependency.

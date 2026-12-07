@@ -1,3 +1,5 @@
+#[path = "support/fixtures.rs"]
+mod fixtures;
 #[path = "support/packages.rs"]
 mod packages;
 #[path = "support/profiles.rs"]
@@ -9,7 +11,7 @@ use std::{
 };
 
 use java_formatter::{
-    Context, Error, Style,
+    Context, Error, LineRange, LineSet, Style,
     java::{self, lexer::lex, packages::Packages},
 };
 
@@ -85,6 +87,11 @@ const CASES: &[&str] = &[
     "enum E {\n    A, B(1) // c\n}\nenum F { A, B /* c */ }\n",
     "class A {/*\nx\n*//*\n*  */\n/*p\n*/}",
     "class A { void f() { g(a /* x\n */\n, /* m\n */ b); } }\n",
+    "{}\u{b}//\n\n%=\n//mpt!a;;",
+    "/**/import s;\n// @f___rt r;",
+    "// header\n\nimport a.Gone;\n    broken here;\n",
+    "class A {\n    void f() {\n        a();\n\n\r        b( );\n    }\n}\n",
+    "package p;\n// header\n\nimport a.Gone;\n",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {
@@ -145,6 +152,100 @@ fn check_stable_with(
             .unwrap_or_else(|error| panic!("{mode}: the output no longer formats: {error}"));
 
         assert_eq!(twice, once, "{mode}: not idempotent");
+    }
+}
+
+fn line_sets(source: &str) -> Vec<LineSet> {
+    let count = source.lines().count().max(1);
+    let line = |start: usize, end: usize| {
+        LineSet::new([LineRange::new(start, end).expect("lines count from 1")])
+    };
+
+    (1..=count)
+        .map(|number| line(number, number))
+        .chain([line(1, count)])
+        .collect()
+}
+
+fn check_ranges(name: &str, style: &Style, source: &str, origin: &str) {
+    let path = Path::new("Regression.java");
+    let formatted = [false, true].into_iter().find_map(|allow_errors| {
+        let context = Context {
+            allow_errors,
+            ..Context::default()
+        };
+
+        java::format_with(source, style, path, &context)
+            .ok()
+            .map(|whole| (context, whole))
+    });
+    let Some((whole_context, whole)) = formatted else {
+        return;
+    };
+    let allow_errors = whole_context.allow_errors;
+
+    for lines in line_sets(source) {
+        let context = Context {
+            lines: Some(&lines),
+            ..whole_context
+        };
+        let mode = format!(
+            "profile {name}, allow-errors {allow_errors}, lines {:?}, on {origin}",
+            lines.ranges()
+        );
+
+        let partial = java::format_with(source, style, path, &context)
+            .unwrap_or_else(|error| panic!("{mode}: {error}"));
+        let after = java::format_with(&partial, style, path, &whole_context)
+            .unwrap_or_else(|error| panic!("{mode}: the output no longer formats: {error}"));
+
+        assert_eq!(after, whole, "{mode}: partial output\n{partial}");
+    }
+}
+
+#[test]
+fn ranges_then_the_whole_file_match_the_whole_file() {
+    let fixture_sources: Vec<(PathBuf, String)> = fixtures::fixtures("java")
+        .into_iter()
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "java")
+        })
+        .map(|path| {
+            let source = fs::read_to_string(&path).expect("fixtures are UTF-8");
+            (path, source)
+        })
+        .collect();
+
+    for (path, source) in &fixture_sources {
+        let origin = path.display().to_string();
+
+        check_ranges("sidecar", &fixtures::style_for(path), source, &origin);
+    }
+    for (name, style) in styles() {
+        for case in CASES {
+            check_ranges(name, &style, case, &format!("{case:?}"));
+        }
+        for (path, source) in &fixture_sources {
+            check_ranges(name, &style, source, &path.display().to_string());
+        }
+    }
+}
+
+#[test]
+fn fuzz_findings_format_by_ranges_like_the_whole_file() {
+    let styles = styles();
+
+    for (path, bytes) in inputs("java_format") {
+        let Some((&selector, rest)) = bytes.split_first() else {
+            continue;
+        };
+        let Ok(source) = std::str::from_utf8(rest) else {
+            continue;
+        };
+        let (name, style) = &styles[usize::from(selector) % styles.len()];
+
+        check_ranges(name, style, source, &path.display().to_string());
     }
 }
 

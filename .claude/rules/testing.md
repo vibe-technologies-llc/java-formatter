@@ -21,6 +21,7 @@ paths:
 - **`tests/properties.rs`** uses the proptest generator in `tests/support/java_gen.rs` to check:
   - lossless lexing
   - safe, idempotent formatting under every profile
+  - that formatting by random line ranges and then formatting the whole result equals formatting the whole file, under every profile and with each `java.wildcard-imports` mode
   - that paragraphs only add blank lines
   - that the last config layer wins
 
@@ -30,6 +31,7 @@ paths:
   - `CASES` is a list of readable sources, each checked to be safe and idempotent under every profile.
   - Every case and artifact runs with and without `--allow-errors`.
   - It also replays the minimised artifacts in `tests/regressions/java_format/` (first byte picks the profile) and `tests/regressions/java_lossless/` exactly as the fuzz targets do.
+  - It checks the line-range property on every case, every Java fixture and every `java_format` artifact. Each single line and the whole file is tried as a range, under every profile and, for fixtures, under the sidecar style too. Recovery is used only when the source does not parse without it.
   - An `UnsafeFormat` is a failure. Only rejected input (syntax errors) may return an error.
 - **`tests/cli.rs`** runs the binary in a sandbox with `HOME` and `XDG_CONFIG_HOME` inside it and the rest of the environment cleared. It covers configuration layering, ignore files, exit codes and JSON output.
   - The wildcard tests copy the project in `tests/fixtures/wildcards/project` into the sandbox, write its dependency jar into the sandbox's `~/.m2` (`classes::plain_class`, and `classes::class_with_members` for classes with a superclass and `InnerClasses` entries, which the static wildcard fixtures import), and point `JAVA_HOME` at a fake JDK whose `ct.sym` lists a few `java.*` classes as class files without member types. The result of each mode is compared with `tests/expected/wildcards/<mode>/` (`UPDATE_EXPECT=1` rewrites it) and must be stable under `--check`. The golden suites do not read `tests/fixtures/wildcards`.
@@ -49,7 +51,7 @@ paths:
 `fuzz/` is its own workspace. The targets are:
 
 - `java_lossless`
-- `java_format`: its first byte picks the profile, and also `expand` or `collapse` for a second pass against the `packages.rs` universe, which includes the input itself. Each input runs with and without `--allow-errors`. It panics on `UnsafeFormat` or on output that is not idempotent.
+- `java_format`: its first byte picks the profile (`byte % profiles`), and also `expand` or `collapse` for a second pass against the `packages.rs` universe, which includes the input itself; the rest of that byte picks one line for a range (`byte / profiles`). Each input runs with and without `--allow-errors`. It panics on `UnsafeFormat`, on output that is not idempotent, and when formatting that line and then the whole result differs from formatting the whole file.
 - `config_parse`
 - `gradle_format`
 - `pom_format`

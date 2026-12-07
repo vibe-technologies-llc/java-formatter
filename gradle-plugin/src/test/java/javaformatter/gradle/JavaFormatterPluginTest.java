@@ -322,6 +322,31 @@ class JavaFormatterPluginTest {
     }
 
     @Test
+    void changedLinesOnlyFormatsTheStatementsThatChanged() throws IOException, InterruptedException {
+        String committed = """
+            package demo;
+
+            public class App {
+              void run() {
+                int a=1;
+                int b=2;
+              }
+            }
+            """;
+
+        write("build.gradle", JAVA_BUILD);
+        write(APP, committed);
+        git("init");
+        git("add", "-A");
+        git("commit", "-m", "initial");
+        write(APP, committed.replace("int b=2", "int b=3"));
+
+        build("javaFormat", "-PjavaFormatter.changedLinesOnly=true");
+
+        assertEquals(committed.replace("    int b=2;", "        int b = 3;"), read(APP));
+    }
+
+    @Test
     void changedOnlyOutsideARepositoryFailsTheBuild() throws IOException {
         write("build.gradle", JAVA_BUILD);
         write(APP, UNFORMATTED);

@@ -27,6 +27,7 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
     private static final String EXECUTABLE_PROPERTY = "javaFormatter.executable";
     private static final String CHANGED_ONLY_PROPERTY = "javaFormatter.changedOnly";
     private static final String SINCE_PROPERTY = "javaFormatter.since";
+    private static final String CHANGED_LINES_ONLY_PROPERTY = "javaFormatter.changedLinesOnly";
     private static final String FORMAT_BEFORE_COMPILE_PROPERTY = "javaFormatter.formatBeforeCompile";
     private static final String VERIFY_ON_CHECK_PROPERTY = "javaFormatter.verifyOnCheck";
     private static final List<String> PROJECT_BUILD_FILES = List.of(
@@ -76,6 +77,7 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
                 .convention(providers.gradleProperty(EXECUTABLE_PROPERTY).orElse(ExecutableLocator.DEFAULT_NAME));
         extension.getChangedOnly().convention(flag(providers, CHANGED_ONLY_PROPERTY, false));
         extension.getSince().convention(providers.gradleProperty(SINCE_PROPERTY));
+        extension.getChangedLinesOnly().convention(flag(providers, CHANGED_LINES_ONLY_PROPERTY, false));
         extension.getFormatBeforeCompile().convention(flag(providers, FORMAT_BEFORE_COMPILE_PROPERTY, true));
         extension.getVerifyOnCheck().convention(flag(providers, VERIFY_ON_CHECK_PROPERTY, true));
         extension.getSource().from(buildFiles(project));
@@ -105,6 +107,7 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
         task.getConfigFile().set(extension.getConfigFile());
         task.getChangedOnly().set(extension.getChangedOnly());
         task.getSince().set(extension.getSince());
+        task.getChangedLinesOnly().set(extension.getChangedLinesOnly());
         task.getJobs().set(extension.getJobs());
         task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
     }

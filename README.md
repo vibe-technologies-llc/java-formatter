@@ -64,6 +64,8 @@ cd packaging/arch && makepkg -si
 | `java-formatter --diff` | Print a unified diff instead of writing |
 | `java-formatter --changed` | Format only the files that differ from `HEAD` in the working tree or index, plus untracked files |
 | `java-formatter --since origin/master` | Format only the files changed since the merge base of `origin/master` and `HEAD`, including uncommitted and untracked files |
+| `java-formatter --git-diff` | Format only the members and statements on lines changed since `HEAD`; add `--since REV` to compare with the merge base of `REV` instead |
+| `java-formatter --lines 10:24 src/App.java` | Format only the members and statements that overlap lines 10 to 24; repeatable |
 | `java-formatter --stdin --stdin-filepath src/App.java` | Format standard input for an editor; the path picks the language and configuration |
 | `java-formatter --preset google --set java.final-locals=true` | Override settings for this run |
 | `java-formatter --print-config src/App.java` | Show every effective setting and where it came from |
@@ -74,6 +76,16 @@ cd packaging/arch && makepkg -si
 Directories are walked and formatted in parallel. The walk honours `.gitignore` and `.java-formatter-ignore`. `--jobs N` limits the number of worker threads.
 
 `--changed` and `--since REV` narrow the file list with `git`, so a large codebase can adopt the formatter one touched file at a time. They look at the repository that contains the current directory, never fall back to a full run, and exit 2 outside a repository, without `git` or for an unknown revision. They combine with `--check`, `--diff` and named paths, and conflict with each other and with `--stdin`.
+
+`--lines START:END` and `--git-diff` format parts of a file and copy the rest byte for byte, for an editor's "format selection" or for reformatting only the code a change touches:
+
+- **What gets formatted.** Lines are the file's own 1-based line numbers, and ranges are inclusive. Each member, statement or `switch` entry that a range overlaps is formatted whole, at the indentation full formatting would give it. When a range lies inside a body, only the innermost members and statements it touches are formatted. The headers, braces and blank lines around them stay as they are. A range that touches a declaration's own line, such as a method signature, a closing brace or its Javadoc, formats that whole declaration.
+- **Rewrites.** They apply only inside formatted items: `final`, braces, the long suffix and annotation order. Imports are sorted and pruned only when a range touches the import block. Line endings and the byte order mark stay as the file has them.
+- **Build files.** A Gradle script, properties file, version catalog or POM has no members, so it is formatted whole when a range touches it, and left alone otherwise.
+- **`--lines`.** It may be repeated. It needs `--stdin` or exactly one named file, and conflicts with `--changed`, `--since` and `--git-diff`. A malformed range, `0`, or an end before the start is a usage error.
+- **`--git-diff`.** It takes the ranges from `git diff -U0` against the same base as `--changed` (`HEAD`), or against the merge base with `--since REV`, and narrows the file list like `--changed`. The working-tree side of each hunk counts. A deletion touches the line before it and the line after it. Untracked and newly added files are formatted whole. It conflicts with `--stdin`.
+
+Both work with `--check` and `--diff`. Formatting the whole result afterwards gives the same file as formatting the original whole, which the property tests check under every profile.
 
 A Java file with a syntax error is left untouched and reported, unless `--allow-errors` is given.
 

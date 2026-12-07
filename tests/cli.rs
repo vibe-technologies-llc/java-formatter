@@ -1382,3 +1382,344 @@ fn import_style_refuses_other_arguments_and_foreign_files() {
         "<project><modelVersion>4.0.0</modelVersion></project>\n"
     );
 }
+
+const METHODS: &str = "class A {\n  void one() {\n    int a=1;\n    int b=2;\n    int c=3;\n  }\n\n  void two() {\n    int d=4;\n  }\n}\n";
+
+fn methods_with(line: usize, replacement: &str) -> String {
+    METHODS
+        .lines()
+        .enumerate()
+        .map(|(index, text)| {
+            if index + 1 == line {
+                format!("{replacement}\n")
+            } else {
+                format!("{text}\n")
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn lines_formats_only_the_touched_statement_from_stdin() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .command()
+        .args(["--stdin", "--lines", "4:4"])
+        .write_stdin(METHODS)
+        .assert()
+        .code(0)
+        .stdout(methods_with(4, "        int b = 2;"));
+}
+
+#[test]
+fn lines_takes_several_ranges_for_one_named_file() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", METHODS);
+
+    sandbox
+        .command()
+        .args(["--lines", "3:3", "--lines", "9:9", "A.java"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("Reformatted: A.java"));
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        METHODS
+            .replace("    int a=1;", "        int a = 1;")
+            .replace("    int d=4;", "        int d = 4;")
+    );
+}
+
+#[test]
+fn lines_works_with_check_and_diff() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", METHODS);
+
+    sandbox
+        .command()
+        .args(["--check", "--lines", "7:7", "A.java"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::is_empty());
+    sandbox
+        .command()
+        .args(["--check", "--lines", "5:5", "A.java"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("Would reformat: A.java"));
+    sandbox
+        .command()
+        .args(["--diff", "--lines", "5:5", "A.java"])
+        .assert()
+        .code(1)
+        .stdout(
+            predicate::str::contains("-    int c=3;")
+                .and(predicate::str::contains("+        int c = 3;"))
+                .and(predicate::str::contains("int b=2;\n").count(1))
+                .and(predicate::str::contains("-    int b=2;").not()),
+        );
+    sandbox
+        .command()
+        .args(["--stdin", "--check", "--lines", "5:5"])
+        .write_stdin(METHODS)
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty());
+
+    assert_eq!(sandbox.read("A.java"), METHODS);
+}
+
+#[test]
+fn lines_needs_stdin_or_exactly_one_file() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", METHODS).write("B.java", METHODS);
+
+    for arguments in [
+        vec!["--lines", "1:2"],
+        vec!["--lines", "1:2", "."],
+        vec!["--lines", "1:2", "A.java", "B.java"],
+    ] {
+        sandbox
+            .command()
+            .args(["--message-format", "json"])
+            .args(arguments)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("lines-need-one-file"));
+    }
+
+    assert_eq!(sandbox.read("A.java"), METHODS);
+    assert_eq!(sandbox.read("B.java"), METHODS);
+}
+
+#[test]
+fn malformed_line_ranges_are_usage_errors() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", METHODS);
+
+    for (value, message) in [
+        ("4", "expected START:END"),
+        ("0:3", "line numbers start at 1"),
+        ("4:2", "ends at line 2, before it starts at line 4"),
+        ("a:3", "`a` is not a line number"),
+    ] {
+        sandbox
+            .command()
+            .args(["--lines", value, "A.java"])
+            .assert()
+            .code(2)
+            .stdout(predicate::str::is_empty())
+            .stderr(
+                predicate::str::contains("invalid value").and(predicate::str::contains(message)),
+            );
+    }
+
+    assert_eq!(sandbox.read("A.java"), METHODS);
+}
+
+#[test]
+fn line_selections_conflict_with_each_other_and_git_diff_with_stdin() {
+    let sandbox = Sandbox::new();
+
+    for arguments in [
+        vec!["--lines", "1:1", "--changed", "A.java"],
+        vec!["--lines", "1:1", "--since", "main", "A.java"],
+        vec!["--lines", "1:1", "--git-diff", "A.java"],
+        vec!["--git-diff", "--stdin"],
+    ] {
+        sandbox
+            .command()
+            .args(arguments)
+            .assert()
+            .code(2)
+            .stdout(predicate::str::is_empty());
+    }
+}
+
+#[test]
+fn lines_on_a_build_file_formats_all_of_it_or_nothing() {
+    let sandbox = Sandbox::new();
+    let script = "plugins {\n`java-library`\n}\n";
+
+    sandbox.write("build.gradle.kts", script);
+
+    sandbox
+        .command()
+        .args(["--lines", "10:20", "build.gradle.kts"])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("build.gradle.kts"), script);
+
+    sandbox
+        .command()
+        .args(["--lines", "3:3", "build.gradle.kts"])
+        .assert()
+        .code(0);
+
+    assert_eq!(
+        sandbox.read("build.gradle.kts"),
+        "plugins {\n    `java-library`\n}\n"
+    );
+}
+
+fn tracked_methods(sandbox: &Sandbox) {
+    sandbox
+        .write("A.java", METHODS)
+        .write("B.java", METHODS)
+        .repository()
+        .commit_all("initial");
+}
+
+#[test]
+fn git_diff_formats_only_the_changed_lines() {
+    let sandbox = Sandbox::new();
+
+    tracked_methods(&sandbox);
+    sandbox.write("A.java", &methods_with(4, "    int b=22;"));
+
+    sandbox
+        .git_command()
+        .arg("--git-diff")
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("A.java").and(predicate::str::contains("B.java").not()));
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        methods_with(4, "        int b = 22;")
+    );
+    assert_eq!(sandbox.read("B.java"), METHODS);
+}
+
+#[test]
+fn git_diff_formats_untracked_and_added_files_whole() {
+    let sandbox = Sandbox::new();
+
+    tracked_methods(&sandbox);
+    sandbox
+        .write("New.java", UNFORMATTED)
+        .write("Staged.java", UNFORMATTED)
+        .git(&["add", "Staged.java"]);
+
+    sandbox.git_command().arg("--git-diff").assert().code(0);
+
+    assert_eq!(sandbox.read("New.java"), FORMATTED);
+    assert_eq!(sandbox.read("Staged.java"), FORMATTED);
+    assert_eq!(sandbox.read("A.java"), METHODS);
+}
+
+#[test]
+fn git_diff_formats_the_neighbours_of_a_deletion() {
+    let sandbox = Sandbox::new();
+
+    tracked_methods(&sandbox);
+    sandbox.write("A.java", &METHODS.replace("    int b=2;\n", ""));
+
+    sandbox.git_command().arg("--git-diff").assert().code(0);
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        "class A {\n  void one() {\n        int a = 1;\n        int c = 3;\n  }\n\n  void two() {\n    int d=4;\n  }\n}\n"
+    );
+}
+
+#[test]
+fn git_diff_leaves_a_file_whose_changes_touch_no_item() {
+    let sandbox = Sandbox::new();
+
+    tracked_methods(&sandbox);
+    sandbox.write(
+        "A.java",
+        &METHODS.replace("  }\n\n  void two", "  }\n\n\n  void two"),
+    );
+
+    sandbox
+        .git_command()
+        .args(["--git-diff", "--check"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::is_empty());
+}
+
+#[test]
+fn git_diff_with_since_reads_hunks_from_the_merge_base() {
+    let sandbox = Sandbox::new();
+
+    tracked_methods(&sandbox);
+    sandbox.git(&["checkout", "-b", "feature"]);
+    sandbox
+        .write("A.java", &methods_with(3, "    int a=11;"))
+        .commit_all("feature work");
+    sandbox.write("B.java", &methods_with(9, "    int d=44;"));
+
+    sandbox
+        .git_command()
+        .args(["--git-diff", "--since", "main", "--diff"])
+        .assert()
+        .code(1)
+        .stdout(
+            predicate::str::contains("+        int a = 11;")
+                .and(predicate::str::contains("+        int d = 44;"))
+                .and(predicate::str::contains("-    int b").not()),
+        );
+
+    sandbox
+        .git_command()
+        .args(["--git-diff", "--since", "main"])
+        .assert()
+        .code(0);
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        methods_with(3, "        int a = 11;")
+    );
+    assert_eq!(
+        sandbox.read("B.java"),
+        methods_with(9, "        int d = 44;")
+    );
+}
+
+#[test]
+fn git_diff_formats_a_changed_build_file_whole() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("build.gradle.kts", "plugins {\n`java-library`\n}\n")
+        .repository()
+        .commit_all("initial");
+    sandbox.write(
+        "build.gradle.kts",
+        "plugins {\n`java-library`\n}\n\nversion=\"1\"\n",
+    );
+
+    sandbox.git_command().arg("--git-diff").assert().code(0);
+
+    assert!(
+        sandbox
+            .read("build.gradle.kts")
+            .starts_with("plugins {\n    `java-library`\n}\n")
+    );
+}
+
+#[test]
+fn git_diff_reads_paths_that_git_quotes() {
+    let sandbox = Sandbox::new();
+    let name = "caf\u{e9} \"x\".java";
+
+    sandbox
+        .write(name, METHODS)
+        .repository()
+        .commit_all("initial");
+    sandbox.write(name, &methods_with(4, "    int b=22;"));
+
+    sandbox.git_command().arg("--git-diff").assert().code(0);
+
+    assert_eq!(sandbox.read(name), methods_with(4, "        int b = 22;"));
+}
