@@ -40,11 +40,30 @@ Every setting below can be written in a configuration file, set through an envir
 | `java.sort-imports` | `true` | bool | Sorts imports into the groups of `java.import-layout`. |
 | `java.import-layout` | `["*", "", "javax.*", "java.*", "", "static *"]` | list | Import groups in order. Each entry is a prefix pattern, `static` marks static imports, and `""` separates groups with a blank line. An import goes to the longest matching pattern. |
 | `java.remove-unused-imports` | `true` | bool | Removes duplicate imports, and single-type imports whose simple name is not used in the code or mentioned in Javadoc. Wildcard, module and commented imports are always kept. |
+| `java.wildcard-imports` | `preserve` | `preserve`, `expand`, `collapse` | `expand` replaces each `import a.b.*` with one single-type import per class of `a.b` that the file names, in its code or in a Javadoc `{@link}`, `@see` or `@throws`; a wildcard the file takes nothing from is dropped. `collapse` replaces the single-type imports of a package with `import a.b.*` once there are `java.wildcard-threshold` of them. Only imports whose meaning provably stays the same change; see [Wildcard imports](#wildcard-imports). Static, module and commented imports, and imports that do not form one block at the top of the file, are never touched. |
+| `java.wildcard-threshold` | `5` | 1–999 | How many single-type imports from one package `collapse` needs before it writes a wildcard, like IntelliJ's *Class count to use import with '\*'*. |
 | `java.add-braces` | `false` | bool | Wraps the single-statement bodies of `if`, `else`, `for`, `while` and `do` in braces. |
 | `java.uppercase-long-suffix` | `true` | bool | Writes `10l` as `10L`. |
 | `java.indent-switch-cases` | `true` | bool | Indents `case` labels one level inside `switch`. |
 | `java.trailing-commas` | `preserve` | `preserve`, `add`, `remove` | The comma after the last element of an enum constant list, an array initialiser or an annotation element array. `add` ends a list that breaks over several lines with a comma and drops it from a list on one line, and never adds one before an enum's `;`; `remove` drops every trailing comma. A comma with a comment next to it always stays. |
 | `java.argument-wrapping` | `chop` | `chop`, `fill` | How a list that does not fit on one line wraps: the arguments of a method call, a constructor call or an enum constant, a parameter or record component list, and an `extends`, `implements`, `permits` or `throws` list. `chop` puts one item per line; an argument list first tries all its arguments together on the line after the `(`. `fill` puts as many items on each line as fit, starting right after the `(` and moving the first item down only when it does not fit there. An argument that has to break over several lines gets lines of its own. A list keeps `chop` when it holds a line comment, a comment on its own line or a block comment in front of an item, or an item that always spans lines (a block-bodied lambda, an anonymous class, a switch expression or a text block). A block comment after an item moves to the end of the line, as it does everywhere, and that item ends its line. Annotation arguments always chop. |
+
+### Wildcard imports
+
+Rewriting a wildcard needs the full list of classes in each package involved. It comes from three places:
+
+- **The JDK**: `lib/ct.sym` of the JDK in `JAVA_HOME`, or else of the `java` found on `PATH`, read for that JDK's own release. A package the JDK holds is taken from it alone. Without a JDK nothing changes, because every file sees `java.lang`.
+- **The source tree**: the file's source root and, in the Maven and Gradle layout (`src/<set>/java`), the module's other source sets. A file sees its own set and `src/main/java`; a class that only another set declares makes its name undecidable.
+- **The project's dependencies**, found as for `java.dependency-annotations`: the nearest `pom.xml`, `build.gradle.kts` or `build.gradle` above the file, and the jars in the local Maven and Gradle caches. From another package, only public classes count.
+
+Imports change only when every name the change could affect still refers to the same class: classes declared in the file come first, then single-type imports, then the file's own package, then the wildcards and `java.lang` together. The imports stay as they are when:
+
+- there is no JDK or no build file, a dependency is missing from the caches, the Gradle build declares dependencies that cannot be read from its text (`project(…)`, `projects.…`, `files(…)`, `fileTree(…)`, `kotlin(…)`, `gradleApi()`, `localGroovy()`), a Java file of the module does not parse, or the module has Kotlin, Groovy or Scala sources
+- a name the file uses could come from two wildcards, or from a wildcard and `java.lang`
+- the file has an `import static a.B.*` or a module import, and a name the change affects would reach them, because the member types they bring in are not listed
+- for `collapse`, the new wildcard would offer a name the file uses that the file declares itself, that its own package or `java.lang` holds, that another wildcard supplies, or that nothing imports today
+
+Classes that exist only in generated sources or in ignored directories are not seen, and the JDK's newest release is used even for a project that targets an older one. The result therefore depends on the JDK and the caches of the machine, as with `java.dependency-annotations`: run it where the project builds.
 
 ### Statement paragraphs
 

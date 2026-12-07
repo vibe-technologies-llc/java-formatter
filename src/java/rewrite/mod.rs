@@ -3,6 +3,7 @@ pub mod finals;
 pub mod imports;
 pub mod modifiers;
 pub mod paragraphs;
+pub mod wildcards;
 
 use super::lexer::{Lexed, TriviaKind};
 

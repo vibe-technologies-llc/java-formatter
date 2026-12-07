@@ -1,23 +1,33 @@
 use std::collections::{HashMap, HashSet};
 
-use super::off_regions;
+use super::{
+    off_regions,
+    wildcards::{self, Candidate, Import, Request, Scope},
+};
 use crate::{
-    config::JavaStyle,
+    config::{JavaStyle, WildcardImports},
     java::{
         lexer::{Lexed, TokenKind, Trivia, TriviaKind},
+        packages::Packages,
         syntax::{Node, NodeKind},
     },
 };
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImportLine {
+    Source(usize),
+    Added(String),
+}
+
 #[derive(Debug, Default)]
 pub struct ImportPlan {
-    pub sections: Vec<Vec<usize>>,
+    pub sections: Vec<Vec<ImportLine>>,
     pub in_place: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Entry {
-    token: usize,
+    line: ImportLine,
     name: String,
     is_static: bool,
     is_module: bool,
@@ -33,7 +43,12 @@ struct Slot {
 }
 
 impl ImportPlan {
-    pub fn build(lexed: &Lexed<'_>, tree: &Node, java: &JavaStyle) -> Self {
+    pub fn build(
+        lexed: &Lexed<'_>,
+        tree: &Node,
+        java: &JavaStyle,
+        packages: Option<&Packages>,
+    ) -> Self {
         let imports: Vec<&Node> = tree.children_of(NodeKind::ImportDecl).collect();
 
         if imports.is_empty() {
@@ -86,6 +101,13 @@ impl ImportPlan {
                 used.contains(simple)
             })
             .collect();
+        let rewritten = match packages {
+            Some(packages) if java.wildcard_imports != WildcardImports::Preserve => {
+                rewrite_wildcards(lexed, tree, &kept, java, packages)
+            }
+            _ => kept.into_iter().cloned().collect(),
+        };
+        let kept: Vec<&Entry> = rewritten.iter().collect();
 
         let sections = if java.sort_imports {
             sorted_sections(&kept, &java.import_layout)
@@ -97,6 +119,58 @@ impl ImportPlan {
             in_place: false,
         }
     }
+}
+
+fn rewrite_wildcards(
+    lexed: &Lexed<'_>,
+    tree: &Node,
+    kept: &[&Entry],
+    java: &JavaStyle,
+    packages: &Packages,
+) -> Vec<Entry> {
+    let scope = Scope::new(lexed, tree, packages);
+    let candidates: Vec<Candidate> = kept
+        .iter()
+        .map(|entry| Candidate {
+            import: Import {
+                is_static: entry.is_static,
+                is_module: entry.is_module,
+                name: entry.name.clone(),
+            },
+            commented: entry.commented,
+        })
+        .collect();
+    let used = wildcards::used_names(lexed, tree);
+    let declared_anywhere = wildcards::declared_anywhere(lexed, tree);
+
+    let request = Request {
+        mode: java.wildcard_imports,
+        threshold: java.wildcard_threshold,
+        used: &used,
+        declared_anywhere: &declared_anywhere,
+    };
+    let planned = wildcards::plan(&scope, &candidates, &request);
+
+    let mut out = Vec::new();
+
+    for ((entry, candidate), replacement) in kept.iter().zip(&candidates).zip(planned) {
+        if replacement.len() == 1 && replacement[0] == candidate.import {
+            out.push((*entry).clone());
+            continue;
+        }
+        for (position, import) in replacement.into_iter().enumerate() {
+            out.push(Entry {
+                line: ImportLine::Added(import.name.clone()),
+                wildcard: import.name.ends_with(".*"),
+                name: import.name,
+                is_static: false,
+                is_module: false,
+                commented: false,
+                blank_before: position == 0 && entry.blank_before,
+            });
+        }
+    }
+    out
 }
 
 fn in_header_position(tree: &Node) -> bool {
@@ -148,7 +222,7 @@ fn entry(lexed: &Lexed<'_>, node: &Node) -> Entry {
         .any(|trivia| lexed.trivia_text(trivia).matches('\n').count() > 1);
 
     Entry {
-        token: first_token,
+        line: ImportLine::Source(first_token),
         name,
         is_static,
         is_module,
@@ -283,7 +357,7 @@ fn parse_layout(layout: &[String]) -> Vec<Vec<Slot>> {
     sections
 }
 
-fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<usize>> {
+fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<ImportLine>> {
     let layout = parse_layout(layout);
     let slots: Vec<(usize, &Slot)> = layout
         .iter()
@@ -322,7 +396,7 @@ fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<usize>> {
 
     if !modules.is_empty() {
         modules.sort_by(|left, right| left.name.cmp(&right.name));
-        sections.push(modules.iter().map(|entry| entry.token).collect());
+        sections.push(modules.iter().map(|entry| entry.line.clone()).collect());
     }
     for section in 0..=layout.len() {
         let mut tokens = Vec::new();
@@ -330,7 +404,7 @@ fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<usize>> {
         for index in 0..slots.len().max(1) {
             if let Some(entries) = buckets.get_mut(&(section, index)) {
                 entries.sort_by(|left, right| left.name.cmp(&right.name));
-                tokens.extend(entries.iter().map(|entry| entry.token));
+                tokens.extend(entries.iter().map(|entry| entry.line.clone()));
             }
         }
         if !tokens.is_empty() {
@@ -340,13 +414,13 @@ fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<usize>> {
     sections
 }
 
-fn source_sections(kept: &[&Entry]) -> Vec<Vec<usize>> {
-    let mut sections: Vec<Vec<usize>> = Vec::new();
+fn source_sections(kept: &[&Entry]) -> Vec<Vec<ImportLine>> {
+    let mut sections: Vec<Vec<ImportLine>> = Vec::new();
 
     for entry in kept {
         match sections.last_mut() {
-            Some(section) if !entry.blank_before => section.push(entry.token),
-            _ => sections.push(vec![entry.token]),
+            Some(section) if !entry.blank_before => section.push(entry.line.clone()),
+            _ => sections.push(vec![entry.line.clone()]),
         }
     }
     sections
@@ -364,13 +438,16 @@ mod tests {
         let lexed = lex(source);
         let tree = parse(&lexed).unwrap();
 
-        let plan = ImportPlan::build(&lexed, &tree, java);
+        let plan = ImportPlan::build(&lexed, &tree, java, None);
         plan.sections
             .iter()
             .map(|section| {
                 section
                     .iter()
-                    .map(|token| {
+                    .map(|line| {
+                        let ImportLine::Source(token) = line else {
+                            return format!("added {line:?}");
+                        };
                         let mut index = *token;
                         let mut text = String::new();
 

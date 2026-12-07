@@ -16,8 +16,6 @@
 
 ## Rewrites
 
-- [L] **Expand or collapse wildcard imports.** A setting, `java.wildcard-imports`, with the values `preserve`, `expand` and `collapse` (and a threshold, `java.wildcard-threshold`, like IntelliJ's "class count to use import with `*`"). `expand` replaces `import a.b.*` with one import per simple name the file uses from that package. `collapse` turns a group of single-type imports from one package past the threshold into a wildcard.
-  - Which names a package holds comes from the source-root index and `dependencies::Library`, which already reads class files from the local Maven and Gradle caches. Add an index of class names per package next to the existing annotation lookup.
-  - An import is touched only when every candidate package is fully known. A missing jar, or a name two wildcards could both supply, leaves the imports as they are. As with `java.dependency-annotations`, the result can differ between machines whose caches differ.
-  - Collapsing can bring a new name into scope that shadows or conflicts with another one, so collapse only when no other wildcard or same-package type provides that simple name.
-  - The verifier compares imports as a set today. It would need to compare the names each import resolves instead.
+- [M] **Wildcard imports beside static on-demand imports.** `java.wildcard-imports` leaves alone any name that would reach the on-demand tier of a file with an `import static a.B.*` or a module import, because the member types those bring into scope are not listed. Test files often have one (`import static org.junit.Assert.*`), so their type wildcards never change.
+  - List the member types of `B`: its `B$Name` class files, or its nested types in source, plus those it inherits from its superclass and interfaces, which means reading their class files too. A supertype that cannot be read keeps the name undecidable.
+  - With that list, `expand` could also replace a static wildcard with single static imports, which needs the static fields and methods as well.

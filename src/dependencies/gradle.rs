@@ -22,12 +22,27 @@ const SCRIPTS: [(&str, Dialect); 2] = [
 const SETTINGS: [&str; 2] = ["settings.gradle.kts", "settings.gradle"];
 const MAX_SCRIPT_BYTES: u64 = 8 * 1024 * 1024;
 const MAP_WINDOW: usize = 16;
+const OPAQUE_CALLS: [&str; 6] = [
+    "project",
+    "files",
+    "fileTree",
+    "gradleApi",
+    "localGroovy",
+    "kotlin",
+];
+const PROJECT_ACCESSORS: &str = "projects";
 
 pub fn is_project(dir: &Path) -> bool {
     SCRIPTS.iter().any(|(name, _)| dir.join(name).is_file())
 }
 
-pub fn dependencies(project: &Path) -> Vec<Dependency> {
+#[derive(Debug, Default)]
+pub struct Declared {
+    pub dependencies: Vec<Dependency>,
+    pub opaque: bool,
+}
+
+pub fn dependencies(project: &Path) -> Declared {
     let root = build_root(project);
     let catalogs = catalogs(&root);
     let mut dirs = vec![project.to_path_buf()];
@@ -36,21 +51,26 @@ pub fn dependencies(project: &Path) -> Vec<Dependency> {
         dirs.push(root);
     }
 
-    let mut found = Vec::new();
+    let mut declared = Declared::default();
 
     for dir in dirs {
         for (name, dialect) in SCRIPTS {
             let path = dir.join(name);
 
+            if !path.is_file() {
+                continue;
+            }
             if fs::metadata(&path)
                 .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_SCRIPT_BYTES)
                 && let Ok(source) = fs::read_to_string(&path)
             {
-                found.extend(script_dependencies(&source, dialect, &path, &catalogs));
+                script_dependencies(&source, dialect, &path, &catalogs, &mut declared);
+            } else {
+                declared.opaque = true;
             }
         }
     }
-    found
+    declared
 }
 
 fn build_root(project: &Path) -> PathBuf {
@@ -198,9 +218,11 @@ fn script_dependencies(
     dialect: Dialect,
     path: &Path,
     catalogs: &BTreeMap<String, Catalog>,
-) -> Vec<Dependency> {
+    declared: &mut Declared,
+) {
     let Ok(tokens) = tokenize(source, dialect, path) else {
-        return Vec::new();
+        declared.opaque = true;
+        return;
     };
     let tokens: Vec<Token> = tokens
         .into_iter()
@@ -213,7 +235,7 @@ fn script_dependencies(
             .filter(|token| token.kind == TokenKind::Literal)
             .and_then(|token| unquote(token.text(source)))
     };
-    let mut found = Vec::new();
+    let found = &mut declared.dependencies;
 
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
@@ -221,6 +243,12 @@ fn script_dependencies(
                 if let Some(dependency) = string(index).and_then(coordinate) {
                     found.push(dependency);
                 }
+            }
+            TokenKind::Identifier
+                if OPAQUE_CALLS.contains(&text(index)) && text(index + 1) == "("
+                    || text(index) == PROJECT_ACCESSORS && text(index + 1) == "." =>
+            {
+                declared.opaque = true;
             }
             TokenKind::Identifier
                 if text(index) == "group" && matches!(text(index + 1), ":" | "=") =>
@@ -250,12 +278,19 @@ fn script_dependencies(
                     segments.push(text(at + 1).to_ascii_lowercase());
                     at += 2;
                 }
-                found.extend(accessor(&catalogs[text(index)], &segments));
+
+                let resolved = accessor(&catalogs[text(index)], &segments);
+
+                declared.opaque |= resolved.is_empty()
+                    && !matches!(
+                        segments.first().map(String::as_str),
+                        Some("versions" | "plugins")
+                    );
+                found.extend(resolved);
             }
             _ => {}
         }
     }
-    found
 }
 
 fn accessor(catalog: &Catalog, segments: &[String]) -> Vec<Dependency> {
@@ -283,8 +318,20 @@ fn accessor(catalog: &Catalog, segments: &[String]) -> Vec<Dependency> {
 mod tests {
     use super::*;
 
-    fn keys(found: &[Dependency]) -> Vec<String> {
-        found
+    fn scan(script: &str, dialect: Dialect, catalogs: &BTreeMap<String, Catalog>) -> Declared {
+        let mut declared = Declared::default();
+        let path = match dialect {
+            Dialect::Kotlin => Path::new("build.gradle.kts"),
+            Dialect::Groovy => Path::new("build.gradle"),
+        };
+
+        script_dependencies(script, dialect, path, catalogs, &mut declared);
+        declared
+    }
+
+    fn keys(declared: &Declared) -> Vec<String> {
+        declared
+            .dependencies
             .iter()
             .map(|dependency| {
                 format!(
@@ -307,12 +354,7 @@ mod tests {
         let script = "plugins { id(\"java\") }\ndependencies {\n    implementation(libs.jackson.annotations)\n    implementation(libs.guava.get())\n    testImplementation(libs.bundles.testing)\n    implementation(\"org.slf4j:slf4j-api:2.0.13\")\n    runtimeOnly(group = \"org.h2\", name = \"h2\", version = \"2.2.224\")\n    implementation(platform(\"org.springframework.boot:spring-boot-dependencies:3.2.0\"))\n    // implementation(\"commented:out:1\")\n}\n";
 
         assert_eq!(
-            keys(&script_dependencies(
-                script,
-                Dialect::Kotlin,
-                Path::new("build.gradle.kts"),
-                &catalogs
-            )),
+            keys(&scan(script, Dialect::Kotlin, &catalogs)),
             vec![
                 "com.fasterxml.jackson.core:jackson-annotations:2.17.0",
                 "com.google.guava:guava:33.0.0-jre",
@@ -329,17 +371,35 @@ mod tests {
         let script = "dependencies {\n    compileOnly group: 'org.projectlombok', name: 'lombok', version: '1.18.30'\n    implementation 'org.springframework.boot:spring-boot-starter-web'\n    implementation \"org.x:y:${xVersion}\"\n}\n";
 
         assert_eq!(
-            keys(&script_dependencies(
-                script,
-                Dialect::Groovy,
-                Path::new("build.gradle"),
-                &BTreeMap::new()
-            )),
+            keys(&scan(script, Dialect::Groovy, &BTreeMap::new())),
             vec![
                 "org.projectlombok:lombok:1.18.30",
                 "org.springframework.boot:spring-boot-starter-web:?",
                 "org.x:y:${xVersion}",
             ]
         );
+    }
+
+    #[test]
+    fn project_file_and_plugin_dependencies_make_the_list_opaque() {
+        let plain = scan(
+            "plugins { java }\ndependencies { implementation(\"a:b:1\") }\n",
+            Dialect::Kotlin,
+            &BTreeMap::new(),
+        );
+
+        assert!(!plain.opaque);
+
+        for script in [
+            "dependencies { implementation(project(\":core\")) }",
+            "dependencies { implementation(projects.core) }",
+            "dependencies { implementation(files(\"lib/a.jar\")) }",
+            "dependencies { implementation(kotlin(\"stdlib\")) }",
+        ] {
+            assert!(
+                scan(script, Dialect::Kotlin, &BTreeMap::new()).opaque,
+                "{script}"
+            );
+        }
     }
 }

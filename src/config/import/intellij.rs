@@ -1,4 +1,6 @@
-use super::{Entry, Imported, ListWrap, Mapping, Origin, Reader, Reason, Wrapping, elements};
+use super::{
+    Entry, Imported, ListWrap, Mapping, Origin, Reader, Reason, Shown, Wrapping, elements,
+};
 use crate::{
     config::schema::{Value, intellij_import_layout, is_identifier},
     error::Result,
@@ -14,11 +16,7 @@ const BRACE_FORCES: [&str; 4] = [
     "WHILE_BRACE_FORCE",
     "DOWHILE_BRACE_FORCE",
 ];
-const IMPORT_ON_DEMAND: [&str; 3] = [
-    "CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND",
-    "NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND",
-    "PACKAGES_TO_USE_IMPORT_ON_DEMAND",
-];
+const CLASS_COUNT_ON_DEMAND: i64 = 5;
 const OTHER_FILE_TYPES: &str = "file types without settings of their own";
 const DO_NOT_WRAP: i64 = 0;
 const WRAP_AS_NEEDED: i64 = 1;
@@ -265,10 +263,17 @@ fn wrapping(value: i64) -> ListWrap {
 }
 
 fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
-    for name in IMPORT_ON_DEMAND {
-        if let Some(entry) = mapping.take(name) {
-            mapping.skip(entry, Reason::ImportOnDemand);
-        }
+    let (threshold, entry) =
+        mapping.int("CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND", CLASS_COUNT_ON_DEMAND);
+
+    mapping.put_int("java.wildcard-threshold", threshold, entry);
+    if let Some(entry) = mapping.take("NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND") {
+        mapping.skip(entry, Reason::StaticImportOnDemand);
+    }
+    if let Some(entry) = mapping.take("PACKAGES_TO_USE_IMPORT_ON_DEMAND")
+        && entry.shown() != Shown::Entries(0)
+    {
+        mapping.skip(entry, Reason::PackagesOnDemand);
     }
 
     let (separately, entry) = mapping.bool("LAYOUT_STATIC_IMPORTS_SEPARATELY", true);

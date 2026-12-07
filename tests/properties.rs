@@ -1,12 +1,14 @@
 #[path = "support/java_gen.rs"]
 mod java_gen;
+#[path = "support/packages.rs"]
+mod packages;
 #[path = "support/profiles.rs"]
 mod profiles;
 
 use std::{env, path::Path};
 
 use java_formatter::{
-    Style,
+    Context, Style,
     config::{Layer, Resolved},
     java::{self, lexer::lex, parser::parse},
 };
@@ -14,6 +16,71 @@ use proptest::prelude::*;
 
 const DEFAULT_CASES: u32 = 256;
 const PATH: &str = "Generated.java";
+const WILDCARD_IMPORTS: [&str; 16] = [
+    "java.util.*",
+    "java.awt.*",
+    "java.sql.*",
+    "lib.a.*",
+    "missing.*",
+    "java.util.List",
+    "java.util.Map",
+    "java.util.Date",
+    "java.util.ArrayList",
+    "java.awt.Color",
+    "java.awt.Point",
+    "java.sql.Time",
+    "lib.a.Alpha",
+    "lib.a.Beta",
+    "static java.lang.Math.max",
+    "static java.util.Collections.*",
+];
+const TYPE_NAMES: [&str; 12] = [
+    "List",
+    "Map",
+    "Set",
+    "Date",
+    "ArrayList",
+    "Color",
+    "Point",
+    "Time",
+    "Alpha",
+    "Beta",
+    "Hidden",
+    "String",
+];
+const INDICES: [&str; 6] = ["0", "1", "2", "3", "4", "5"];
+const NEIGHBOUR: &str = "package generated;\npublic class Color {}\n";
+
+fn wildcard_unit() -> impl Strategy<Value = String> {
+    (
+        prop::collection::vec(
+            (prop::sample::select(&WILDCARD_IMPORTS[..]), 0u8..6),
+            0..8,
+        ),
+        prop::collection::vec(prop::sample::select(&TYPE_NAMES[..]), 0..INDICES.len()),
+        prop::option::of(prop::sample::select(&TYPE_NAMES[..])),
+        prop::option::of(prop::sample::select(&TYPE_NAMES[..])),
+    )
+        .prop_map(|(imports, fields, nested, linked)| {
+            let imports: String = imports
+                .iter()
+                .map(|(import, shape)| match shape {
+                    0 => format!("import {import}; // why\n"),
+                    1 => format!("\nimport {import};\n"),
+                    _ => format!("import {import};\n"),
+                })
+                .collect();
+            let fields: String = fields
+                .iter()
+                .enumerate()
+                .flat_map(|(index, name)| ["    ", name, " field", INDICES[index], ";\n"])
+                .collect();
+            let nested = nested.map_or_else(String::new, |name| format!("    class {name} {{}}\n"));
+            let linked = linked.map_or_else(String::new, |name| format!("/** See {{@link {name}}}. */\n"));
+
+            format!("package generated;\n\n{imports}\n{linked}public class Generated {{\n{fields}{nested}}}\n")
+        })
+}
 
 fn cases() -> u32 {
     env::var("JAVA_FORMATTER_PROPTEST_CASES")
@@ -92,5 +159,38 @@ proptest! {
             resolved.apply(&layer);
         }
         prop_assert_eq!(Style::from_values(&resolved.values).max_width, expected);
+    }
+
+    #[test]
+    fn wildcard_rewrites_are_safe_and_idempotent(
+        source in wildcard_unit(),
+        neighbour in any::<bool>(),
+        mode in prop::sample::select(&["expand", "collapse"][..]),
+        threshold in 1usize..4,
+        sort in any::<bool>(),
+    ) {
+        let mut sources = vec![source.as_str()];
+        if neighbour {
+            sources.push(NEIGHBOUR);
+        }
+        let packages = packages::universe(&sources);
+        let threshold = threshold.to_string();
+        let style = Style::with_settings(
+            "wildcards",
+            [
+                ("java.wildcard-imports", mode),
+                ("java.wildcard-threshold", threshold.as_str()),
+                ("java.sort-imports", if sort { "true" } else { "false" }),
+            ],
+        )
+        .expect("valid settings");
+        let context = Context { packages: Some(&packages), ..Context::default() };
+        let path = Path::new(PATH);
+        let once = java::format_with(&source, &style, path, &context);
+        prop_assert!(once.is_ok(), "{} {}: {:?}\n{}", mode, threshold, once.err(), source);
+        let once = once.unwrap_or_default();
+        let twice = java::format_with(&once, &style, path, &context);
+        prop_assert!(twice.is_ok(), "{}: second pass {:?}\n{}", mode, twice.err(), once);
+        prop_assert_eq!(twice.unwrap_or_default(), once, "{} {} is not idempotent:\n{}", mode, threshold, source);
     }
 }

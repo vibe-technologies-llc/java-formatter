@@ -42,7 +42,7 @@ pub fn format_tree(lexed: &Lexed<'_>, tree: &Node, style: &Style, context: &Cont
         redundant: modifiers::plan(lexed, tree, &style.java),
         elements: elements::plan(lexed, tree, &style.java, context),
         regions: off_regions(lexed),
-        imports: ImportPlan::build(lexed, tree, &style.java),
+        imports: ImportPlan::build(lexed, tree, &style.java, context.packages),
         consumed: RefCell::default(),
     };
     let doc = formatter.unit(tree);

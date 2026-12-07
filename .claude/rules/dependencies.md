@@ -3,15 +3,18 @@ paths:
   - "src/dependencies/**"
 ---
 
-# Dependency annotations
+# Dependencies
 
-`src/dependencies/` serves `java.dependency-annotations`. It finds the element order of annotation types that live in a project's dependencies. It never downloads, never runs a build and never fails a run: anything it cannot read is skipped, and an annotation it cannot resolve is left alone.
+`src/dependencies/` serves `java.dependency-annotations` and `java.wildcard-imports`. It finds the element order of annotation types that live in a project's dependencies, and the classes each package of the dependencies and the JDK holds. It never downloads, never runs a build and never fails a run: anything it cannot read is skipped, and an annotation or import it cannot resolve is left alone.
 
 - **`Library`** holds the jar list of one project.
   - `lookup(qualified)` tries each split of the name into package and nested classes (`a/b/Outer$Inner.class`), longest package first.
   - It returns `Found::Elements`, or `Conflicting` when jars disagree on the order.
   - Results are cached. The jar listing is built once, in parallel, on first use.
-- **`classfile.rs`** reads only what it needs: the constant pool, the access flags (`ACC_ANNOTATION`) and the methods table. javac writes that table in declaration order. Elements are the abstract, non-static methods. Every read is bounds-checked, and a class over 1 MiB is skipped.
+  - `package_members(package)` lists the package's top-level classes (no `$`, no `module-info`/`package-info`, nothing under `META-INF`). The first jar that has a class decides its access: `ACC_PUBLIC` is `Public`, otherwise `Package`, and an unreadable class is `Uncertain`. Each jar is opened once per package, and the result is cached.
+  - `is_complete()` is false when anything the project declares could not be resolved, so a package list may be short: a Maven artifact or its POM missing from the caches, a parent POM that cannot be read, a `system` scope, the 4,096-artifact cap, or a Gradle build that declares dependencies the scan cannot read (`project(…)`, `projects.…`, `files(…)`, `fileTree(…)`, `kotlin(…)`, `gradleApi()`, `localGroovy()`, or a catalog accessor that matches no alias, `versions` and `plugins` aside). `maven::closure` returns `Jars { paths, complete }`, and `gradle::dependencies` returns `Declared { dependencies, opaque }`. Only `java.wildcard-imports` reads the flag; annotation lookups use whatever jars were found.
+- **`Jdk`** (`jdk.rs`) lists the public top-level classes of every package of the JDK in `JAVA_HOME`, or else of the `java` on `PATH` (its canonical path, two directories up). It reads the `release` file for the feature version, maps it to its `ct.sym` letter (`8`, `9`, `A` for 10 … `R` for 27), and takes every `<letters>/<module>/<package path>/<Class>.sig` entry whose letters include it. `ct.sym` lists only exported, accessible API and carries the running JDK's own release, so nothing has to be decompressed from `lib/modules`. A JDK without `ct.sym`, such as JDK 8, or whose list has no `java.lang`, is no JDK.
+- **`classfile.rs`** reads only what it needs: the constant pool, the access flags (`ACC_ANNOTATION`, and `ACC_PUBLIC` for `is_public`) and the methods table. javac writes that table in declaration order. Elements are the abstract, non-static methods. Every read is bounds-checked, and a class over 1 MiB is skipped.
 - **`repository.rs`** looks artifacts up in the Maven layout (`~/.m2/repository/g/r/p/artifact/version/`) and the Gradle layout (`files-2.1/group/artifact/version/<hash>/`). Every group, artifact, version and classifier must be a plain path segment, so a POM cannot point the lookup outside the caches. Without an exact version, the newest cached version that has the file is used (`version.rs` compares versions Maven-style).
 - **`maven.rs`** builds an effective model from a POM:
   - the parent chain, from `relativePath` (default `../pom.xml`) when its coordinates match, else from the cache, at most 16 deep

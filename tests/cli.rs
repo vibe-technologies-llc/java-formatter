@@ -659,6 +659,217 @@ fn dependency_annotations_come_from_the_local_maven_repository() {
     );
 }
 
+const PUBLIC_CLASS: u16 = 0x0021;
+const PACKAGE_CLASS: u16 = 0x0020;
+const JDK_CLASSES: [(&str, &[&str]); 3] = [
+    (
+        "java/lang",
+        &[
+            "Deprecated",
+            "Exception",
+            "Integer",
+            "Math",
+            "Object",
+            "Override",
+            "String",
+            "System",
+        ],
+    ),
+    (
+        "java/util",
+        &[
+            "ArrayList",
+            "Collections",
+            "Date",
+            "HashMap",
+            "HashSet",
+            "List",
+            "Map",
+            "Objects",
+            "Optional",
+            "Set",
+            "Timer",
+        ],
+    ),
+    ("java/io", &["File", "IOException", "InputStream", "Reader"]),
+];
+const LIB_POM: &str = "<project><groupId>org.lib</groupId><artifactId>lib</artifactId><version>1.0</version></project>";
+
+fn fake_jdk(sandbox: &Sandbox) -> std::path::PathBuf {
+    let entries: Vec<(String, Vec<u8>)> = JDK_CLASSES
+        .iter()
+        .flat_map(|(package, classes)| {
+            classes.iter().map(move |class| {
+                (
+                    format!("LMNOPQR/java.base/{package}/{class}.sig"),
+                    Vec::new(),
+                )
+            })
+        })
+        .collect();
+    let borrowed: Vec<(&str, Vec<u8>)> = entries
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.clone()))
+        .collect();
+
+    sandbox.write("jdk/release", "JAVA_VERSION=\"25.0.1\"\n");
+    classes::write_jar(&sandbox.path("jdk/lib/ct.sym"), &borrowed);
+    sandbox.path("jdk")
+}
+
+fn wildcard_project(sandbox: &Sandbox, with_jar: bool) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wildcards/project");
+
+    for entry in walkdir::WalkDir::new(&fixture) {
+        let entry = entry.expect("the fixture tree is readable");
+
+        if entry.file_type().is_file() {
+            let relative = entry
+                .path()
+                .strip_prefix(&fixture)
+                .expect("inside the fixture");
+            let text = fs::read_to_string(entry.path()).expect("fixtures are UTF-8");
+
+            sandbox.write(&relative.to_string_lossy(), &text);
+        }
+    }
+    sandbox.write("home/.m2/repository/org/lib/lib/1.0/lib-1.0.pom", LIB_POM);
+    if with_jar {
+        classes::write_jar(
+            &sandbox.path("home/.m2/repository/org/lib/lib/1.0/lib-1.0.jar"),
+            &[
+                (
+                    "org/lib/Widget.class",
+                    classes::plain_class("org/lib/Widget", PUBLIC_CLASS),
+                ),
+                (
+                    "org/lib/Gadget.class",
+                    classes::plain_class("org/lib/Gadget", PUBLIC_CLASS),
+                ),
+                (
+                    "org/lib/Date.class",
+                    classes::plain_class("org/lib/Date", PUBLIC_CLASS),
+                ),
+                (
+                    "org/lib/Internal.class",
+                    classes::plain_class("org/lib/Internal", PACKAGE_CLASS),
+                ),
+            ],
+        );
+    }
+}
+
+fn java_files(root: &Path) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<std::path::PathBuf> = walkdir::WalkDir::new(root)
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "java"))
+        .map(|entry| {
+            entry
+                .path()
+                .strip_prefix(root)
+                .expect("inside the root")
+                .to_path_buf()
+        })
+        .collect();
+
+    files.sort();
+    files
+}
+
+#[test]
+fn wildcard_imports_expand_and_collapse_against_the_jdk_the_jars_and_the_tree() {
+    let expected_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected/wildcards");
+    let updating = std::env::var_os("UPDATE_EXPECT").is_some_and(|value| value == "1");
+    let mut failures = Vec::new();
+
+    for mode in ["expand", "collapse"] {
+        let sandbox = Sandbox::new();
+        let setting = format!("java.wildcard-imports={mode}");
+
+        wildcard_project(&sandbox, true);
+
+        let jdk = fake_jdk(&sandbox);
+
+        sandbox
+            .command()
+            .env("JAVA_HOME", &jdk)
+            .args(["--set", &setting, "src"])
+            .assert()
+            .code(0);
+        sandbox
+            .command()
+            .env("JAVA_HOME", &jdk)
+            .args(["--check", "--set", &setting, "src"])
+            .assert()
+            .code(0);
+
+        for relative in java_files(&sandbox.path("src")) {
+            let actual = sandbox.read(&format!("src/{}", relative.display()));
+            let expected_path = expected_root.join(mode).join("src").join(&relative);
+
+            if updating {
+                fs::create_dir_all(expected_path.parent().expect("files have parents"))
+                    .expect("the expected tree is writable");
+                fs::write(&expected_path, &actual).expect("the expected tree is writable");
+            }
+            if fs::read_to_string(&expected_path).ok().as_deref() != Some(actual.as_str()) {
+                failures.push(format!("{mode}: {}\n{actual}", relative.display()));
+            }
+        }
+    }
+
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn wildcard_imports_stay_without_a_jdk_or_with_a_missing_jar() {
+    for (with_jar, with_jdk) in [(false, true), (true, false)] {
+        let sandbox = Sandbox::new();
+
+        wildcard_project(&sandbox, with_jar);
+
+        let jdk = fake_jdk(&sandbox);
+
+        sandbox.command().arg("src").assert().code(0);
+
+        let mut command = sandbox.command();
+
+        if with_jdk {
+            command.env("JAVA_HOME", &jdk);
+        }
+        command
+            .args(["--check", "--set", "java.wildcard-imports=expand", "src"])
+            .assert()
+            .code(0);
+    }
+}
+
+#[test]
+fn stdin_expands_wildcards_around_its_filepath() {
+    let sandbox = Sandbox::new();
+
+    wildcard_project(&sandbox, true);
+
+    let jdk = fake_jdk(&sandbox);
+    let source = sandbox.read("src/test/java/app/ExpandingTest.java");
+
+    sandbox
+        .command()
+        .env("JAVA_HOME", &jdk)
+        .args([
+            "--set",
+            "java.wildcard-imports=expand",
+            "--stdin",
+            "--stdin-filepath",
+            "src/test/java/app/ExpandingTest.java",
+        ])
+        .write_stdin(source.clone())
+        .assert()
+        .code(0)
+        .stdout(source.replace("java.util.*", "java.util.List"));
+}
+
 #[test]
 fn the_element_table_can_be_set_inline() {
     let sandbox = Sandbox::new();

@@ -1,0 +1,3 @@
+[java]
+wildcard-imports = "collapse"
+wildcard-threshold = 2

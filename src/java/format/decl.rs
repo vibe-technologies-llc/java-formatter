@@ -5,6 +5,7 @@ use crate::{
     doc::Doc,
     java::{
         lexer::TokenKind,
+        rewrite::imports::ImportLine,
         syntax::{Child, Node, NodeKind, is_type_decl},
     },
 };
@@ -178,7 +179,16 @@ impl Formatter<'_> {
         let first_token = first
             .first_token()
             .filter(|_| self.verbatim_span(first).is_none());
-        let kept: HashSet<usize> = self.imports.sections.iter().flatten().copied().collect();
+        let kept: HashSet<usize> = self
+            .imports
+            .sections
+            .iter()
+            .flatten()
+            .filter_map(|line| match line {
+                ImportLine::Source(token) => Some(*token),
+                ImportLine::Added(_) => None,
+            })
+            .collect();
 
         let mut header = Vec::new();
 
@@ -208,8 +218,12 @@ impl Formatter<'_> {
         for section in &self.imports.sections {
             let docs: Vec<Doc> = section
                 .iter()
-                .filter_map(|token| by_token(*token))
-                .map(|node| self.import_item(node, first_token))
+                .filter_map(|line| match line {
+                    ImportLine::Source(token) => {
+                        by_token(*token).map(|node| self.import_item(node, first_token))
+                    }
+                    ImportLine::Added(name) => Some(Doc::text(format!("import {name};"))),
+                })
                 .collect();
             if !docs.is_empty() {
                 sections.push(Doc::join(&Doc::hardline(), docs));

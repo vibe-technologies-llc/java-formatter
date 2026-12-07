@@ -2,8 +2,12 @@ use std::collections::{BTreeSet, HashSet};
 
 use super::{
     lexer::{Lexed, TokenKind, TriviaKind, lex},
+    packages::Packages,
     parser::{Recovery, parse_with},
-    rewrite::modifiers,
+    rewrite::{
+        modifiers,
+        wildcards::{Import, Scope, used_names},
+    },
     syntax::{Child, Node, NodeKind},
 };
 use crate::{
@@ -25,6 +29,17 @@ pub fn check(
     output: &str,
     java: &JavaStyle,
     recovery: Recovery,
+) -> Result<(), UnsafeReason> {
+    check_with(input, tree, output, java, recovery, None)
+}
+
+pub fn check_with(
+    input: &Lexed<'_>,
+    tree: &Node,
+    output: &str,
+    java: &JavaStyle,
+    recovery: Recovery,
+    packages: Option<&Packages>,
 ) -> Result<(), UnsafeReason> {
     let formatted = lex(output);
 
@@ -56,7 +71,17 @@ pub fn check(
         return Err(UnsafeReason::TokensChanged { line });
     }
     if !after.imports.is_subset(&before.imports) {
-        return Err(UnsafeReason::TokensChanged { line: 1 });
+        let Some(packages) = packages else {
+            return Err(UnsafeReason::TokensChanged { line: 1 });
+        };
+
+        Scope::new(input, tree, packages)
+            .check(
+                &before.declared_imports,
+                &after.declared_imports,
+                &used_names(input, tree),
+            )
+            .map_err(|name| UnsafeReason::ImportResolutionChanged { name })?;
     }
     if comments(input) != comments(&formatted) {
         return Err(UnsafeReason::CommentsChanged);
@@ -99,6 +124,7 @@ struct Rules<'a> {
 struct Canonical {
     tokens: Vec<(String, usize)>,
     imports: BTreeSet<String>,
+    declared_imports: Vec<Import>,
 }
 
 impl Canonical {
@@ -110,6 +136,7 @@ impl Canonical {
         let mut canonical = Self {
             tokens: Vec::new(),
             imports: BTreeSet::new(),
+            declared_imports: Vec::new(),
         };
 
         canonical.walk(lexed, tree, &rules);
@@ -154,6 +181,7 @@ impl Canonical {
         let mut inner = Self {
             tokens: Vec::new(),
             imports: BTreeSet::new(),
+            declared_imports: Vec::new(),
         };
 
         inner.walk(lexed, node, rules);
@@ -207,6 +235,7 @@ impl Canonical {
                     .collect();
 
                 self.imports.insert(text.join(" "));
+                self.declared_imports.push(Import::of(lexed, node));
                 return;
             }
             NodeKind::Modifiers => {
@@ -272,7 +301,10 @@ impl Canonical {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{config::Style, java::parser::parse};
+    use crate::{
+        config::Style,
+        java::{parser::parse, rewrite::wildcards},
+    };
 
     fn verdict(input: &str, output: &str, remove: &str) -> Result<(), UnsafeReason> {
         let style =
@@ -281,6 +313,52 @@ mod tests {
         let tree = parse(&lexed).unwrap();
 
         check(&lexed, &tree, output, &style.java, Recovery::Off)
+    }
+
+    #[test]
+    fn changed_imports_must_bind_every_used_name_to_the_same_type() {
+        let input = "package app;\nimport java.util.*;\nclass A { List a; }";
+        let packages = wildcards::tests::packages(&[input]);
+        let java = Style::default().java;
+        let lexed = lex(input);
+        let tree = parse(&lexed).unwrap();
+
+        let verdict = |output: &str, packages: Option<&Packages>| {
+            check_with(&lexed, &tree, output, &java, Recovery::Off, packages)
+        };
+
+        assert_eq!(
+            verdict(
+                "package app;\nimport java.util.List;\nclass A { List a; }",
+                Some(&packages)
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            verdict(
+                "package app;\nimport java.awt.List;\nclass A { List a; }",
+                Some(&packages)
+            ),
+            Err(UnsafeReason::ImportResolutionChanged {
+                name: "List".to_owned()
+            })
+        );
+        assert_eq!(
+            verdict(
+                "package app;\nimport java.util.List;\nimport static java.util.Map.of;\nclass A { List a; }",
+                Some(&packages)
+            ),
+            Err(UnsafeReason::ImportResolutionChanged {
+                name: "java.util.Map.of".to_owned()
+            })
+        );
+        assert_eq!(
+            verdict(
+                "package app;\nimport java.util.List;\nclass A { List a; }",
+                None
+            ),
+            Err(UnsafeReason::TokensChanged { line: 1 })
+        );
     }
 
     #[test]

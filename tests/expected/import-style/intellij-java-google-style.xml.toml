@@ -13,6 +13,7 @@ binary-operator-position = "start"
 final-locals = false
 final-parameters = false
 import-layout = ["static *", "", "*"]
+wildcard-threshold = 999
 add-braces = true
 indent-switch-cases = true
 argument-wrapping = "fill"

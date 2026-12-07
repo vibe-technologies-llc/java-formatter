@@ -1,6 +1,7 @@
 pub mod format;
 pub mod index;
 pub mod lexer;
+pub mod packages;
 pub mod parser;
 pub mod rewrite;
 pub mod syntax;
@@ -31,11 +32,17 @@ pub fn format_with(
     let (lexed, tree, output) = format_unverified(source, style, path, context)?;
     let recovery = recovery(context);
 
-    verify::check(&lexed, &tree, &output, &style.java, recovery).map_err(|reason| {
-        Error::UnsafeFormat {
-            path: path.to_path_buf(),
-            reason,
-        }
+    verify::check_with(
+        &lexed,
+        &tree,
+        &output,
+        &style.java,
+        recovery,
+        context.packages,
+    )
+    .map_err(|reason| Error::UnsafeFormat {
+        path: path.to_path_buf(),
+        reason,
     })?;
     Ok(output)
 }

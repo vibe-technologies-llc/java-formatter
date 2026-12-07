@@ -16,7 +16,7 @@ It handles all of modern Java, including:
 
 - **Layout.** Line wrapping to a width, for argument and parameter lists, binary and ternary expressions, method chains, lambdas, `extends`/`implements`/`permits`/`throws` clauses, annotations, generics and array initialisers.
 - **Spacing.** K&R braces and consistent indentation. Runs of blank lines are trimmed, and the blank lines between members are set to an exact count, so they can be added as well as removed.
-- **Imports.** Sorted into configurable groups, with duplicates and unused single-type imports removed. An import mentioned only in Javadoc counts as used.
+- **Imports.** Sorted into configurable groups, with duplicates and unused single-type imports removed. An import mentioned only in Javadoc counts as used. Wildcard imports can be expanded or collapsed, checked against the JDK, the source tree and the project's dependencies.
 - **Paragraphs.** Semantic statement paragraphs, like the ones in `rust-formatter`. For example, `a = 5; b = 5; x = a + b; print(x)` becomes `a`, `b` / `x` / `print`.
 - **Optional rewrites.** Each of these is a setting you can turn on or off:
   - adding `final` to locals and parameters that are never reassigned

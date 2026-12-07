@@ -1,6 +1,5 @@
 skipped FORMATTER_TAGS_ENABLED = "true": java-formatter has no matching setting
-skipped CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND = "99": java-formatter never merges imports into a wildcard or expands one
-skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "99": java-formatter never merges imports into a wildcard or expands one
+skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "99": java-formatter never merges static imports into a wildcard
 skipped IMPORT_LAYOUT_TABLE <package module="true">: java-formatter always puts module imports first, in a group of their own
 skipped <XML>: it holds the settings of another language or tool
 skipped KEEP_BLANK_LINES_BEFORE_RBRACE = "0": java-formatter has no matching setting

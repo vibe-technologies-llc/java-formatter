@@ -1,3 +1,5 @@
+#[path = "support/packages.rs"]
+mod packages;
 #[path = "support/profiles.rs"]
 mod profiles;
 
@@ -8,8 +10,19 @@ use std::{
 
 use java_formatter::{
     Context, Error, Style,
-    java::{self, lexer::lex},
+    java::{self, lexer::lex, packages::Packages},
 };
+
+const WILDCARD_STYLES: [(&str, &[(&str, &str)]); 2] = [
+    ("expand", &[("java.wildcard-imports", "expand")]),
+    (
+        "collapse",
+        &[
+            ("java.wildcard-imports", "collapse"),
+            ("java.wildcard-threshold", "2"),
+        ],
+    ),
+];
 
 const CASES: &[&str] = &[
     "{static public v l;}",
@@ -88,11 +101,22 @@ fn inputs(target: &str) -> Vec<(PathBuf, Vec<u8>)> {
 }
 
 fn check_stable(name: &str, style: &Style, source: &str, origin: &str) {
+    check_stable_with(name, style, source, origin, None);
+}
+
+fn check_stable_with(
+    name: &str,
+    style: &Style,
+    source: &str,
+    origin: &str,
+    packages: Option<&Packages>,
+) {
     let path = Path::new("Regression.java");
 
     for allow_errors in [false, true] {
         let context = Context {
             allow_errors,
+            packages,
             ..Context::default()
         };
         let mode = format!("profile {name}, allow-errors {allow_errors}, on {origin}");
@@ -130,8 +154,15 @@ fn fuzz_findings_for_java_format_stay_fixed() {
             continue;
         };
         let (name, style) = &styles[usize::from(selector) % styles.len()];
+        let (wildcards, settings) = WILDCARD_STYLES[usize::from(selector) % WILDCARD_STYLES.len()];
 
-        check_stable(name, style, source, &path.display().to_string());
+        let wildcard_style =
+            Style::with_settings(wildcards, settings.iter().copied()).expect("valid settings");
+        let universe = packages::universe(&[source]);
+        let origin = path.display().to_string();
+
+        check_stable(name, style, source, &origin);
+        check_stable_with(wildcards, &wildcard_style, source, &origin, Some(&universe));
     }
 }
 

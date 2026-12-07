@@ -57,6 +57,7 @@ static EMPTY_INDEX: AnnotationIndex = AnnotationIndex::new();
 pub struct Context<'a> {
     pub annotations: &'a AnnotationIndex,
     pub library: Option<&'a dependencies::Library>,
+    pub packages: Option<&'a java::packages::Packages>,
     pub allow_errors: bool,
 }
 
@@ -65,6 +66,7 @@ impl Default for Context<'_> {
         Self {
             annotations: &EMPTY_INDEX,
             library: None,
+            packages: None,
             allow_errors: false,
         }
     }

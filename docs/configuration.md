@@ -97,6 +97,7 @@ Every mapped key is printed, even when its value is java-formatter's default. An
 | `GENERATE_FINAL_LOCALS` |  | `java.final-locals` |
 | `GENERATE_FINAL_PARAMETERS` |  | `java.final-parameters` |
 | `IMPORT_LAYOUT_TABLE` |  | `java.import-layout` |
+| `CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND` |  | `java.wildcard-threshold` |
 
 Where one key stands for several IDE options, the others are taken as long as they agree with it and are skipped when they do not:
 
@@ -109,7 +110,7 @@ Where one key stands for several IDE options, the others are taken as long as th
 - Every binary operator must wrap on the same side. When they disagree, all their options are skipped and `java.binary-operator-position` is not printed.
 - The list wrapping options map to `java.argument-wrapping` only when every list that maps agrees. IntelliJ's *Wrap if long* (`1`) and Eclipse's *Wrap where necessary* (`16`) are `fill`; IntelliJ's *Chop down if long* (`5`) and Eclipse's *Wrap all elements, every element on a new line* (`48`) are `chop`. Every other value is skipped with its reason and leaves the vote: *Do not wrap* (IntelliJ `0`, an Eclipse alignment with no wrapping), *Wrap always* (IntelliJ `2`, Eclipse's force bit), an Eclipse indentation other than the default (on column, by one, preserved), and Eclipse's other wrapping styles. When the remaining lists disagree, all of them are skipped and `java.argument-wrapping` is not printed. Absent options vote with their IDE default: nothing for IntelliJ, `fill` for Eclipse. Annotation arguments, which always chop, and Eclipse's superclass alignment, which wraps a single type, are not read.
 
-`IMPORT_LAYOUT_TABLE` becomes a list of patterns: a package entry is `name.*` (or `*` for all other imports), prefixed with `static ` for static imports, and an empty line is `""`. Module import entries are left out, because java-formatter always puts module imports first. A layout with an entry that excludes subpackages cannot be expressed, so the whole table is skipped. Eclipse keeps its import order outside the formatter profile, and its brace and `final` options live in clean-up profiles, so neither is imported.
+`IMPORT_LAYOUT_TABLE` becomes a list of patterns: a package entry is `name.*` (or `*` for all other imports), prefixed with `static ` for static imports, and an empty line is `""`. Module import entries are left out, because java-formatter always puts module imports first. A layout with an entry that excludes subpackages cannot be expressed, so the whole table is skipped. `java.wildcard-imports` itself is not set, because IntelliJ applies the class count when it adds or optimises imports, not when it reformats; `NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND` (for static imports) and a non-empty `PACKAGES_TO_USE_IMPORT_ON_DEMAND` are skipped. Eclipse keeps its import order and its on-demand threshold outside the formatter profile, and its brace and `final` options live in clean-up profiles, so none of them is imported.
 
 ## Ignoring files
 

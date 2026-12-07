@@ -4,11 +4,12 @@ use thiserror::Error;
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UnsafeReason {
     OutputDoesNotParse,
     TokensChanged { line: usize },
     CommentsChanged,
+    ImportResolutionChanged { name: String },
 }
 
 impl std::fmt::Display for UnsafeReason {
@@ -19,6 +20,9 @@ impl std::fmt::Display for UnsafeReason {
                 write!(f, "the formatted output changes the code near line {line}")
             }
             Self::CommentsChanged => f.write_str("the formatted output changes a comment"),
+            Self::ImportResolutionChanged { name } => {
+                write!(f, "the formatted imports change what `{name}` refers to")
+            }
         }
     }
 }

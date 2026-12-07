@@ -155,6 +155,7 @@ pub const OPERATOR_POSITIONS: &[&str] = &["end", "start"];
 pub const ANNOTATION_ORDERS: &[&str] = &["none", "length", "alphabetical"];
 pub const TRAILING_COMMAS: &[&str] = &["preserve", "add", "remove"];
 pub const ARGUMENT_WRAPPINGS: &[&str] = &["chop", "fill"];
+pub const WILDCARD_IMPORTS: &[&str] = &["preserve", "expand", "collapse"];
 pub const SECTIONS: [&str; 3] = ["java", "gradle", "maven"];
 
 pub fn intellij_import_layout() -> Vec<String> {
@@ -279,6 +280,16 @@ pub static SETTINGS: &[Setting] = &[
         key: "java.remove-unused-imports",
         kind: Kind::Bool,
         default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.wildcard-imports",
+        kind: Kind::Choice(WILDCARD_IMPORTS),
+        default: || Value::Choice("preserve"),
+    },
+    Setting {
+        key: "java.wildcard-threshold",
+        kind: Kind::Int(1..=999),
+        default: || Value::Int(5),
     },
     Setting {
         key: "java.add-braces",

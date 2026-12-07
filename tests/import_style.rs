@@ -333,6 +333,44 @@ fn intellij_list_wrapping_maps_when_the_lists_agree() {
 }
 
 #[test]
+fn the_intellij_class_count_becomes_the_wildcard_threshold() {
+    let imported = import(&intellij_imports(
+        "<option name=\"CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND\" value=\"3\" />\n<option name=\"NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND\" value=\"2\" />\n<option name=\"PACKAGES_TO_USE_IMPORT_ON_DEMAND\"><value>\n<package name=\"java.awt\" withSubpackages=\"false\" static=\"false\" />\n</value></option>",
+    ));
+    let empty = import(&intellij_imports(
+        "<option name=\"CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND\" value=\"0\" />\n<option name=\"PACKAGES_TO_USE_IMPORT_ON_DEMAND\"><value /></option>",
+    ));
+    let absent = import("<code_scheme name=\"Empty\" version=\"173\" />");
+
+    assert_eq!(
+        value(&imported, "java.wildcard-threshold"),
+        Some(&Value::Int(3))
+    );
+    assert_eq!(
+        skipped(&imported, "NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND").map(|skipped| &skipped.reason),
+        Some(&Reason::StaticImportOnDemand)
+    );
+    assert_eq!(
+        skipped(&imported, "PACKAGES_TO_USE_IMPORT_ON_DEMAND").map(|skipped| &skipped.reason),
+        Some(&Reason::PackagesOnDemand)
+    );
+    assert_eq!(value(&empty, "java.wildcard-threshold"), None);
+    assert!(matches!(
+        skipped(&empty, "CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND").map(|skipped| &skipped.reason),
+        Some(Reason::OutOfRange {
+            key: "java.wildcard-threshold",
+            value: 0,
+            ..
+        })
+    ));
+    assert_eq!(skipped(&empty, "PACKAGES_TO_USE_IMPORT_ON_DEMAND"), None);
+    assert_eq!(
+        value(&absent, "java.wildcard-threshold"),
+        Some(&Value::Int(5))
+    );
+}
+
+#[test]
 fn intellij_import_layouts_map_to_patterns() {
     let imported = import(&intellij_imports(
         "<option name=\"IMPORT_LAYOUT_TABLE\"><value>\n<package name=\"\" withSubpackages=\"true\" static=\"true\" />\n<package name=\"com.example\" withSubpackages=\"true\" static=\"true\" />\n<emptyLine />\n<package name=\"\" withSubpackages=\"true\" static=\"false\" />\n</value></option>\n<option name=\"LAYOUT_STATIC_IMPORTS_SEPARATELY\" value=\"false\" />",

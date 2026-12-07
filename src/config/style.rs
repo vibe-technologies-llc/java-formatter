@@ -39,6 +39,13 @@ pub enum ArgumentWrapping {
     Fill,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WildcardImports {
+    Preserve,
+    Expand,
+    Collapse,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JavaStyle {
     pub blank_lines_between_members: usize,
@@ -58,6 +65,8 @@ pub struct JavaStyle {
     pub sort_imports: bool,
     pub import_layout: Vec<String>,
     pub remove_unused_imports: bool,
+    pub wildcard_imports: WildcardImports,
+    pub wildcard_threshold: usize,
     pub add_braces: bool,
     pub uppercase_long_suffix: bool,
     pub indent_switch_cases: bool,
@@ -170,6 +179,12 @@ impl Style {
                 sort_imports: read.flag("java.sort-imports"),
                 import_layout: read.list("java.import-layout"),
                 remove_unused_imports: read.flag("java.remove-unused-imports"),
+                wildcard_imports: match read.choice("java.wildcard-imports") {
+                    "expand" => WildcardImports::Expand,
+                    "collapse" => WildcardImports::Collapse,
+                    _ => WildcardImports::Preserve,
+                },
+                wildcard_threshold: read.size("java.wildcard-threshold"),
                 add_braces: read.flag("java.add-braces"),
                 uppercase_long_suffix: read.flag("java.uppercase-long-suffix"),
                 indent_switch_cases: read.flag("java.indent-switch-cases"),

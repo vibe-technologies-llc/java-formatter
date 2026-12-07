@@ -11,7 +11,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 - **Java:** `java::lexer` → `java::parser` (a lossless CST) → `java::rewrite` (import plan, `final` plan, paragraphs) → `java::format` (CST to `doc::Doc`) → `doc::printer` (fits the width) → `java::verify` (safety check).
 - **Other files:** `gradle/` and `maven/` format line- and tree-wise.
 - **IDE styles:** `config::import` turns an IntelliJ scheme or Eclipse formatter profile into a `java-formatter.toml` for `--import-style`.
-- **Dependencies:** `dependencies/` resolves a project's jars from its build files and the local caches, for `java.dependency-annotations`.
+- **Dependencies:** `dependencies/` resolves a project's jars from its build files and the local caches, and lists the JDK's packages from its `ct.sym`, for `java.dependency-annotations` and `java.wildcard-imports`. `java::packages` combines them with the source tree into the package lists the wildcard rewrite and the verifier resolve names against.
 - **Entry points:** `format_file` in `src/lib.rs` handles BOM and line endings and dispatches by `FileKind`. `runner` walks the tree and formats files in parallel.
 
 ## Invariants
@@ -47,7 +47,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `.claude/rules/java-rewrites.md` | Imports, modifiers, `final`, braces, literals, and the verifier |
 | `.claude/rules/paragraphs.md` | Semantic statement paragraphs |
 | `.claude/rules/build-files.md` | Gradle, properties, version catalogs and POMs |
-| `.claude/rules/dependencies.md` | Reading annotation element orders from a project's dependency jars |
+| `.claude/rules/dependencies.md` | Reading annotation element orders and package class lists from a project's dependency jars and the JDK |
 | `.claude/rules/configuration.md` | Settings, layers, presets, migrations and importing IDE styles |
 | `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
 | `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |

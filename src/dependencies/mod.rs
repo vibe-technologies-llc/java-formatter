@@ -1,5 +1,6 @@
 mod classfile;
 mod gradle;
+mod jdk;
 mod maven;
 mod repository;
 mod version;
@@ -16,11 +17,15 @@ use parking_lot::Mutex;
 use rayon::prelude::*;
 use zip::ZipArchive;
 
-use self::maven::Resolver;
-pub use self::repository::Repositories;
+use self::maven::{Jars, Resolver};
+pub use self::{jdk::Jdk, repository::Repositories};
+use crate::java::packages::{Access, Members};
 
 const MAX_CLASS_BYTES: u64 = 1024 * 1024;
 const POM: &str = "pom.xml";
+const CLASS_SUFFIX: &str = ".class";
+const META_INF: &str = "META-INF";
+const INFO_CLASSES: [&str; 2] = ["module-info", "package-info"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
@@ -31,8 +36,11 @@ pub enum Found {
 #[derive(Debug, Default)]
 pub struct Library {
     jars: Vec<PathBuf>,
+    complete: bool,
     entries: OnceLock<HashMap<String, Vec<usize>>>,
+    packages: OnceLock<HashMap<String, Vec<String>>>,
     cache: Mutex<HashMap<String, Option<Found>>>,
+    members: Mutex<HashMap<String, Arc<Members>>>,
 }
 
 impl Library {
@@ -40,8 +48,19 @@ impl Library {
     pub fn from_jars(jars: Vec<PathBuf>) -> Self {
         Self {
             jars,
+            complete: true,
             entries: OnceLock::new(),
+            packages: OnceLock::new(),
             cache: Mutex::new(HashMap::new()),
+            members: Mutex::new(HashMap::new()),
+        }
+    }
+
+    #[must_use]
+    pub fn incomplete(self) -> Self {
+        Self {
+            complete: false,
+            ..self
         }
     }
 
@@ -49,15 +68,27 @@ impl Library {
     pub fn for_project(dir: &Path, repositories: &Repositories) -> Self {
         let mut resolver = Resolver::new(repositories);
         let mut jars = Vec::new();
+        let mut complete = true;
+
+        let mut take = |found: Jars| {
+            jars.extend(found.paths);
+            complete &= found.complete;
+        };
 
         if dir.join(POM).is_file() {
-            jars.extend(maven::project_jars(&mut resolver, &dir.join(POM)));
+            take(maven::project_jars(&mut resolver, &dir.join(POM)));
         }
         if gradle::is_project(dir) {
             let declared = gradle::dependencies(dir);
             let mut managed = BTreeMap::new();
 
-            for bom in &declared {
+            if declared.opaque {
+                take(Jars {
+                    paths: Vec::new(),
+                    complete: false,
+                });
+            }
+            for bom in &declared.dependencies {
                 let Some(version) = bom.version.as_deref().filter(|v| version::is_exact(v)) else {
                     continue;
                 };
@@ -69,18 +100,121 @@ impl Library {
                     }
                 }
             }
-            jars.extend(maven::closure(&mut resolver, &declared, &managed));
+            take(maven::closure(
+                &mut resolver,
+                &declared.dependencies,
+                &managed,
+            ));
         }
 
         let mut seen = std::collections::HashSet::new();
 
         jars.retain(|jar| seen.insert(jar.clone()));
-        Self::from_jars(jars)
+
+        let library = Self::from_jars(jars);
+
+        if complete {
+            library
+        } else {
+            library.incomplete()
+        }
     }
 
     #[must_use]
     pub fn jars(&self) -> &[PathBuf] {
         &self.jars
+    }
+
+    #[must_use]
+    pub const fn is_complete(&self) -> bool {
+        self.complete
+    }
+
+    #[must_use]
+    pub fn package_members(&self, package: &str) -> Arc<Members> {
+        if let Some(cached) = self.members.lock().get(package) {
+            return Arc::clone(cached);
+        }
+
+        let members = Arc::new(self.list_package(package));
+
+        self.members
+            .lock()
+            .insert(package.to_owned(), Arc::clone(&members));
+        members
+    }
+
+    fn packages(&self) -> &HashMap<String, Vec<String>> {
+        self.packages.get_or_init(|| {
+            let mut packages: HashMap<String, Vec<String>> = HashMap::new();
+
+            for entry in self.entries().keys() {
+                if let Some((package, class)) = top_level_class(entry) {
+                    packages.entry(package).or_default().push(class.to_owned());
+                }
+            }
+            for classes in packages.values_mut() {
+                classes.sort();
+            }
+            packages
+        })
+    }
+
+    fn list_package(&self, package: &str) -> Members {
+        let Some(classes) = self.packages().get(package) else {
+            return Members::new();
+        };
+        let directory = package.replace('.', "/");
+        let entry = |class: &str| {
+            if directory.is_empty() {
+                format!("{class}{CLASS_SUFFIX}")
+            } else {
+                format!("{directory}/{class}{CLASS_SUFFIX}")
+            }
+        };
+        let mut by_jar: BTreeMap<usize, Vec<(&String, String)>> = BTreeMap::new();
+
+        for class in classes {
+            let name = entry(class);
+
+            if let Some(&jar) = self.entries().get(&name).and_then(|jars| jars.first()) {
+                by_jar.entry(jar).or_default().push((class, name));
+            }
+        }
+
+        let mut members = Members::new();
+
+        for (jar, wanted) in by_jar {
+            let names: Vec<&str> = wanted.iter().map(|(_, name)| name.as_str()).collect();
+            let read = self.read_all(jar, &names);
+
+            for ((class, _), bytes) in wanted.iter().zip(read) {
+                let access = match bytes.as_deref().and_then(classfile::is_public) {
+                    Some(true) => Access::Public,
+                    Some(false) => Access::Package,
+                    None => Access::Uncertain,
+                };
+
+                members.insert((*class).clone(), access);
+            }
+        }
+        members
+    }
+
+    fn read_all(&self, jar: usize, entries: &[&str]) -> Vec<Option<Vec<u8>>> {
+        let archive = self
+            .jars
+            .get(jar)
+            .and_then(|path| File::open(path).ok())
+            .and_then(|file| ZipArchive::new(BufReader::new(file)).ok());
+        let Some(mut archive) = archive else {
+            return vec![None; entries.len()];
+        };
+
+        entries
+            .iter()
+            .map(|entry| read_member(&mut archive, entry))
+            .collect()
     }
 
     fn entries(&self) -> &HashMap<String, Vec<usize>> {
@@ -116,16 +250,7 @@ impl Library {
         let file = File::open(self.jars.get(jar)?).ok()?;
         let mut archive = ZipArchive::new(BufReader::new(file)).ok()?;
 
-        let member = archive.by_name(entry).ok()?;
-
-        if member.size() > MAX_CLASS_BYTES {
-            return None;
-        }
-
-        let mut bytes = Vec::new();
-
-        member.take(MAX_CLASS_BYTES).read_to_end(&mut bytes).ok()?;
-        Some(bytes)
+        read_member(&mut archive, entry)
     }
 
     #[must_use]
@@ -167,6 +292,33 @@ impl Library {
             }
         })
     }
+}
+
+fn read_member(archive: &mut ZipArchive<BufReader<File>>, entry: &str) -> Option<Vec<u8>> {
+    let member = archive.by_name(entry).ok()?;
+
+    if member.size() > MAX_CLASS_BYTES {
+        return None;
+    }
+
+    let mut bytes = Vec::new();
+
+    member.take(MAX_CLASS_BYTES).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+fn top_level_class(entry: &str) -> Option<(String, &str)> {
+    let path = entry.strip_suffix(CLASS_SUFFIX)?;
+    let (directory, class) = path.rsplit_once('/').unwrap_or(("", path));
+
+    if class.is_empty()
+        || class.contains('$')
+        || INFO_CLASSES.contains(&class)
+        || directory.split('/').next() == Some(META_INF)
+    {
+        return None;
+    }
+    Some((directory.replace('/', "."), class))
 }
 
 pub fn project_dir(file: &Path) -> Option<PathBuf> {
@@ -248,6 +400,63 @@ mod tests {
     }
 
     #[test]
+    fn packages_list_their_top_level_classes_with_access() {
+        let root = tempfile::tempdir().unwrap();
+        let first = root.path().join("a.jar");
+        let second = root.path().join("b.jar");
+
+        jar(
+            &first,
+            &[
+                (
+                    "lib/Open.class",
+                    classfile::tests::class_file("lib/Open", 0x0021, &[]),
+                ),
+                (
+                    "lib/Hidden.class",
+                    classfile::tests::class_file("lib/Hidden", 0x0020, &[]),
+                ),
+                (
+                    "lib/Open$Inner.class",
+                    classfile::tests::class_file("lib/Open$Inner", 0x0021, &[]),
+                ),
+                ("lib/Broken.class", b"nope".to_vec()),
+                ("lib/package-info.class", Vec::new()),
+                (
+                    "META-INF/versions/9/lib/Open.class",
+                    classfile::tests::class_file("lib/Open", 0x0021, &[]),
+                ),
+                (
+                    "Root.class",
+                    classfile::tests::class_file("Root", 0x0021, &[]),
+                ),
+            ],
+        );
+        jar(
+            &second,
+            &[(
+                "lib/Hidden.class",
+                classfile::tests::class_file("lib/Hidden", 0x0021, &[]),
+            )],
+        );
+
+        let library = Library::from_jars(vec![first, second]);
+        let members = library.package_members("lib");
+
+        assert_eq!(
+            members.iter().collect::<Vec<_>>(),
+            vec![
+                (&"Broken".to_owned(), &Access::Uncertain),
+                (&"Hidden".to_owned(), &Access::Package),
+                (&"Open".to_owned(), &Access::Public),
+            ]
+        );
+        assert_eq!(library.package_members("").len(), 1);
+        assert!(library.package_members("other").is_empty());
+        assert!(library.is_complete());
+    }
+
+    #[test]
     fn a_maven_project_reads_its_dependency_jars() {
         let root = tempfile::tempdir().unwrap();
         let m2 = root.path().join("m2");
@@ -281,10 +490,25 @@ mod tests {
         let library = Library::for_project(&project, &Repositories::new(Some(m2), None));
 
         assert_eq!(library.jars(), [jar_path]);
+        assert!(library.is_complete());
         assert!(matches!(
             library.lookup("org.lib.Column"),
             Some(Found::Elements(_))
         ));
+
+        fs::write(
+            project.join("pom.xml"),
+            "<project><groupId>app</groupId><artifactId>app</artifactId><version>1</version><dependencies><dependency><groupId>org.gone</groupId><artifactId>gone</artifactId><version>1.0</version></dependency></dependencies></project>",
+        )
+        .unwrap();
+
+        assert!(
+            !Library::for_project(
+                &project,
+                &Repositories::new(Some(root.path().join("m2")), None)
+            )
+            .is_complete()
+        );
     }
 
     #[test]

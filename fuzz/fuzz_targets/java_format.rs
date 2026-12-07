@@ -1,5 +1,7 @@
 #![no_main]
 
+#[path = "../../tests/support/packages.rs"]
+mod packages;
 #[path = "../../tests/support/profiles.rs"]
 mod profiles;
 
@@ -19,6 +21,51 @@ static STYLES: LazyLock<Vec<(&str, Style)>> = LazyLock::new(|| {
         .collect()
 });
 
+static WILDCARD_STYLES: LazyLock<Vec<(&str, Style)>> = LazyLock::new(|| {
+    [
+        ("expand", [("java.wildcard-imports", "expand")].as_slice()),
+        (
+            "collapse",
+            [
+                ("java.wildcard-imports", "collapse"),
+                ("java.wildcard-threshold", "2"),
+            ]
+            .as_slice(),
+        ),
+    ]
+    .into_iter()
+    .map(|(name, settings)| {
+        let style = Style::with_settings(name, settings.iter().copied())
+            .expect("wildcard styles are valid");
+        (name, style)
+    })
+    .collect()
+});
+
+fn check(name: &str, source: &str, style: &Style, context: &Context<'_>) {
+    let path = Path::new("Fuzz.java");
+    let once = match java::format_with(source, style, path, context) {
+        Ok(once) => once,
+        Err(error @ Error::UnsafeFormat { .. }) => {
+            panic!("{name}, allow-errors {}: {error}", context.allow_errors)
+        }
+        Err(_) => return,
+    };
+
+    let twice = java::format_with(&once, style, path, context).unwrap_or_else(|error| {
+        panic!(
+            "{name}, allow-errors {}: the formatted output no longer formats: {error}",
+            context.allow_errors
+        )
+    });
+
+    assert_eq!(
+        twice, once,
+        "{name}, allow-errors {}: formatting is not idempotent",
+        context.allow_errors
+    );
+}
+
 fuzz_target!(|data: &[u8]| {
     let Some((&selector, rest)) = data.split_first() else {
         return;
@@ -27,29 +74,26 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let (name, style) = &STYLES[usize::from(selector) % STYLES.len()];
-    let path = Path::new("Fuzz.java");
+    let (wildcards, wildcard_style) =
+        &WILDCARD_STYLES[usize::from(selector) % WILDCARD_STYLES.len()];
+    let universe = packages::universe(&[source]);
 
     for allow_errors in [false, true] {
         let context = Context {
             allow_errors,
             ..Context::default()
         };
-        let once = match java::format_with(source, style, path, &context) {
-            Ok(once) => once,
-            Err(error @ Error::UnsafeFormat { .. }) => {
-                panic!("profile {name}, allow-errors {allow_errors}: {error}")
-            }
-            Err(_) => continue,
+        let with_packages = Context {
+            packages: Some(&universe),
+            ..context
         };
-        let twice = java::format_with(&once, style, path, &context).unwrap_or_else(|error| {
-            panic!(
-                "profile {name}, allow-errors {allow_errors}: the formatted output no longer formats: {error}"
-            )
-        });
 
-        assert_eq!(
-            twice, once,
-            "profile {name}, allow-errors {allow_errors}: formatting is not idempotent"
+        check(&format!("profile {name}"), source, style, &context);
+        check(
+            &format!("wildcards {wildcards}"),
+            source,
+            wildcard_style,
+            &with_packages,
         );
     }
 });

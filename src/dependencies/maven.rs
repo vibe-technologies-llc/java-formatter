@@ -400,19 +400,29 @@ fn raw(project: &Element) -> Raw {
 
 const DIRECT_SCOPES: [&str; 4] = ["compile", "provided", "runtime", "test"];
 const TRANSITIVE_SCOPES: [&str; 2] = ["compile", "runtime"];
+const SYSTEM_SCOPE: &str = "system";
+
+#[derive(Debug, Default)]
+pub struct Jars {
+    pub paths: Vec<PathBuf>,
+    pub complete: bool,
+}
 
 pub fn closure(
     resolver: &mut Resolver<'_>,
     roots: &[Dependency],
     managed: &BTreeMap<(String, String), Dependency>,
-) -> Vec<PathBuf> {
+) -> Jars {
     let repositories = resolver.repositories();
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut queue: VecDeque<(Dependency, bool)> = roots
         .iter()
         .map(|dependency| (dependency.clone(), true))
         .collect();
-    let mut jars = Vec::new();
+    let mut jars = Jars {
+        paths: Vec::new(),
+        complete: true,
+    };
 
     while let Some((dependency, direct)) = queue.pop_front() {
         let scopes: &[&str] = if direct {
@@ -420,10 +430,17 @@ pub fn closure(
         } else {
             &TRANSITIVE_SCOPES
         };
+        let scope = dependency.scope.as_deref().unwrap_or("compile");
 
-        if seen.len() >= MAX_ARTIFACTS
-            || (!direct && dependency.optional)
-            || !scopes.contains(&dependency.scope.as_deref().unwrap_or("compile"))
+        if seen.len() >= MAX_ARTIFACTS {
+            jars.complete = false;
+            continue;
+        }
+        if direct && scope == SYSTEM_SCOPE {
+            jars.complete = false;
+        }
+        if (!direct && dependency.optional)
+            || !scopes.contains(&scope)
             || dependency.is_import()
             || !seen.insert(dependency.key())
         {
@@ -451,34 +468,37 @@ pub fn closure(
             })
             .or_else(|| repositories.newest(&dependency.group, &dependency.artifact, extension))
         else {
+            jars.complete = false;
             continue;
         };
 
-        if dependency.is_jar()
-            && let Some(jar) = repositories.file(
+        if dependency.is_jar() {
+            match repositories.file(
                 &dependency.group,
                 &dependency.artifact,
                 &version,
                 dependency.classifier(),
                 "jar",
-            )
-        {
-            jars.push(jar);
-        }
-        if let Some(model) =
-            resolver.remote_model(&dependency.group, &dependency.artifact, &version)
-        {
-            for transitive in &model.dependencies {
-                queue.push_back((transitive.clone(), false));
+            ) {
+                Some(jar) => jars.paths.push(jar),
+                None => jars.complete = false,
             }
+        }
+        match resolver.remote_model(&dependency.group, &dependency.artifact, &version) {
+            Some(model) => {
+                for transitive in &model.dependencies {
+                    queue.push_back((transitive.clone(), false));
+                }
+            }
+            None => jars.complete = false,
         }
     }
     jars
 }
 
-pub fn project_jars(resolver: &mut Resolver<'_>, pom: &Path) -> Vec<PathBuf> {
+pub fn project_jars(resolver: &mut Resolver<'_>, pom: &Path) -> Jars {
     let Some(model) = resolver.project(pom) else {
-        return Vec::new();
+        return Jars::default();
     };
 
     closure(resolver, &model.dependencies, &model.managed)
@@ -580,9 +600,44 @@ pub mod tests {
         let jars = project_jars(&mut resolver, &project.join("pom.xml"));
 
         assert_eq!(
-            names(&jars),
+            names(&jars.paths),
             vec!["lib-2.1.jar", "junit-9.jar", "api-5.jar"]
         );
+        assert!(!jars.complete);
+    }
+
+    #[test]
+    fn a_missing_artifact_leaves_the_closure_incomplete() {
+        let root = tempfile::tempdir().unwrap();
+        let m2 = root.path().join("m2");
+        let project = root.path().join("app");
+        let jar = publish(
+            &m2,
+            "org.lib",
+            "lib",
+            "1",
+            "<project><groupId>org.lib</groupId><artifactId>lib</artifactId><version>1</version></project>",
+        );
+
+        fs::write(jar, b"").unwrap();
+        fs::create_dir_all(&project).unwrap();
+
+        let repositories = Repositories::new(Some(m2), None);
+        let pom = |dependencies: &str| {
+            fs::write(
+                project.join("pom.xml"),
+                format!(
+                    "<project><groupId>app</groupId><artifactId>app</artifactId><version>1</version><dependencies>{dependencies}</dependencies></project>"
+                ),
+            )
+            .unwrap();
+            project_jars(&mut Resolver::new(&repositories), &project.join("pom.xml"))
+        };
+        let present = "<dependency><groupId>org.lib</groupId><artifactId>lib</artifactId><version>1</version></dependency>";
+        let missing = "<dependency><groupId>org.gone</groupId><artifactId>gone</artifactId><version>1</version></dependency>";
+
+        assert!(pom(present).complete);
+        assert!(!pom(&format!("{present}{missing}")).complete);
     }
 
     #[test]

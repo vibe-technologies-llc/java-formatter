@@ -1,8 +1,6 @@
 skipped OTHER_INDENT_OPTIONS (8 entries): it applies to file types without settings of their own, not Java
 skipped INSERT_INNER_CLASS_IMPORTS = "true": java-formatter has no matching setting
-skipped CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND = "999": java-formatter never merges imports into a wildcard or expands one
-skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "999": java-formatter never merges imports into a wildcard or expands one
-skipped PACKAGES_TO_USE_IMPORT_ON_DEMAND (0 entries): java-formatter never merges imports into a wildcard or expands one
+skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "999": java-formatter never merges static imports into a wildcard
 skipped JD_ALIGN_PARAM_COMMENTS = "false": java-formatter has no matching setting
 skipped JD_ALIGN_EXCEPTION_COMMENTS = "false": java-formatter has no matching setting
 skipped JD_P_AT_EMPTY_LINES = "false": java-formatter has no matching setting

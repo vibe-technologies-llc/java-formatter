@@ -14,5 +14,6 @@ binary-operator-position = "start"
 final-locals = true
 final-parameters = true
 import-layout = ["*", "", "javax.*", "java.*", "", "static *"]
+wildcard-threshold = 99
 add-braces = true
 indent-switch-cases = false

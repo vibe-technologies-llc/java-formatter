@@ -1,4 +1,5 @@
 const MAGIC: u32 = 0xCAFE_BABE;
+const ACC_PUBLIC: u16 = 0x0001;
 const ACC_STATIC: u16 = 0x0008;
 const ACC_ABSTRACT: u16 = 0x0400;
 const ACC_ANNOTATION: u16 = 0x2000;
@@ -81,6 +82,17 @@ pub fn annotation_elements(bytes: &[u8]) -> Option<Vec<String>> {
         }
     }
     Some(elements)
+}
+
+pub fn is_public(bytes: &[u8]) -> Option<bool> {
+    let mut reader = Reader { bytes, pos: 0 };
+
+    if reader.u32()? != MAGIC {
+        return None;
+    }
+    reader.take(4)?;
+    constant_pool(&mut reader)?;
+    Some(reader.u16()? & ACC_PUBLIC != 0)
 }
 
 fn constant_pool(reader: &mut Reader<'_>) -> Option<Vec<Option<String>>> {
@@ -214,6 +226,17 @@ pub mod tests {
 
         assert_eq!(annotation_elements(&interface), None);
         assert_eq!(annotation_elements(&mixed), Some(vec!["a".to_owned()]));
+    }
+
+    #[test]
+    fn public_classes_are_told_apart_from_package_private_ones() {
+        let public = class_file("lib/Open", 0x0021, &[]);
+        let hidden = class_file("lib/Hidden", 0x0020, &[]);
+
+        assert_eq!(is_public(&public), Some(true));
+        assert_eq!(is_public(&hidden), Some(false));
+        assert_eq!(is_public(&public[..12]), None);
+        assert_eq!(is_public(b"PK\x03\x04"), None);
     }
 
     #[test]

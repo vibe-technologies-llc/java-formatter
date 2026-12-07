@@ -96,7 +96,8 @@ pub enum Reason {
     WrappingDisagrees,
     OverriddenByJava,
     Repeated,
-    ImportOnDemand,
+    StaticImportOnDemand,
+    PackagesOnDemand,
     StaticImportsMixed,
     ModuleImports,
     WithoutSubpackages {
@@ -158,9 +159,12 @@ impl fmt::Display for Reason {
             }
             Self::OverriddenByJava => f.write_str("the Java section of the scheme sets it again"),
             Self::Repeated => f.write_str("the file sets it again further on"),
-            Self::ImportOnDemand => {
-                f.write_str("java-formatter never merges imports into a wildcard or expands one")
+            Self::StaticImportOnDemand => {
+                f.write_str("java-formatter never merges static imports into a wildcard")
             }
+            Self::PackagesOnDemand => f.write_str(
+                "java-formatter has no list of packages that always take a wildcard; `java.wildcard-threshold` applies to every package",
+            ),
             Self::StaticImportsMixed => f.write_str(
                 "java-formatter always groups static imports by the `static` entries of `java.import-layout`",
             ),
