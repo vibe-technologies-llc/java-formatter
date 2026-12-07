@@ -46,9 +46,8 @@ jobs:
           workspaces: |
             .
             fuzz
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-fuzz
+      - name: Install cargo-fuzz
+        run: cargo install --locked cargo-fuzz
       - uses: actions/cache/restore@v6
         with:
           path: fuzz/corpus/${{ env.TARGET }}
