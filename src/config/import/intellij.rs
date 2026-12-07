@@ -1,4 +1,4 @@
-use super::{Entry, Imported, Mapping, Origin, Reader, Reason, elements};
+use super::{Entry, Imported, ListWrap, Mapping, Origin, Reader, Reason, Wrapping, elements};
 use crate::{
     config::schema::{Value, intellij_import_layout, is_identifier},
     error::Result,
@@ -20,6 +20,16 @@ const IMPORT_ON_DEMAND: [&str; 3] = [
     "PACKAGES_TO_USE_IMPORT_ON_DEMAND",
 ];
 const OTHER_FILE_TYPES: &str = "file types without settings of their own";
+const DO_NOT_WRAP: i64 = 0;
+const WRAP_AS_NEEDED: i64 = 1;
+const WRAP_ALWAYS: i64 = 2;
+const CHOP_DOWN_IF_LONG: i64 = 5;
+const WRAPPED_LISTS: [&str; 4] = [
+    "CALL_PARAMETERS_WRAP",
+    "METHOD_PARAMETERS_WRAP",
+    "EXTENDS_LIST_WRAP",
+    "THROWS_LIST_WRAP",
+];
 
 pub(super) fn import(reader: &Reader<'_>, scheme: &Element) -> Result<Imported> {
     let name = reader.attribute(scheme, "name")?.unwrap_or_default();
@@ -44,6 +54,7 @@ pub(super) fn import(reader: &Reader<'_>, scheme: &Element) -> Result<Imported> 
     map_layout(&mut mapping);
     map_blank_lines(&mut mapping);
     map_java(&mut mapping);
+    map_wrapping(&mut mapping);
     map_imports(reader, &mut mapping)?;
     Ok(mapping.finish(Origin::IntellijScheme { name }, Vec::new()))
 }
@@ -225,6 +236,31 @@ fn map_java<'a>(mapping: &mut Mapping<'a>) {
         for entry in forces.into_iter().filter_map(|(_, entry)| entry) {
             mapping.skip(entry, Reason::Braces);
         }
+    }
+}
+
+fn map_wrapping(mapping: &mut Mapping<'_>) {
+    let options = WRAPPED_LISTS
+        .iter()
+        .map(|name| {
+            let (value, entry) = mapping.int(name, DO_NOT_WRAP);
+
+            (wrapping(value), entry)
+        })
+        .collect();
+
+    mapping.put_wrapping(options);
+}
+
+fn wrapping(value: i64) -> ListWrap {
+    match value {
+        WRAP_AS_NEEDED => ListWrap::Style(Wrapping::Fill),
+        CHOP_DOWN_IF_LONG => ListWrap::Style(Wrapping::Chop),
+        DO_NOT_WRAP => ListWrap::Unmapped(Reason::NeverWraps),
+        WRAP_ALWAYS => ListWrap::Unmapped(Reason::AlwaysWraps),
+        _ => ListWrap::Unmapped(Reason::Invalid {
+            expected: "0, 1, 2 or 5",
+        }),
     }
 }
 

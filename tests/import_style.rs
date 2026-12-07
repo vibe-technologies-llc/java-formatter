@@ -290,6 +290,49 @@ fn intellij_settings_that_disagree_with_a_shared_key_are_skipped() {
 }
 
 #[test]
+fn intellij_list_wrapping_maps_when_the_lists_agree() {
+    let chopped = import(&intellij(
+        "<option name=\"CALL_PARAMETERS_WRAP\" value=\"5\" />\n<option name=\"METHOD_PARAMETERS_WRAP\" value=\"5\" />\n<option name=\"EXTENDS_LIST_WRAP\" value=\"0\" />\n<option name=\"THROWS_LIST_WRAP\" value=\"2\" />",
+    ));
+    let disagreeing = import(&intellij(
+        "<option name=\"CALL_PARAMETERS_WRAP\" value=\"1\" />\n<option name=\"METHOD_PARAMETERS_WRAP\" value=\"5\" />\n<option name=\"THROWS_LIST_WRAP\" value=\"3\" />",
+    ));
+
+    assert_eq!(
+        value(&chopped, "java.argument-wrapping"),
+        Some(&Value::Choice("chop"))
+    );
+    assert_eq!(
+        skipped(&chopped, "EXTENDS_LIST_WRAP").map(|skipped| &skipped.reason),
+        Some(&Reason::NeverWraps)
+    );
+    assert_eq!(
+        skipped(&chopped, "THROWS_LIST_WRAP").map(|skipped| &skipped.reason),
+        Some(&Reason::AlwaysWraps)
+    );
+    assert_eq!(skipped(&chopped, "CALL_PARAMETERS_WRAP"), None);
+
+    assert_eq!(value(&disagreeing, "java.argument-wrapping"), None);
+    assert_eq!(
+        disagreeing
+            .skipped
+            .iter()
+            .map(|skipped| (skipped.name.as_str(), &skipped.reason))
+            .collect::<Vec<_>>(),
+        vec![
+            ("CALL_PARAMETERS_WRAP", &Reason::WrappingDisagrees),
+            ("METHOD_PARAMETERS_WRAP", &Reason::WrappingDisagrees),
+            (
+                "THROWS_LIST_WRAP",
+                &Reason::Invalid {
+                    expected: "0, 1, 2 or 5"
+                }
+            ),
+        ]
+    );
+}
+
+#[test]
 fn intellij_import_layouts_map_to_patterns() {
     let imported = import(&intellij_imports(
         "<option name=\"IMPORT_LAYOUT_TABLE\"><value>\n<package name=\"\" withSubpackages=\"true\" static=\"true\" />\n<package name=\"com.example\" withSubpackages=\"true\" static=\"true\" />\n<emptyLine />\n<package name=\"\" withSubpackages=\"true\" static=\"false\" />\n</value></option>\n<option name=\"LAYOUT_STATIC_IMPORTS_SEPARATELY\" value=\"false\" />",
@@ -440,6 +483,72 @@ fn eclipse_operator_positions_must_agree() {
             .map(|skipped| &skipped.reason)
             .collect::<Vec<_>>(),
         vec![&Reason::OperatorsDisagree, &Reason::OperatorsDisagree]
+    );
+}
+
+#[test]
+fn eclipse_list_wrapping_maps_confirmed_alignments_only() {
+    let lists = [
+        "alignment_for_arguments_in_method_invocation",
+        "alignment_for_arguments_in_allocation_expression",
+        "alignment_for_arguments_in_qualified_allocation_expression",
+        "alignment_for_arguments_in_explicit_constructor_call",
+        "alignment_for_arguments_in_enum_constant",
+        "alignment_for_parameters_in_method_declaration",
+        "alignment_for_parameters_in_constructor_declaration",
+        "alignment_for_record_components",
+        "alignment_for_throws_clause_in_method_declaration",
+        "alignment_for_throws_clause_in_constructor_declaration",
+        "alignment_for_superinterfaces_in_type_declaration",
+        "alignment_for_superinterfaces_in_enum_declaration",
+        "alignment_for_superinterfaces_in_record_declaration",
+        "alignment_for_permitted_types_in_type_declaration",
+    ];
+    let chopped: Vec<(&str, &str)> = lists.iter().map(|list| (*list, "48")).collect();
+    let mut unmapped = chopped.clone();
+
+    unmapped[0].1 = "0";
+    unmapped[1].1 = "49";
+    unmapped[2].1 = "52";
+    unmapped[3].1 = "80";
+    unmapped[4].1 = "1024";
+
+    let defaults = import(&eclipse(&[]));
+    let chopped = import(&eclipse(&chopped));
+    let unmapped = import(&eclipse(&unmapped));
+    let disagreeing = import(&eclipse(&[(lists[0], "48")]));
+    let reason = |imported: &Imported, list: &str| {
+        skipped(imported, &format!("org.eclipse.jdt.core.formatter.{list}"))
+            .map(|skipped| skipped.reason.clone())
+    };
+
+    assert_eq!(
+        value(&defaults, "java.argument-wrapping"),
+        Some(&Value::Choice("fill"))
+    );
+    assert_eq!(
+        value(&chopped, "java.argument-wrapping"),
+        Some(&Value::Choice("chop"))
+    );
+    assert_eq!(chopped.skipped, Vec::<Skipped>::new());
+
+    assert_eq!(
+        value(&unmapped, "java.argument-wrapping"),
+        Some(&Value::Choice("chop"))
+    );
+    assert_eq!(reason(&unmapped, lists[0]), Some(Reason::NeverWraps));
+    assert_eq!(reason(&unmapped, lists[1]), Some(Reason::AlwaysWraps));
+    assert_eq!(reason(&unmapped, lists[2]), Some(Reason::WrapIndentation));
+    assert_eq!(reason(&unmapped, lists[3]), Some(Reason::WrapStyle));
+    assert!(matches!(
+        reason(&unmapped, lists[4]),
+        Some(Reason::Invalid { .. })
+    ));
+
+    assert_eq!(value(&disagreeing, "java.argument-wrapping"), None);
+    assert_eq!(
+        reason(&disagreeing, lists[0]),
+        Some(Reason::WrappingDisagrees)
     );
 }
 

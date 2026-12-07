@@ -11,3 +11,4 @@ blank-lines-after-class-header = 0
 blank-lines-before-class-end = 0
 binary-operator-position = "start"
 indent-switch-cases = true
+argument-wrapping = "fill"

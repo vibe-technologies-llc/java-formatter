@@ -1,4 +1,4 @@
-use super::{Entry, Imported, Mapping, Note, Origin, Reader, Reason, elements};
+use super::{Entry, Imported, ListWrap, Mapping, Note, Origin, Reader, Reason, Wrapping, elements};
 use crate::{
     config::schema::Value,
     error::{Error, Result},
@@ -15,6 +15,28 @@ const FALLBACK_OPERATORS: [&str; 5] = [
     "logical_operator",
 ];
 const OPERATORS: [&str; 2] = ["shift_operator", "relational_operator"];
+const FORCE: i64 = 1;
+const INDENT_MODES: i64 = 2 | 4 | 8;
+const SPLIT_MASK: i64 = 16 | 32 | 64;
+const NO_SPLIT: i64 = 0;
+const COMPACT_SPLIT: i64 = 16;
+const ONE_PER_LINE_SPLIT: i64 = 48;
+const WRAPPED_LISTS: [&str; 14] = [
+    "alignment_for_arguments_in_method_invocation",
+    "alignment_for_arguments_in_allocation_expression",
+    "alignment_for_arguments_in_qualified_allocation_expression",
+    "alignment_for_arguments_in_explicit_constructor_call",
+    "alignment_for_arguments_in_enum_constant",
+    "alignment_for_parameters_in_method_declaration",
+    "alignment_for_parameters_in_constructor_declaration",
+    "alignment_for_record_components",
+    "alignment_for_throws_clause_in_method_declaration",
+    "alignment_for_throws_clause_in_constructor_declaration",
+    "alignment_for_superinterfaces_in_type_declaration",
+    "alignment_for_superinterfaces_in_enum_declaration",
+    "alignment_for_superinterfaces_in_record_declaration",
+    "alignment_for_permitted_types_in_type_declaration",
+];
 
 fn id(name: &str) -> String {
     format!("{PREFIX}{name}")
@@ -67,6 +89,7 @@ pub(super) fn import(reader: &Reader<'_>, profiles: &Element) -> Result<Imported
     map_layout(&mut mapping);
     map_blank_lines(&mut mapping);
     map_operators(&mut mapping);
+    map_wrapping(&mut mapping);
 
     let (indent_cases, _) = mapping.bool(&id("indent_switchstatements_compare_to_switch"), false);
 
@@ -213,6 +236,41 @@ fn map_operators(mapping: &mut Mapping<'_>) {
     } else {
         for entry in entries {
             mapping.skip(entry, Reason::OperatorsDisagree);
+        }
+    }
+}
+
+fn map_wrapping(mapping: &mut Mapping<'_>) {
+    let options = WRAPPED_LISTS
+        .iter()
+        .map(|name| {
+            let (value, entry) = mapping.int(&id(name), COMPACT_SPLIT);
+
+            (wrapping(value), entry)
+        })
+        .collect();
+
+    mapping.put_wrapping(options);
+}
+
+fn wrapping(value: i64) -> ListWrap {
+    let split = value & SPLIT_MASK;
+
+    if value & !(FORCE | INDENT_MODES | SPLIT_MASK) != 0 {
+        ListWrap::Unmapped(Reason::Invalid {
+            expected: "an Eclipse alignment of split, force and indentation bits",
+        })
+    } else if split == NO_SPLIT {
+        ListWrap::Unmapped(Reason::NeverWraps)
+    } else if value & FORCE != 0 {
+        ListWrap::Unmapped(Reason::AlwaysWraps)
+    } else if value & INDENT_MODES != 0 {
+        ListWrap::Unmapped(Reason::WrapIndentation)
+    } else {
+        match split {
+            COMPACT_SPLIT => ListWrap::Style(Wrapping::Fill),
+            ONE_PER_LINE_SPLIT => ListWrap::Style(Wrapping::Chop),
+            _ => ListWrap::Unmapped(Reason::WrapStyle),
         }
     }
 }

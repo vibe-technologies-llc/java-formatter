@@ -18,6 +18,7 @@ use crate::{
 };
 
 const PROJECT_SCHEME: &str = "Project.xml";
+const ARGUMENT_WRAPPING: &str = "java.argument-wrapping";
 const DEFAULT_IDE_SCHEME: &str = "Default";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,6 +89,11 @@ pub enum Reason {
     Braces,
     OperatorsDisagree,
     SupersededByOperators,
+    NeverWraps,
+    AlwaysWraps,
+    WrapIndentation,
+    WrapStyle,
+    WrappingDisagrees,
     OverriddenByJava,
     Repeated,
     ImportOnDemand,
@@ -132,6 +138,21 @@ impl fmt::Display for Reason {
             Self::OperatorsDisagree => f.write_str(
                 "`java.binary-operator-position` is one position for every binary operator",
             ),
+            Self::NeverWraps => f.write_str(
+                "`java.argument-wrapping` always wraps a list that does not fit on its line",
+            ),
+            Self::AlwaysWraps => f.write_str(
+                "`java.argument-wrapping` wraps a list only when it does not fit on its line",
+            ),
+            Self::WrapIndentation => f.write_str(
+                "java-formatter indents the wrapped items of a list by `continuation-width`",
+            ),
+            Self::WrapStyle => f.write_str(
+                "`java.argument-wrapping` either fills each line or puts every item on a line of its own",
+            ),
+            Self::WrappingDisagrees => f.write_str(
+                "`java.argument-wrapping` is one style for argument, parameter and type lists, and the file wraps them differently",
+            ),
             Self::SupersededByOperators => {
                 f.write_str("the per-operator settings in the profile replace it")
             }
@@ -155,6 +176,26 @@ impl fmt::Display for Reason {
                 write!(f, "<{element}> is not an import layout entry")
             }
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wrapping {
+    Chop,
+    Fill,
+}
+
+enum ListWrap {
+    Style(Wrapping),
+    Unmapped(Reason),
+}
+
+impl Wrapping {
+    fn value(self) -> Value {
+        Value::Choice(match self {
+            Self::Chop => "chop",
+            Self::Fill => "fill",
+        })
     }
 }
 
@@ -511,6 +552,32 @@ impl<'a> Mapping<'a> {
             && value != expected
         {
             self.skip(entry, reason);
+        }
+    }
+
+    fn put_wrapping(&mut self, options: Vec<(ListWrap, Option<Entry<'a>>)>) {
+        let mut styles = Vec::new();
+
+        for (wrap, entry) in options {
+            match (wrap, entry) {
+                (ListWrap::Style(style), entry) => styles.push((style, entry)),
+                (ListWrap::Unmapped(reason), Some(entry)) => self.skip(entry, reason),
+                (ListWrap::Unmapped(_), None) => {}
+            }
+        }
+
+        let Some(&(first, _)) = styles.first() else {
+            return;
+        };
+
+        if styles.iter().all(|(style, _)| *style == first) {
+            self.set(ARGUMENT_WRAPPING, first.value());
+        } else {
+            for (_, entry) in styles {
+                if let Some(entry) = entry {
+                    self.skip(entry, Reason::WrappingDisagrees);
+                }
+            }
         }
     }
 

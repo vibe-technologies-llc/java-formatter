@@ -15,3 +15,4 @@ final-parameters = false
 import-layout = ["static *", "", "*"]
 add-braces = true
 indent-switch-cases = true
+argument-wrapping = "fill"
