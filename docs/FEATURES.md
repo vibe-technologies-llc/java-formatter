@@ -7,10 +7,6 @@
   - Rewrites that act on the whole file, such as import sorting and removal, run only when the import block overlaps a range.
   - The verifier still checks the whole file. Add a property test that formatting by ranges and then formatting the whole file gives the same result as formatting the whole file.
 
-## Build tool integration
-
-- [S] **`--changed` and `--since` in the Maven plugin.** The Gradle plugin passes them through as `changedOnly` and `since` (`javaFormatter.changedOnly`, `javaFormatter.since`), with `since` winning. Give the Maven goals the same two parameters, overridable as `-Djava-formatter.changedOnly` and `-Djava-formatter.since`, with an invoker test that initialises a git repository, and document them in `docs/maven-plugin.md`.
-
 ## Comments
 
 - [L] **Javadoc reflow.** Javadoc is only re-indented today. Wrap the prose of each paragraph to `max-width`, put a blank ` *` line before the block tags, align the descriptions of `@param`, `@return` and `@throws`, and keep `<pre>`, `{@code …}` blocks, tables and lists as they are. A new setting, `java.javadoc-reflow`, would be on in the `google` preset.

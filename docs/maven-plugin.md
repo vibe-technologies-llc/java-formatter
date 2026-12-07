@@ -87,10 +87,16 @@ Style settings come from `java-formatter.toml`, `.editorconfig` and the other la
 | `settings` | | empty | `--set key=value`, one per child element: the element name is the key |
 | `configFile` | `java-formatter.configFile` | unset | `--config-file` |
 | `jobs` | `java-formatter.jobs` | unset | `--jobs` |
+| `changedOnly` | `java-formatter.changedOnly` | `false` | `--changed`: format only the files that differ from `HEAD` or are untracked |
+| `since` | `java-formatter.since` | unset | `--since REV`: format only the files changed since the merge base of `REV` and `HEAD`; takes precedence over `changedOnly` |
 | `formatBeforeCompile` | `java-formatter.formatBeforeCompile` | `true` | `format` only. When `false`, an execution bound to the lifecycle does nothing. `mvn java-formatter:format` still formats. |
 | `skip` | `java-formatter.skip` | `false` | Both goals do nothing |
 
 A property sets an option from the command line, as in `-Djava-formatter.preset=google`, unless the POM's `<configuration>` sets that option itself, which takes precedence.
+
+`changedOnly` and `since` need `git` on the `PATH` and a project inside a repository, and the goal fails otherwise, never formatting everything instead. Both are described in the README's usage section.
+
+For example, `mvn java-formatter:format -Djava-formatter.since=origin/master` formats only what the current branch touched.
 
 On CI, `mvn verify -Djava-formatter.formatBeforeCompile=false` makes the build fail on unformatted files instead of fixing them.
 

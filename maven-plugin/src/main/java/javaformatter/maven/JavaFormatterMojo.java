@@ -46,6 +46,12 @@ public abstract class JavaFormatterMojo extends AbstractMojo {
     @Parameter(property = "java-formatter.jobs")
     private Integer jobs;
 
+    @Parameter(property = "java-formatter.changedOnly", defaultValue = "false")
+    private boolean changedOnly;
+
+    @Parameter(property = "java-formatter.since")
+    private String since;
+
     @Parameter(property = "java-formatter.skip", defaultValue = "false")
     private boolean skip;
 
@@ -123,6 +129,12 @@ public abstract class JavaFormatterMojo extends AbstractMojo {
         if (configFile != null) {
             arguments.add("--config-file");
             arguments.add(configFile.getAbsolutePath());
+        }
+        if (since != null && !since.isBlank()) {
+            arguments.add("--since");
+            arguments.add(since);
+        } else if (changedOnly) {
+            arguments.add("--changed");
         }
         if (jobs != null) {
             arguments.add("--jobs");

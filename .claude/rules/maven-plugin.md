@@ -22,6 +22,7 @@ paths:
   - `FormatMojo` (`format`, default phase `process-sources`) and `CheckMojo` (`check`, default phase `verify`) share `JavaFormatterMojo`. Both are `threadSafe`.
   - Neither runs unless the POM lists it in an execution. `formatBeforeCompile=false` turns off lifecycle executions of `format` only: an execution whose `MojoExecution.Source` is `CLI` always formats.
   - Every option is a `@Parameter`. The ones that make sense on the command line carry a `java-formatter.*` property; a POM `<configuration>` value overrides it, as Maven always does.
+  - `since` becomes `--since REV` and wins over `changedOnly`, which becomes `--changed`, because the two flags conflict. Outside a repository the binary exits 2 and the goal fails with `FormatterFailedException`; it never falls back to formatting everything.
   - Paths are passed after `--`, relative to the base directory, sorted. Paths that do not exist are dropped, because the binary treats a missing path as an error.
   - Output is captured with `--color never`, stdout and stderr merged. `format` logs it at info level, and the check puts it in the exception.
 - **Default sources.** The `MavenProject`'s compile and test source roots, minus any under `project.build.directory`, so generated sources are never formatted, plus the project's own `pom.xml`. `sources` replaces them and `additionalSources` adds to them. Every module formats only its own files.
