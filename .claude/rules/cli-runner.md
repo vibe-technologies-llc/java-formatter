@@ -23,4 +23,5 @@ paths:
   - Errors go to stderr and successful reports to stdout.
 - **`--allow-errors`** sets `Context::allow_errors`, which `format_file_with` passes down to the parser and the verifier. Without it a Java syntax error is `JavaSyntax` and the file is untouched.
 - **Stdin.** `--stdin` reads one file. `--stdin-filepath` chooses both the language and the configuration directory.
+- **Raw source on stdout.** `anstream` strips escape sequences and C0 control characters from what passes through it unless colour is on. Formatted source (`--stdin` in write mode) and the source lines of a `--diff` are therefore written with `write_raw`, to the inner stdout handle, so they reach the pipe byte for byte whatever `--color` says. Reports, statuses and the colour escapes of a diff still go through the `AutoStream`, and both share one stdout buffer, so the order is kept. JSON output escapes control characters itself.
 - **Identity.** The program identifies itself by name and version only. No network access, telemetry, user names or e-mail addresses ever appear in requests, defaults, fixtures or generated output.

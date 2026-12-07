@@ -178,6 +178,55 @@ fn stdin_formats_to_stdout() {
         .stdout(FORMATTED);
 }
 
+const CONTROL_SOURCE: &str = "class A {\n  String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n  void run() { int x=1; }\n}\n";
+const CONTROL_FORMATTED: &str = "class A {\n    String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n\n    void run() {\n        int x = 1;\n    }\n}\n";
+
+#[test]
+fn stdin_keeps_control_characters_with_colour_never() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .command()
+        .args(["--stdin", "--stdin-filepath", "A.java"])
+        .write_stdin(CONTROL_SOURCE)
+        .assert()
+        .code(0)
+        .stdout(CONTROL_FORMATTED);
+}
+
+#[test]
+fn stdin_keeps_control_characters_when_stdout_is_not_a_terminal() {
+    let sandbox = Sandbox::new();
+    let home = sandbox.path("home");
+
+    Command::cargo_bin("java-formatter")
+        .expect("the binary is built")
+        .current_dir(sandbox.dir.path())
+        .env_clear()
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", home.join(".config"))
+        .args(["--stdin", "--stdin-filepath", "A.java"])
+        .write_stdin(CONTROL_SOURCE)
+        .assert()
+        .code(0)
+        .stdout(CONTROL_FORMATTED);
+}
+
+#[test]
+fn stdin_diff_keeps_control_characters_in_source_lines() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .command()
+        .args(["--stdin", "--diff", "--stdin-filepath", "A.java"])
+        .write_stdin(CONTROL_SOURCE)
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains(
+            "+    String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n",
+        ));
+}
+
 #[test]
 fn syntax_errors_exit_with_two_and_leave_the_file() {
     let sandbox = Sandbox::new();

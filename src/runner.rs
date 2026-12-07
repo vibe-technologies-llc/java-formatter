@@ -160,7 +160,7 @@ fn stream_choice(choice: ColorChoice) -> StreamChoice {
     }
 }
 
-fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32> {
+fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) -> Result<i32> {
     if let Some(file) = &cli.import_style {
         let imported = import_file(file)?;
 
@@ -272,7 +272,12 @@ fn options(cli: &Cli) -> Result<Options> {
     Options::from_process(cli.no_config, cli.config_file.clone(), layer)
 }
 
-fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Result<i32> {
+fn stdin(
+    cli: &Cli,
+    resolver: &Resolver,
+    mode: Mode,
+    out: &mut AutoStream<io::Stdout>,
+) -> Result<i32> {
     let mut source = String::new();
 
     io::stdin()
@@ -311,7 +316,7 @@ fn stdin(cli: &Cli, resolver: &Resolver, mode: Mode, out: &mut impl Write) -> Re
     let changed = formatted != source;
 
     match mode {
-        Mode::Write => out.write_all(formatted.as_bytes()).map_err(Error::Stdout)?,
+        Mode::Write => write_raw(out, formatted.as_bytes())?,
         Mode::Diff if changed => print_diff(out, cli, &path, &source, &formatted)?,
         Mode::Diff | Mode::Check => {}
     }
@@ -446,7 +451,7 @@ fn report_status(out: &mut impl Write, cli: &Cli, path: &Path, status: &str) -> 
 }
 
 fn print_diff(
-    out: &mut impl Write,
+    out: &mut AutoStream<io::Stdout>,
     cli: &Cli,
     path: &Path,
     original: &str,
@@ -486,9 +491,17 @@ fn print_diff(
             Paint::new()
         };
 
-        writeln!(out, "{paint}{line}{paint:#}").map_err(Error::Stdout)?;
+        write!(out, "{paint}").map_err(Error::Stdout)?;
+        write_raw(out, line.as_bytes())?;
+        writeln!(out, "{paint:#}").map_err(Error::Stdout)?;
     }
     Ok(())
+}
+
+fn write_raw(out: &AutoStream<io::Stdout>, bytes: &[u8]) -> Result<()> {
+    let mut raw = out.as_inner();
+
+    raw.write_all(bytes).map_err(Error::Stdout)
 }
 
 fn report_error(err: &mut impl Write, format: MessageFormat, error: &Error) {
