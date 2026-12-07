@@ -42,6 +42,7 @@ Every setting below can be written in a configuration file, set through an envir
 | `java.add-braces` | `false` | bool | Wraps the single-statement bodies of `if`, `else`, `for`, `while` and `do` in braces. |
 | `java.uppercase-long-suffix` | `true` | bool | Writes `10l` as `10L`. |
 | `java.indent-switch-cases` | `true` | bool | Indents `case` labels one level inside `switch`. |
+| `java.trailing-commas` | `preserve` | `preserve`, `add`, `remove` | The comma after the last element of an enum constant list, an array initialiser or an annotation element array. `add` ends a list that breaks over several lines with a comma and drops it from a list on one line, and never adds one before an enum's `;`; `remove` drops every trailing comma. A comma with a comment next to it always stays. |
 
 ### Statement paragraphs
 

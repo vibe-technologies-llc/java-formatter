@@ -19,6 +19,7 @@ pub use self::{
     presets::Preset,
     style::{
         AnnotationOrder, GradleStyle, JavaStyle, LineEnding, MavenStyle, OperatorPosition, Style,
+        TrailingCommas,
     },
 };
 use crate::error::{Error, Result};

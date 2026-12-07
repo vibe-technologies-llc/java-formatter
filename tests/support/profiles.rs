@@ -22,6 +22,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.binary-operator-position", "start"),
             ("java.indent-switch-cases", "false"),
             ("java.sort-annotations", "alphabetical"),
+            ("java.trailing-commas", "add"),
         ],
     ),
     (
@@ -33,6 +34,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.sort-modifiers", "false"),
             ("java.uppercase-long-suffix", "false"),
             ("max-blank-lines", "0"),
+            ("java.trailing-commas", "remove"),
         ],
     ),
 ];

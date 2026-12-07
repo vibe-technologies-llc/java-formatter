@@ -26,6 +26,13 @@ pub enum AnnotationOrder {
     Alphabetical,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrailingCommas {
+    Preserve,
+    Add,
+    Remove,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JavaStyle {
     pub blank_lines_between_members: usize,
@@ -47,6 +54,7 @@ pub struct JavaStyle {
     pub add_braces: bool,
     pub uppercase_long_suffix: bool,
     pub indent_switch_cases: bool,
+    pub trailing_commas: TrailingCommas,
 }
 
 impl JavaStyle {
@@ -155,6 +163,11 @@ impl Style {
                 add_braces: read.flag("java.add-braces"),
                 uppercase_long_suffix: read.flag("java.uppercase-long-suffix"),
                 indent_switch_cases: read.flag("java.indent-switch-cases"),
+                trailing_commas: match read.choice("java.trailing-commas") {
+                    "add" => TrailingCommas::Add,
+                    "remove" => TrailingCommas::Remove,
+                    _ => TrailingCommas::Preserve,
+                },
             },
             gradle: GradleStyle {
                 sort_dependencies: read.flag("gradle.sort-dependencies"),

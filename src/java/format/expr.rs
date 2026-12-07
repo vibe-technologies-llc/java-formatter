@@ -1,11 +1,18 @@
-use super::{Formatter, decl::AnnotationLayout};
+use super::{Formatter, Placement, decl::AnnotationLayout};
 use crate::{
-    config::OperatorPosition,
+    config::{OperatorPosition, TrailingCommas},
     doc::Doc,
     java::syntax::{Child, Node, NodeKind},
 };
 
 const CHAIN_BREAK_MIN_CALLS: usize = 2;
+
+#[derive(Clone, Copy)]
+pub enum ListEnding {
+    Breaks,
+    MayBreak,
+    Terminated,
+}
 
 enum Link<'a> {
     Member {
@@ -293,11 +300,36 @@ impl Formatter<'_> {
             Doc::indent(Doc::concat([
                 Doc::softline(),
                 list,
-                trailing.map_or(Doc::Nil, |token| self.tok(token)),
+                self.trailing_comma(trailing, ListEnding::MayBreak),
             ])),
             Doc::softline(),
             self.tok(close),
         ]))
+    }
+
+    pub fn trailing_comma(&self, existing: Option<usize>, ending: ListEnding) -> Doc {
+        let kept = existing.map(|token| self.tok(token));
+
+        if existing.is_some_and(|token| self.comma_has_comment(token)) {
+            return kept.unwrap_or(Doc::Nil);
+        }
+        match self.style.java.trailing_commas {
+            TrailingCommas::Preserve => kept.unwrap_or(Doc::Nil),
+            TrailingCommas::Remove => Doc::Nil,
+            TrailingCommas::Add => match ending {
+                ListEnding::Breaks => Doc::text(","),
+                ListEnding::MayBreak => Doc::if_break(Doc::text(","), Doc::Nil),
+                ListEnding::Terminated => Doc::Nil,
+            },
+        }
+    }
+
+    fn comma_has_comment(&self, comma: usize) -> bool {
+        self.lexed.comments_before(comma).next().is_some()
+            || self
+                .classify(comma + 1)
+                .iter()
+                .any(|comment| comment.placement == Placement::TrailingPrevious)
     }
 
     fn fills(&self, node: &Node, open: usize, close: usize) -> bool {

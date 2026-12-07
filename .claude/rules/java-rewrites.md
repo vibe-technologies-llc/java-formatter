@@ -48,6 +48,10 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
   - Making a local `final` can turn it into a constant variable, so the javac differential only requires such fixtures to compile.
   - When any `final` setting is on (`JavaStyle::adds_final`), the verifier drops every `final` modifier on both sides before comparing. It cannot tell a planned `final` from a stray one, so `finals::plan` alone decides where `final` may appear.
 - **Braces** (`java.add-braces`) are synthesized around single-statement bodies. The verifier unwraps single-statement blocks on both sides when it compares.
+- **Trailing commas** (`java.trailing-commas`, `Formatter::trailing_comma`). The comma before `}` of an enum, array initialiser or annotation element array is pulled out of the list and printed by that one function.
+  - `preserve` prints the source comma. `remove` prints none. `add` prints `,` as plain text, `Doc::if_break` on a list that may stay flat, so only a broken list gets one and a flat list loses one it had. Enum constants forced one per line by hardlines do not mark their group broken, so `ListEnding::Breaks` prints the comma unconditionally; an enum with a `;` is `Terminated` and gets none.
+  - A comma with a comment (before it, or trailing it) is always kept, because dropping it would drop the comment.
+  - With the setting not `preserve`, the verifier drops a `,` directly before `}` or `;` on both sides.
 - **Long suffix** `l` → `L`; the verifier uppercases the suffix on both sides.
 
 `verify::check` builds a canonical token stream for the input and for the output, compares them, compares the comment multisets, and reparses the output, with recovery when `--allow-errors` is on. Tokens of `Error` nodes enter the canonical stream raw, so no rewrite may touch broken code. It runs on every file, because it costs one extra lex and parse.

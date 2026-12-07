@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::Formatter;
+use super::{Formatter, expr::ListEnding};
 use crate::{
     doc::Doc,
     java::{
@@ -550,7 +550,8 @@ impl Formatter<'_> {
                 .iter()
                 .map(|constant| self.enum_constant(constant))
                 .collect();
-            let line = if self.one_constant_per_line(&constants) {
+            let forced_break = self.one_constant_per_line(&constants);
+            let line = if forced_break {
                 Doc::hardline()
             } else {
                 Doc::line()
@@ -558,9 +559,13 @@ impl Formatter<'_> {
 
             let mut list = vec![self.separated(docs, &separators, &line)];
 
-            if let Some(comma) = trailing_comma {
-                list.push(self.tok(comma));
-            }
+            let ending = match (semicolon, forced_break) {
+                (Some(_), _) => ListEnding::Terminated,
+                (None, true) => ListEnding::Breaks,
+                (None, false) => ListEnding::MayBreak,
+            };
+
+            list.push(self.trailing_comma(trailing_comma, ending));
             if let Some(semi) = semicolon {
                 list.push(self.tok(semi));
             }

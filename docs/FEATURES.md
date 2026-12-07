@@ -32,9 +32,6 @@
 
 - [M] **Argument-list wrapping style.** A setting, `java.argument-wrapping`, with the values `chop` (today's `delimited` behaviour: everything on one line, otherwise one item per line) and `fill` (as many items per line as fit, using `Doc::Fill`, which simple array initialisers already use). It would apply to arguments, parameters and `extends`/`implements`/`permits`/`throws` lists. Check what Eclipse and older Google styles do before deciding which preset uses which value.
   - A comment inside a list, or a block lambda or anonymous class that `Choice` hugs, keeps the list on `chop`.
-- [S] **Trailing commas.** A setting, `java.trailing-commas`, with the values `preserve` (today's behaviour), `add` and `remove`. It applies to enum constants and array and annotation initialisers. With `add`, the comma is added only when the list breaks over several lines.
-  - The trailing comma is already pulled out of the list (`trailing_comma` in `enum_body`, `trailing` in `brace_list`), so printing it depends only on the setting and whether the group breaks.
-  - The verifier drops a trailing comma before `}` on both sides when the setting is not `preserve`.
 
 ## Rewrites
 

@@ -1,0 +1,4 @@
+max-width = 80
+
+[java]
+trailing-commas = "add"

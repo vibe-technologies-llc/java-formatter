@@ -6,7 +6,7 @@ use super::{
     syntax::{Child, Node, NodeKind},
 };
 use crate::{
-    config::{AnnotationOrder, JavaStyle},
+    config::{AnnotationOrder, JavaStyle, TrailingCommas},
     error::UnsafeReason,
 };
 
@@ -103,7 +103,26 @@ impl Canonical {
         };
 
         canonical.walk(lexed, tree, java);
+        canonical.drop_trailing_commas(java);
         canonical
+    }
+
+    fn drop_trailing_commas(&mut self, java: &JavaStyle) {
+        if java.trailing_commas == TrailingCommas::Preserve {
+            return;
+        }
+
+        let texts: Vec<&str> = self.tokens.iter().map(|(text, _)| text.as_str()).collect();
+        let keep: Vec<bool> = texts
+            .iter()
+            .enumerate()
+            .map(|(index, text)| {
+                !(*text == "," && matches!(texts.get(index + 1), Some(&("}" | ";"))))
+            })
+            .collect();
+        let mut keep = keep.into_iter();
+
+        self.tokens.retain(|_| keep.next().unwrap_or(true));
     }
 
     fn push(&mut self, lexed: &Lexed<'_>, token: usize) {
