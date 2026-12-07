@@ -21,13 +21,19 @@ The IR is Wadler/Prettier style, in `src/doc/mod.rs`. Printing follows Prettier'
   - A multi-line block comment starts with `FlushSuffixes`, which prints pending block-comment suffixes in front of it, so a deferred `/**/` can never land inside the comment's first line. A pending `//` suffix breaks the line there instead.
   - A trailing block comment that spans several lines prints verbatim. Re-indenting it would tie its later lines to the indent of whichever group it happened to trail, and that changes between passes.
 - `Choice { preferred, fallback }` hugs the last block-like argument (a block lambda or an anonymous class) when the head of the call fits.
-- `Fill` packs simple array initialisers (literals and names, with no comments) as many per line as fit.
+- `Fill` packs items as many per line as fit: simple array initialisers (literals and names, with no comments), and the lists `java.argument-wrapping = "fill"` covers.
+  - An item that does not fit flat on its line prints broken, and the line breaks after it.
+  - The last item is measured together with what follows it up to the next possible break, such as `);` or ` {`, the way a group's fits check is.
+  - An item that carries a line suffix ends its line. A trailing block comment floats to the end of its line and is attached to whichever token ends that line on the next pass, so the item that carries it must end the line on both passes.
 
 ## Layout
 
 The defaults follow IntelliJ: 4-space indent, 8-space continuation, 120 columns, K&R braces.
 
-- `delimited` gives argument and parameter lists two levels of grouping: first all on one line, otherwise one item per line at the continuation indent.
+- `delimited` gives argument lists two levels of grouping: first all on one line, then all on the line after the `(` at the continuation indent, otherwise one item per line. Parameter lists (`paren_list`) and `extends`/`implements`/`permits`/`throws` lists (`type_clause`) have one level: all on one line, otherwise one item per line.
+- `java.argument-wrapping = "fill"` swaps those for `filled_list`: a `Fill` that starts right after the `(` and whose first separator is a softline, so the first item drops to the next line only when it does not fit after the `(`. Type clauses fill after their keyword. Annotation arguments always use `delimited`.
+  - `fills_list` keeps a list on chop when an item contains a hard line or a forced break (block lambdas, anonymous classes, switch expressions, text blocks), when `Choice` hugs its block-like argument, or when it holds any comment other than a trailing block comment.
+  - Trailing block comments do not count, and hard lines inside line suffixes do not count either. Those comments float to line ends, so they can move into or out of the list between passes, and a decision that saw them would flip and lose idempotency.
 - A binary chain breaks at every operator of the level, with the operator at the end or start per `java.binary-operator-position`.
 - A method chain breaks before every `.call()` once the chain has at least two calls and does not fit. A short or capitalised head (`List.of`, `this.x`) stays joined to its first call.
 - Enum constants go one per line when any constant has arguments, a body or annotations, or when the source already had them on separate lines.

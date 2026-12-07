@@ -24,6 +24,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.indent-switch-cases", "false"),
             ("java.sort-annotations", "alphabetical"),
             ("java.trailing-commas", "add"),
+            ("java.argument-wrapping", "fill"),
         ],
     ),
     (

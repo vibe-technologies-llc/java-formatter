@@ -182,6 +182,62 @@ impl Doc {
         }
     }
 
+    pub fn contains_hardline_outside_suffixes(&self) -> bool {
+        match self {
+            Self::Line(LineKind::Hard | LineKind::Fresh) => true,
+            Self::Verbatim(text) => text.contains('\n'),
+            Self::Group { contents, .. } => contents.contains_hardline_outside_suffixes(),
+            Self::Concat(parts) | Self::Fill(parts) => {
+                parts.iter().any(Self::contains_hardline_outside_suffixes)
+            }
+            Self::Indent(_, inner) | Self::Isolate(inner) => {
+                inner.contains_hardline_outside_suffixes()
+            }
+            Self::IfBreak { broken, flat } => {
+                broken.contains_hardline_outside_suffixes()
+                    || flat.contains_hardline_outside_suffixes()
+            }
+            Self::Choice {
+                preferred,
+                fallback,
+            } => {
+                preferred.contains_hardline_outside_suffixes()
+                    || fallback.contains_hardline_outside_suffixes()
+            }
+            Self::Nil
+            | Self::Text(_)
+            | Self::Line(_)
+            | Self::LineSuffix(_)
+            | Self::BreakParent
+            | Self::FlushSuffixes => false,
+        }
+    }
+
+    pub fn contains_line_suffix(&self) -> bool {
+        match self {
+            Self::LineSuffix(_) => true,
+            Self::Group {
+                contents: inner, ..
+            }
+            | Self::Indent(_, inner)
+            | Self::Isolate(inner) => inner.contains_line_suffix(),
+            Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::contains_line_suffix),
+            Self::IfBreak { broken, flat } => {
+                broken.contains_line_suffix() || flat.contains_line_suffix()
+            }
+            Self::Choice {
+                preferred,
+                fallback,
+            } => preferred.contains_line_suffix() || fallback.contains_line_suffix(),
+            Self::Nil
+            | Self::Text(_)
+            | Self::Verbatim(_)
+            | Self::Line(_)
+            | Self::BreakParent
+            | Self::FlushSuffixes => false,
+        }
+    }
+
     pub fn contains_hardline(&self) -> bool {
         match self {
             Self::Line(LineKind::Hard | LineKind::Fresh) => true,

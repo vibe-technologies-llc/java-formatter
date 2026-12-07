@@ -33,6 +33,12 @@ pub enum TrailingCommas {
     Remove,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArgumentWrapping {
+    Chop,
+    Fill,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JavaStyle {
     pub blank_lines_between_members: usize,
@@ -56,6 +62,7 @@ pub struct JavaStyle {
     pub uppercase_long_suffix: bool,
     pub indent_switch_cases: bool,
     pub trailing_commas: TrailingCommas,
+    pub argument_wrapping: ArgumentWrapping,
 }
 
 impl JavaStyle {
@@ -170,6 +177,10 @@ impl Style {
                     "add" => TrailingCommas::Add,
                     "remove" => TrailingCommas::Remove,
                     _ => TrailingCommas::Preserve,
+                },
+                argument_wrapping: match read.choice("java.argument-wrapping") {
+                    "fill" => ArgumentWrapping::Fill,
+                    _ => ArgumentWrapping::Chop,
                 },
             },
             gradle: GradleStyle {

@@ -395,11 +395,18 @@ impl Formatter<'_> {
                 Child::Node(ty) => types.push(self.ty(ty)),
             }
         }
-        Doc::group(Doc::concat([
-            keyword,
-            Doc::space(),
-            self.separated(types, &separators, &Doc::line()),
-        ]))
+
+        let fills = match (clause.first_token(), clause.last_token()) {
+            (Some(first), Some(last)) => self.fills_list(first, last, &types),
+            _ => false,
+        };
+        let list = if fills {
+            self.filled(types, &separators)
+        } else {
+            self.separated(types, &separators, &Doc::line())
+        };
+
+        Doc::group(Doc::concat([keyword, Doc::space(), list]))
     }
 
     pub fn separated(&self, items: Vec<Doc>, separators: &[usize], line: &Doc) -> Doc {
@@ -1087,6 +1094,9 @@ impl Formatter<'_> {
 
         if items.is_empty() {
             return Doc::concat([self.tok(open), self.tok(close)]);
+        }
+        if self.fills_list(open, close, &items) {
+            return self.filled_list(open, items, separators, self.tok(close));
         }
         Doc::group(Doc::concat([
             self.tok(open),

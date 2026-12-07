@@ -44,6 +44,7 @@ Every setting below can be written in a configuration file, set through an envir
 | `java.uppercase-long-suffix` | `true` | bool | Writes `10l` as `10L`. |
 | `java.indent-switch-cases` | `true` | bool | Indents `case` labels one level inside `switch`. |
 | `java.trailing-commas` | `preserve` | `preserve`, `add`, `remove` | The comma after the last element of an enum constant list, an array initialiser or an annotation element array. `add` ends a list that breaks over several lines with a comma and drops it from a list on one line, and never adds one before an enum's `;`; `remove` drops every trailing comma. A comma with a comment next to it always stays. |
+| `java.argument-wrapping` | `chop` | `chop`, `fill` | How a list that does not fit on one line wraps: the arguments of a method call, a constructor call or an enum constant, a parameter or record component list, and an `extends`, `implements`, `permits` or `throws` list. `chop` puts one item per line; an argument list first tries all its arguments together on the line after the `(`. `fill` puts as many items on each line as fit, starting right after the `(` and moving the first item down only when it does not fit there. An argument that has to break over several lines gets lines of its own. A list keeps `chop` when it holds a line comment, a comment on its own line or a block comment in front of an item, or an item that always spans lines (a block-bodied lambda, an anonymous class, a switch expression or a text block). A block comment after an item moves to the end of the line, as it does everywhere, and that item ends its line. Annotation arguments always chop. |
 
 ### Statement paragraphs
 
@@ -92,6 +93,8 @@ A preset sets several keys at once. It applies below the layer that names it, so
 | `intellij` (the defaults) | 4 | 8 | 120 | `end` | others, `javax.*`, `java.*`, then static imports |
 | `google` | 2 | 4 | 100 | `start` | static imports, then all others |
 | `aosp` | 4 | 8 | 100 | `start` | static, `android.*`, `androidx.*`, `com.android.*`, others, `java.*`, `javax.*` |
+
+Every preset sets `java.argument-wrapping` to `chop`. google-java-format, which `google` and `aosp` follow, puts arguments and parameters all on one line, all on the next line, or one per line, and packs several per line only when every argument is a short literal or name. IntelliJ's own default leaves long lists unwrapped, which neither value reproduces, so `intellij` keeps the formatter's established layout. `fill` is the layout of Eclipse's built-in profile, "Wrap where necessary".
 
 ## Regions left as written
 

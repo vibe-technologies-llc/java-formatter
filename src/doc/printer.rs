@@ -146,7 +146,7 @@ impl<'a> Printer<'a, '_> {
                     self.remeasure = false;
 
                     let width = self.available();
-                    let fits = !*broken && fits(Mode::Flat, contents, &self.stack, width);
+                    let fits = !*broken && fits(Mode::Flat, &[contents], &self.stack, width);
                     if fits { Mode::Flat } else { Mode::Break }
                 };
 
@@ -157,11 +157,12 @@ impl<'a> Printer<'a, '_> {
                 fallback,
             } => {
                 let width = self.available();
-                let doc = if mode == Mode::Flat || fits(Mode::Flat, preferred, &self.stack, width) {
-                    preferred
-                } else {
-                    fallback
-                };
+                let doc =
+                    if mode == Mode::Flat || fits(Mode::Flat, &[preferred], &self.stack, width) {
+                        preferred
+                    } else {
+                        fallback
+                    };
 
                 self.stack.push(Command::new(indent, Mode::Break, doc));
             }
@@ -187,22 +188,35 @@ impl<'a> Printer<'a, '_> {
             return;
         };
         let width = self.available();
-
-        let content_mode = if fits(Mode::Flat, content, &[], width) {
-            Mode::Flat
-        } else {
-            Mode::Break
-        };
         let Some((separator, after)) = rest.split_first() else {
+            let content_mode = if fits(Mode::Flat, &[content], &self.stack, width) {
+                Mode::Flat
+            } else {
+                Mode::Break
+            };
+
             self.stack.push(Command::new(indent, content_mode, content));
             return;
         };
 
-        let next_fits = after.first().is_some_and(|next| {
-            content_mode == Mode::Flat
-                && !next.forces_break()
-                && flat_width(content) + flat_width(separator) + flat_width(next) <= width
-        });
+        let content_mode = if fits(Mode::Flat, &[content], &[], width) {
+            Mode::Flat
+        } else {
+            Mode::Break
+        };
+        let next_fits = content_mode == Mode::Flat
+            && !content.contains_line_suffix()
+            && match after {
+                [next] => {
+                    !next.forces_break()
+                        && fits(Mode::Flat, &[content, separator, next], &self.stack, width)
+                }
+                [next, ..] => {
+                    !next.forces_break()
+                        && flat_width(content) + flat_width(separator) + flat_width(next) <= width
+                }
+                [] => false,
+            };
         let separator_mode = if next_fits { Mode::Flat } else { Mode::Break };
 
         self.stack.push(Command::fill(indent.clone(), after));
@@ -333,10 +347,11 @@ impl<'a> Printer<'a, '_> {
     }
 }
 
-fn fits(mode: Mode, doc: &Doc, rest: &[Command<'_>], width: usize) -> bool {
+fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
     let mut remaining = isize::try_from(width).unwrap_or(isize::MAX);
     let mut rest_index = rest.len();
-    let mut pending: Vec<(Mode, &Doc, bool)> = vec![(mode, doc, false)];
+    let mut pending: Vec<(Mode, &Doc, bool)> =
+        docs.iter().rev().map(|doc| (mode, *doc, false)).collect();
 
     loop {
         if remaining < 0 {
@@ -522,6 +537,41 @@ mod tests {
             print(&doc, &options(10)),
             "run(\n        () -> {\n            work();\n        })"
         );
+    }
+
+    fn filled_call(args: &[&str]) -> Doc {
+        let mut parts = vec![Doc::Nil, Doc::softline()];
+
+        for (index, arg) in args.iter().enumerate() {
+            if index > 0 {
+                parts.push(Doc::line());
+            }
+            if index + 1 < args.len() {
+                parts.push(Doc::text(format!("{arg},")));
+            } else {
+                parts.push(Doc::text(*arg));
+            }
+        }
+        Doc::group(Doc::concat([
+            Doc::text("f("),
+            Doc::continuation(Doc::fill(parts)),
+            Doc::text(");"),
+        ]))
+    }
+
+    #[test]
+    fn a_fill_packs_items_after_the_open_delimiter() {
+        let doc = filled_call(&["aa", "bb", "cc", "dd"]);
+
+        assert_eq!(print(&doc, &options(80)), "f(aa, bb, cc, dd);");
+        assert_eq!(print(&doc, &options(16)), "f(aa, bb, cc,\n        dd);");
+    }
+
+    #[test]
+    fn the_last_fill_item_counts_what_follows_it() {
+        let doc = filled_call(&["aa", "bb", "cc"]);
+
+        assert_eq!(print(&doc, &options(13)), "f(aa, bb,\n        cc);");
     }
 
     #[test]

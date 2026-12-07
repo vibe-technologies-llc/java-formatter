@@ -1,8 +1,11 @@
 use super::{Formatter, Placement, decl::AnnotationLayout};
 use crate::{
-    config::{OperatorPosition, TrailingCommas},
+    config::{ArgumentWrapping, OperatorPosition, TrailingCommas},
     doc::Doc,
-    java::syntax::{Child, Node, NodeKind},
+    java::{
+        lexer::TriviaKind,
+        syntax::{Child, Node, NodeKind},
+    },
 };
 
 const CHAIN_BREAK_MIN_CALLS: usize = 2;
@@ -216,12 +219,17 @@ impl Formatter<'_> {
                 .chain([&open, &close])
                 .any(|token| self.has_own_line_comments(*token));
 
-        let expanded = self.delimited_docs(open, docs.clone(), separators, close);
-
         if !hug {
-            return expanded;
+            return if self.fills_list(open, close, &docs) {
+                let (close, after) = self.tok_split(close);
+
+                Doc::concat([self.filled_list(open, docs, separators, close), after])
+            } else {
+                self.delimited_docs(open, docs, separators, close)
+            };
         }
 
+        let expanded = self.delimited_docs(open, docs.clone(), separators, close);
         let hugged = Doc::concat([
             self.tok(open),
             self.separated(docs, separators, &Doc::space()),
@@ -274,6 +282,42 @@ impl Formatter<'_> {
             ])),
             after,
         ])
+    }
+
+    pub fn fills_list(&self, open: usize, close: usize, items: &[Doc]) -> bool {
+        self.style.java.argument_wrapping == ArgumentWrapping::Fill
+            && (open + 1..=close).all(|token| self.only_floating_comments(token))
+            && items
+                .iter()
+                .all(|item| !item.contains_hardline_outside_suffixes() && !item.forces_break())
+    }
+
+    fn only_floating_comments(&self, token: usize) -> bool {
+        self.classify(token).iter().all(|comment| {
+            comment.placement == Placement::TrailingPrevious
+                && comment.trivia.kind == TriviaKind::BlockComment
+        })
+    }
+
+    pub fn filled_list(
+        &self,
+        open: usize,
+        items: Vec<Doc>,
+        separators: &[usize],
+        close: Doc,
+    ) -> Doc {
+        let mut parts = vec![Doc::Nil, Doc::softline()];
+
+        parts.extend(self.fill_parts(items, separators));
+        Doc::group(Doc::concat([
+            self.tok(open),
+            Doc::continuation(Doc::fill(parts)),
+            close,
+        ]))
+    }
+
+    fn quiet_between(&self, first: usize, last: usize) -> bool {
+        (first + 1..=last).all(|token| self.lexed.comments_before(token).next().is_none())
     }
 
     pub fn brace_list(&self, node: &Node, item: impl Fn(&Node) -> Doc) -> Doc {
@@ -340,12 +384,14 @@ impl Formatter<'_> {
                 .all(|operand| operand.kind == NodeKind::Literal),
             _ => false,
         };
-        let quiet =
-            (open + 1..=close).all(|token| self.lexed.comments_before(token).next().is_none());
-        quiet && node.nodes().all(simple)
+        self.quiet_between(open, close) && node.nodes().all(simple)
     }
 
-    fn filled(&self, items: Vec<Doc>, separators: &[usize]) -> Doc {
+    pub fn filled(&self, items: Vec<Doc>, separators: &[usize]) -> Doc {
+        Doc::fill(self.fill_parts(items, separators))
+    }
+
+    fn fill_parts(&self, items: Vec<Doc>, separators: &[usize]) -> Vec<Doc> {
         let mut parts = Vec::new();
         let count = items.len();
 
@@ -358,7 +404,7 @@ impl Formatter<'_> {
                 None => parts.push(item),
             }
         }
-        Doc::fill(parts)
+        parts
     }
 
     fn bare_with_dangling(&self, close: usize) -> Doc {

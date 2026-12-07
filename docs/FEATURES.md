@@ -14,11 +14,6 @@
   - Idempotence is the hard part: a reflowed paragraph must reflow to itself under every profile. Give the fuzzer Javadoc-heavy seeds and run a corpus sweep over the JDK sources, which carry a lot of Javadoc.
   - Markdown documentation comments (`///`, JEP 467) need their own rules or must be left alone.
 
-## Layout
-
-- [M] **Argument-list wrapping style.** A setting, `java.argument-wrapping`, with the values `chop` (today's `delimited` behaviour: everything on one line, otherwise one item per line) and `fill` (as many items per line as fit, using `Doc::Fill`, which simple array initialisers already use). It would apply to arguments, parameters and `extends`/`implements`/`permits`/`throws` lists. Check what Eclipse and older Google styles do before deciding which preset uses which value.
-  - A comment inside a list, or a block lambda or anonymous class that `Choice` hugs, keeps the list on `chop`.
-
 ## Rewrites
 
 - [L] **Expand or collapse wildcard imports.** A setting, `java.wildcard-imports`, with the values `preserve`, `expand` and `collapse` (and a threshold, `java.wildcard-threshold`, like IntelliJ's "class count to use import with `*`"). `expand` replaces `import a.b.*` with one import per simple name the file uses from that package. `collapse` turns a group of single-type imports from one package past the threshold into a wildcard.

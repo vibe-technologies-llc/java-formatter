@@ -29,6 +29,7 @@ const CASES: &[&str] = &[
     "class G {\npublic Object a(@Override @Ok /* c */ int a0) {\n}\n}\n",
     "class G {\npublic Object a(@Override @Ok /* c */\nint a0) {\n}\n}\n",
     "class G {\npublic Object a(@Ok /* c */\n@Override int a0) {\n}\n}\n",
+    "class G {\npublic Object a(int value0, @Ok /* c */\n@Override int a1) {\n}\n}\n",
     "class A {\n    @Zzz\n    final @Override\n    public void f() {}\n}\n",
     "class A {\n    @Bbbb @Aa /* c */ @C int x;\n    void f(@Bb @A final @C int y) {}\n}\n",
     "//\nimport u;",

@@ -60,6 +60,7 @@ impl Preset {
             ("max-width", Value::Int(width)),
             ("java.binary-operator-position", Value::Choice(position)),
             ("java.sort-annotations", Value::Choice("none")),
+            ("java.argument-wrapping", Value::Choice("chop")),
             ("java.import-layout", Value::List(layout)),
         ]
     }

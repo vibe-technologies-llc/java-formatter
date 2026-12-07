@@ -154,6 +154,7 @@ pub const LINE_ENDINGS: &[&str] = &["auto", "lf", "crlf"];
 pub const OPERATOR_POSITIONS: &[&str] = &["end", "start"];
 pub const ANNOTATION_ORDERS: &[&str] = &["none", "length", "alphabetical"];
 pub const TRAILING_COMMAS: &[&str] = &["preserve", "add", "remove"];
+pub const ARGUMENT_WRAPPINGS: &[&str] = &["chop", "fill"];
 pub const SECTIONS: [&str; 3] = ["java", "gradle", "maven"];
 
 pub fn intellij_import_layout() -> Vec<String> {
@@ -298,6 +299,11 @@ pub static SETTINGS: &[Setting] = &[
         key: "java.trailing-commas",
         kind: Kind::Choice(TRAILING_COMMAS),
         default: || Value::Choice("preserve"),
+    },
+    Setting {
+        key: "java.argument-wrapping",
+        kind: Kind::Choice(ARGUMENT_WRAPPINGS),
+        default: || Value::Choice("chop"),
     },
     Setting {
         key: "gradle.sort-dependencies",
