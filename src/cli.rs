@@ -123,6 +123,14 @@ pub struct Cli {
 
     #[arg(
         long,
+        value_name = "FILE",
+        exclusive = true,
+        help = "Print the java-formatter.toml matching an IntelliJ code style or Eclipse formatter profile; what cannot be mapped is listed on standard error"
+    )]
+    pub import_style: Option<PathBuf>,
+
+    #[arg(
+        long,
         help = "Descend into files that .gitignore and .java-formatter-ignore exclude"
     )]
     pub no_ignore: bool,

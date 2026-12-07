@@ -3,6 +3,7 @@ paths:
   - "src/config/**"
   - "docs/configuration.md"
   - "docs/style-options.md"
+  - "tests/import_style.rs"
 ---
 
 # Configuration
@@ -41,6 +42,18 @@ Configuration files that users already have must keep loading. A renamed or remo
 - do not turn the old spelling into an error
 
 A test covers the old shape. A key is only refused when its meaning cannot be carried over, and then the error says what to write instead.
+
+## Importing IDE styles
+
+`config/import/` backs `--import-style`. `docs/configuration.md` has the user-facing mapping table; keep the two in step.
+
+- **Shape.** `import_text` parses with the POM reader (`maven::xml::parse`, so malformed XML is `XmlSyntax` and depth is bounded) and dispatches on the root element: `code_scheme`, or `component` holding a `code_scheme`, is IntelliJ (`intellij.rs`); `component` holding `state` is `codeStyleConfig.xml`; `profiles` is Eclipse (`eclipse.rs`). Anything else is `UnknownCodeStyle`. Attribute values are unescaped through `Reader::attribute`.
+- **`codeStyleConfig.xml`.** With `USE_PER_PROJECT_SETTINGS` true, the sibling `Project.xml` is read and must itself be a scheme, so a redirect never loops. Otherwise the project's scheme lives in the IDE, and the result is `NoProjectCodeStyle` naming `PREFERRED_PROJECT_CODE_STYLE` (or `Default`).
+- **`Mapping`.** Every option goes in as an `Entry`. A later entry with the same name displaces the earlier one, which is skipped as `OverriddenByJava` (an IntelliJ top-level option under a Java section) or `Repeated`. The mappers `take` the entries they understand; `finish` skips whatever is left as `NoSetting` and sorts the skip list by position in the file, so the report reads in document order.
+- **Defaults.** An absent option takes the IDE's default (IntelliJ's `CommonCodeStyleSettings`/`JavaCodeStyleSettings`, Eclipse's built-in profile) and its key is still printed: IntelliJ exports only what differs from its defaults. An unreadable value is skipped and the default used; a value outside the key's range is skipped and the key left out (`Mapping::put_int`).
+- **One key, several options.** The secondary options are consumed silently when they equal the primary and skipped with a `Shared`, `TabWidth`, `Braces` or `OperatorsDisagree` reason when they do not (`Mapping::covered_if`). Nothing is approximated: an IntelliJ import layout entry without subpackages skips the whole table.
+- **Eclipse indentation.** Eclipse swaps its stored sizes by tab policy: the indent is `tabulation.size` under `tab` and `space`, `indentation.size` under `mixed`. `mixed` has no equivalent and is skipped, and `use-tabs` is then not printed. `continuation_indentation` counts indents.
+- **Output.** `Imported::toml` writes the keys in `SETTINGS` order, shared keys first and then a `[java]` table, under a `#` line naming the scheme or profile. Only validated values are written (package patterns are checked with `schema::is_identifier`), so the text always loads through `ConfigFile::parse`; `tests/import_style.rs` and the `import_style` fuzz target check that round trip.
 
 ## Adding a setting
 

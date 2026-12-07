@@ -1023,3 +1023,62 @@ fn changed_and_since_conflict_with_each_other_and_with_stdin() {
             .stdout(predicate::str::is_empty());
     }
 }
+
+#[test]
+fn import_style_prints_the_config_and_lists_what_it_skipped() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write(
+        "style.xml",
+        "<code_scheme name=\"Team\" version=\"173\">\n<option name=\"RIGHT_MARGIN\" value=\"100\" />\n<option name=\"WRAP_COMMENTS\" value=\"true\" />\n</code_scheme>\n",
+    );
+
+    Command::cargo_bin("java-formatter")
+        .expect("the binary is built")
+        .current_dir(sandbox.dir.path())
+        .env_clear()
+        .args(["--import-style", "style.xml"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("max-width = 100\n"))
+        .stderr("skipped WRAP_COMMENTS = \"true\": java-formatter has no matching setting\n");
+}
+
+#[test]
+fn import_style_refuses_other_arguments_and_foreign_files() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write(
+        "pom.xml",
+        "<project><modelVersion>4.0.0</modelVersion></project>\n",
+    );
+
+    for args in [
+        &["--import-style", "pom.xml", "--check"][..],
+        &["--import-style", "pom.xml"][..],
+    ] {
+        Command::cargo_bin("java-formatter")
+            .expect("the binary is built")
+            .current_dir(sandbox.dir.path())
+            .env_clear()
+            .args(args)
+            .assert()
+            .code(2)
+            .stdout(predicate::str::is_empty());
+    }
+
+    Command::cargo_bin("java-formatter")
+        .expect("the binary is built")
+        .current_dir(sandbox.dir.path())
+        .env_clear()
+        .args(["--import-style", "pom.xml"])
+        .assert()
+        .stderr(predicate::str::contains(
+            "neither an IntelliJ code style nor an Eclipse formatter profile",
+        ));
+
+    assert_eq!(
+        sandbox.read("pom.xml"),
+        "<project><modelVersion>4.0.0</modelVersion></project>\n"
+    );
+}

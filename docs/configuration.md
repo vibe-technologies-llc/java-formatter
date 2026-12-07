@@ -59,6 +59,56 @@ paragraphs = false
 | `max_line_length` | `max-width` |
 | `end_of_line = lf` / `crlf` | `line-ending` |
 
+## Importing an IDE code style
+
+`--import-style FILE` reads an IntelliJ IDEA code style or an Eclipse formatter profile and prints the matching `java-formatter.toml` on standard output. Every option in the file that it cannot carry over goes to standard error, one line each, with the option's name, its value and the reason:
+
+```
+$ java-formatter --import-style .idea/codeStyles/Project.xml > java-formatter.toml
+skipped KEEP_BLANK_LINES_BEFORE_RBRACE = "0": java-formatter has no matching setting
+skipped <codeStyleSettings language="kotlin">: it applies to kotlin, not Java
+```
+
+The exit code is `0` even when options were skipped. The flag takes no other arguments.
+
+It accepts:
+
+- **An IntelliJ scheme**: `.idea/codeStyles/Project.xml`, or a scheme exported with *Settings | Editor | Code Style | Scheme | Export | IntelliJ IDEA code style XML*. Java options come from `<codeStyleSettings language="JAVA">` (with its `<indentOptions>`) and `<JavaCodeStyleSettings>`. Options written at the top level of the scheme, where older IntelliJ versions put them, apply when the Java sections do not set them; when they do, the top-level copy is listed as overridden. Sections for other languages are listed once each.
+- **`.idea/codeStyles/codeStyleConfig.xml`.** With `USE_PER_PROJECT_SETTINGS` on, it reads the `Project.xml` next to it. Otherwise the project uses a scheme kept in the IDE's own settings, so the file carries no settings: that is the error `no-project-code-style`, and the scheme has to be exported from the IDE and imported instead.
+- **An Eclipse formatter profile** (*Preferences | Java | Code Style | Formatter | Export*). When the file holds several profiles, the first formatter profile is imported and a note on standard error says so. Clean-up profiles are not read.
+
+Every mapped key is printed, even when its value is java-formatter's default. An option the file leaves out takes the IDE's own default (IntelliJ keeps two blank lines, for example), because IntelliJ exports only the options that differ from it. An option whose value is outside the key's range is skipped and its key is not printed. An option whose value cannot be read, such as a word where a number belongs, is skipped and its key takes the IDE's default, as the IDE itself would.
+
+| IntelliJ | Eclipse (`org.eclipse.jdt.core.formatter.…`) | Key |
+| --- | --- | --- |
+| `INDENT_SIZE` | `tabulation.size`, or `indentation.size` when `tabulation.char` is `mixed` | `indent-width` |
+| `CONTINUATION_INDENT_SIZE` | `continuation_indentation` times the indent | `continuation-width` |
+| `USE_TAB_CHARACTER` | `tabulation.char` (`tab` or `space`) | `use-tabs` |
+| `RIGHT_MARGIN` | `lineSplit` | `max-width` |
+| `LINE_SEPARATOR` |  | `line-ending` |
+| `KEEP_BLANK_LINES_IN_CODE` | `number_of_empty_lines_to_preserve` | `max-blank-lines` |
+| `BLANK_LINES_AROUND_METHOD` | `blank_lines_before_method` | `java.blank-lines-between-members` |
+| `BLANK_LINES_AFTER_CLASS_HEADER` | `blank_lines_before_first_class_body_declaration` | `java.blank-lines-after-class-header` |
+| `BLANK_LINES_BEFORE_CLASS_END` | `blank_lines_after_last_class_body_declaration` | `java.blank-lines-before-class-end` |
+| `BINARY_OPERATION_SIGN_ON_NEXT_LINE` | `wrap_before_binary_operator` and the per-operator `wrap_before_*` | `java.binary-operator-position` |
+| `INDENT_CASE_FROM_SWITCH` | `indent_switchstatements_compare_to_switch` | `java.indent-switch-cases` |
+| `IF_BRACE_FORCE`, `FOR_BRACE_FORCE`, `WHILE_BRACE_FORCE`, `DOWHILE_BRACE_FORCE` |  | `java.add-braces` |
+| `GENERATE_FINAL_LOCALS` |  | `java.final-locals` |
+| `GENERATE_FINAL_PARAMETERS` |  | `java.final-parameters` |
+| `IMPORT_LAYOUT_TABLE` |  | `java.import-layout` |
+
+Where one key stands for several IDE options, the others are taken as long as they agree with it and are skipped when they do not:
+
+- `KEEP_BLANK_LINES_IN_DECLARATIONS` must equal `KEEP_BLANK_LINES_IN_CODE`.
+- `BLANK_LINES_AROUND_CLASS` and `BLANK_LINES_AROUND_METHOD_IN_INTERFACE` must equal `BLANK_LINES_AROUND_METHOD`.
+- `blank_lines_before_member_type` and `blank_lines_before_abstract_method` must equal `blank_lines_before_method`.
+- `continuation_indentation_for_array_initializer` must equal `continuation_indentation`.
+- The tab width (`TAB_SIZE`; Eclipse's tab width) must equal the indent.
+- The four brace options map to `java.add-braces = true` when all of them are *always* and to `false` when none forces braces. Any other mix is skipped.
+- Every binary operator must wrap on the same side. When they disagree, all their options are skipped and `java.binary-operator-position` is not printed.
+
+`IMPORT_LAYOUT_TABLE` becomes a list of patterns: a package entry is `name.*` (or `*` for all other imports), prefixed with `static ` for static imports, and an empty line is `""`. Module import entries are left out, because java-formatter always puts module imports first. A layout with an entry that excludes subpackages cannot be expressed, so the whole table is skipped. Eclipse keeps its import order outside the formatter profile, and its brace and `final` options live in clean-up profiles, so neither is imported.
+
 ## Ignoring files
 
 Directories are walked in parallel. The walk skips whatever `.gitignore`, `.ignore`, the global Git excludes and `.java-formatter-ignore` exclude; the last uses `.gitignore` syntax. `--no-ignore` turns all of these off. A file named directly on the command line is always formatted, unless `--changed` or `--since` is given and the file is not among the changed ones.

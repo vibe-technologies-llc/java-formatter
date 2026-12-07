@@ -1,0 +1,17 @@
+# Imported by java-formatter --import-style from the IntelliJ scheme "GoogleStyle"
+indent-width = 2
+continuation-width = 4
+use-tabs = false
+max-width = 100
+max-blank-lines = 1
+
+[java]
+blank-lines-between-members = 1
+blank-lines-after-class-header = 1
+blank-lines-before-class-end = 0
+binary-operator-position = "start"
+final-locals = false
+final-parameters = false
+import-layout = ["static *", "", "*"]
+add-braces = true
+indent-switch-cases = true

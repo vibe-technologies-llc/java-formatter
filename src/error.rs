@@ -147,6 +147,17 @@ pub enum Error {
     #[error("`git {command}` failed: {stderr}")]
     GitFailed { command: String, stderr: String },
 
+    #[error("{path}: neither an IntelliJ code style nor an Eclipse formatter profile{}", root.as_ref().map_or_else(String::new, |root| format!(" (the root element is <{root}>)")))]
+    UnknownCodeStyle { path: PathBuf, root: Option<String> },
+
+    #[error(
+        "{path}: the project uses the IDE scheme `{scheme}`, which is stored in the IDE's settings rather than in the project; export it from the IDE and import that file"
+    )]
+    NoProjectCodeStyle { path: PathBuf, scheme: String },
+
+    #[error("{path}: the file holds no Eclipse formatter profile")]
+    NoEclipseProfile { path: PathBuf },
+
     #[error(transparent)]
     Walk(#[from] ignore::Error),
 
@@ -187,6 +198,9 @@ impl Error {
             Self::GitRevisionUnknown { .. } => "git-revision-unknown",
             Self::GitNoMergeBase { .. } => "git-no-merge-base",
             Self::GitFailed { .. } => "git-failed",
+            Self::UnknownCodeStyle { .. } => "unknown-code-style",
+            Self::NoProjectCodeStyle { .. } => "no-project-code-style",
+            Self::NoEclipseProfile { .. } => "no-eclipse-profile",
             Self::Walk(_) => "walk",
             Self::ThreadPool(_) => "thread-pool",
         }

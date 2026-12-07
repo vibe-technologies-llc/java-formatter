@@ -1,0 +1,13 @@
+# Imported by java-formatter --import-style from the Eclipse profile "GoogleStyle"
+indent-width = 2
+continuation-width = 4
+use-tabs = false
+max-width = 100
+max-blank-lines = 3
+
+[java]
+blank-lines-between-members = 1
+blank-lines-after-class-header = 0
+blank-lines-before-class-end = 0
+binary-operator-position = "start"
+indent-switch-cases = true

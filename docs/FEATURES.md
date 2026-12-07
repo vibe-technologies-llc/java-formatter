@@ -7,13 +7,6 @@
   - Rewrites that act on the whole file, such as import sorting and removal, run only when the import block overlaps a range.
   - The verifier still checks the whole file. Add a property test that formatting by ranges and then formatting the whole file gives the same result as formatting the whole file.
 
-## Configuration
-
-- [M] **Import an IntelliJ or Eclipse code style.** Something like `java-formatter --import-style FILE` reads `.idea/codeStyles/Project.xml`, `codeStyleConfig.xml` or an Eclipse formatter XML and prints the matching `java-formatter.toml`. Each setting it cannot map goes in a list on stderr: the setting's name and value, and why it was skipped.
-  - Map only to keys that exist: indent, continuation, tabs, width, blank lines, import layout, braces, operator position and `final`. Every unknown option is reported, never guessed.
-  - Parse with `quick-xml`, which the POM formatter already uses. A malformed file is `XmlSyntax`.
-  - Test it against real exported files from both IDEs, kept under `tests/fixtures`.
-
 ## Build tool integration
 
 - [S] **`--changed` and `--since` in the Maven plugin.** The Gradle plugin passes them through as `changedOnly` and `since` (`javaFormatter.changedOnly`, `javaFormatter.since`), with `since` winning. Give the Maven goals the same two parameters, overridable as `-Djava-formatter.changedOnly` and `-Djava-formatter.since`, with an invoker test that initialises a git repository, and document them in `docs/maven-plugin.md`.

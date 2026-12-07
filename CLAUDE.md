@@ -8,6 +8,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 
 - **Java:** `java::lexer` → `java::parser` (a lossless CST) → `java::rewrite` (import plan, `final` plan, paragraphs) → `java::format` (CST to `doc::Doc`) → `doc::printer` (fits the width) → `java::verify` (safety check).
 - **Other files:** `gradle/` and `maven/` format line- and tree-wise.
+- **IDE styles:** `config::import` turns an IntelliJ scheme or Eclipse formatter profile into a `java-formatter.toml` for `--import-style`.
 - **Dependencies:** `dependencies/` resolves a project's jars from its build files and the local caches, for `java.dependency-annotations`.
 - **Entry points:** `format_file` in `src/lib.rs` handles BOM and line endings and dispatches by `FileKind`. `runner` walks the tree and formats files in parallel.
 
@@ -28,7 +29,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, `rust-formatter --check`, no-comments |
 | `cargo xtask corpus <dirs…> [--profile NAME] [--javac [--classpath CP]]` | Format real trees under every profile; failures go to `corpus-failures/`. `--javac` also compares class files |
 | `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` and `tests/regressions` |
-| `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate `tests/expected` |
+| `UPDATE_EXPECT=1 cargo nextest run --test golden --test import_style` | Regenerate `tests/expected` |
 | `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests (needs JDK 17+) |
 | `cargo xtask maven-plugin` | Build the Maven plugin and run its invoker integration tests (needs JDK 17+) |
@@ -45,7 +46,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `.claude/rules/paragraphs.md` | Semantic statement paragraphs |
 | `.claude/rules/build-files.md` | Gradle, properties, version catalogs and POMs |
 | `.claude/rules/dependencies.md` | Reading annotation element orders from a project's dependency jars |
-| `.claude/rules/configuration.md` | Settings, layers, presets and migrations |
+| `.claude/rules/configuration.md` | Settings, layers, presets, migrations and importing IDE styles |
 | `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
 | `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |
 | `.claude/rules/gradle-plugin.md` | The Gradle plugin: tasks, wiring, binary lookup and its tests |

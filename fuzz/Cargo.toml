@@ -50,3 +50,10 @@ path = "fuzz_targets/pom_format.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "import_style"
+path = "fuzz_targets/import_style.rs"
+test = false
+doc = false
+bench = false

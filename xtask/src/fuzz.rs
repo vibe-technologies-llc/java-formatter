@@ -8,7 +8,7 @@ use walkdir::WalkDir;
 
 use crate::{error::Error, run_command};
 
-const SEEDS: [(&str, &str, &[&str]); 5] = [
+const SEEDS: [(&str, &str, &[&str]); 6] = [
     ("java_lossless", "tests/fixtures/java", &["java"]),
     ("java_format", "tests/fixtures/java", &["java"]),
     (
@@ -18,6 +18,7 @@ const SEEDS: [(&str, &str, &[&str]); 5] = [
     ),
     ("pom_format", "tests/fixtures/maven", &["xml"]),
     ("config_parse", "tests/fixtures", &["toml"]),
+    ("import_style", "tests/fixtures/import-style", &["xml"]),
 ];
 
 pub fn run(root: &Path, seconds: u64, only: Option<&str>) -> Result<(), Error> {

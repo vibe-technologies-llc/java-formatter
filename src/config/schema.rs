@@ -135,7 +135,7 @@ pub fn element_table(item: &Item) -> Option<Value> {
     Some(Value::Table(entries))
 }
 
-fn is_identifier(text: &str) -> bool {
+pub(crate) fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
 
     chars

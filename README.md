@@ -59,6 +59,7 @@ cd packaging/arch && makepkg -si
 | `java-formatter --stdin --stdin-filepath src/App.java` | Format standard input for an editor; the path picks the language and configuration |
 | `java-formatter --preset google --set java.final-locals=true` | Override settings for this run |
 | `java-formatter --print-config src/App.java` | Show every effective setting and where it came from |
+| `java-formatter --import-style .idea/codeStyles/Project.xml` | Print the `java-formatter.toml` matching an IntelliJ code style or Eclipse formatter profile, and list on stderr what it cannot carry over |
 | `java-formatter --allow-errors Broken.java` | Format the parts of a Java file that parse and keep each broken statement, member or declaration verbatim |
 | `java-formatter --completions fish` | Print the completion script for bash, elvish, fish, powershell or zsh |
 

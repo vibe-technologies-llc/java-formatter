@@ -32,6 +32,9 @@ paths:
   - An `UnsafeFormat` is a failure. Only rejected input (syntax errors) may return an error.
 - **`tests/cli.rs`** runs the binary in a sandbox with `HOME` and `XDG_CONFIG_HOME` inside it and the rest of the environment cleared. It covers configuration layering, ignore files, exit codes and JSON output.
 - **`tests/docs.rs`** checks that every setting and preset is documented.
+- **`tests/import_style.rs`** imports each file under `tests/fixtures/import-style` and compares the TOML and the stderr report with `tests/expected/import-style/<fixture>.toml` and `.stderr` (`UPDATE_EXPECT=1` rewrites them). It checks that every output loads back through `ConfigFile::parse` with the same values, and covers each skip reason and refusal on small inline files.
+  - The Google IntelliJ and Eclipse files are the last versions published in google/styleguide (removed there in October 2026); `tests/fixtures/import-style/README.md` records the commit and the licence. `codeStyles/` is a hand-written IntelliJ project export.
+  - The golden suites read only `java`, `encoding`, `gradle` and `maven`, and no `FileKind` matches these XML names, so the fixtures never reach the formatter.
 
 ## Shared support files
 
@@ -46,6 +49,7 @@ paths:
 - `config_parse`
 - `gradle_format`
 - `pom_format`
+- `import_style`: whatever imports must print TOML that `ConfigFile::parse` accepts. It is seeded from `tests/fixtures/import-style`.
 
 `cargo xtask fuzz` seeds each target's corpus from the fixtures and from `tests/regressions/<target>/`, then runs with `--sanitizer none` and `-timeout=10`, so an input that takes over 10 s fails the run as a crash. That is enough because `unsafe` is forbidden. A crash becomes a file under `tests/regressions/<target>/` before it is fixed; the `fuzz-and-triage` skill has the steps.
 

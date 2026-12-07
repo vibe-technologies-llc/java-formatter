@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use crate::{
     Context, FileKind, Style,
     cli::{Cli, ColorChoice, MessageFormat},
-    config::{Layer, Options, Resolver},
+    config::{Layer, Options, Resolver, import::import_file},
     dependencies::{Library, Repositories, project_dir},
     error::{Error, Result},
     format_file_with,
@@ -161,6 +161,17 @@ fn stream_choice(choice: ColorChoice) -> StreamChoice {
 }
 
 fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32> {
+    if let Some(file) = &cli.import_style {
+        let imported = import_file(file)?;
+
+        out.write_all(imported.toml().as_bytes())
+            .map_err(Error::Stdout)?;
+
+        let _ = err.write_all(imported.report().as_bytes());
+
+        return Ok(0);
+    }
+
     let resolver = Resolver::new(options(cli)?)?;
 
     if let Some(file) = &cli.print_config {

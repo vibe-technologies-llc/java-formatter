@@ -1,0 +1,70 @@
+skipped OTHER_INDENT_OPTIONS (8 entries): it applies to file types without settings of their own, not Java
+skipped INSERT_INNER_CLASS_IMPORTS = "true": java-formatter has no matching setting
+skipped CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND = "999": java-formatter never merges imports into a wildcard or expands one
+skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "999": java-formatter never merges imports into a wildcard or expands one
+skipped PACKAGES_TO_USE_IMPORT_ON_DEMAND (0 entries): java-formatter never merges imports into a wildcard or expands one
+skipped JD_ALIGN_PARAM_COMMENTS = "false": java-formatter has no matching setting
+skipped JD_ALIGN_EXCEPTION_COMMENTS = "false": java-formatter has no matching setting
+skipped JD_P_AT_EMPTY_LINES = "false": java-formatter has no matching setting
+skipped JD_KEEP_EMPTY_PARAMETER = "false": java-formatter has no matching setting
+skipped JD_KEEP_EMPTY_EXCEPTION = "false": java-formatter has no matching setting
+skipped JD_KEEP_EMPTY_RETURN = "false": java-formatter has no matching setting
+skipped KEEP_CONTROL_STATEMENT_IN_ONE_LINE = "false": the Java section of the scheme sets it again
+skipped KEEP_BLANK_LINES_BEFORE_RBRACE = "0": java-formatter has no matching setting
+skipped KEEP_BLANK_LINES_IN_CODE = "1": the Java section of the scheme sets it again
+skipped BLANK_LINES_AFTER_CLASS_HEADER = "0": the Java section of the scheme sets it again
+skipped ALIGN_MULTILINE_PARAMETERS = "false": the Java section of the scheme sets it again
+skipped ALIGN_MULTILINE_FOR = "false": the Java section of the scheme sets it again
+skipped CALL_PARAMETERS_WRAP = "1": the Java section of the scheme sets it again
+skipped METHOD_PARAMETERS_WRAP = "1": the Java section of the scheme sets it again
+skipped EXTENDS_LIST_WRAP = "1": the Java section of the scheme sets it again
+skipped THROWS_KEYWORD_WRAP = "1": the Java section of the scheme sets it again
+skipped METHOD_CALL_CHAIN_WRAP = "1": the Java section of the scheme sets it again
+skipped BINARY_OPERATION_WRAP = "1": the Java section of the scheme sets it again
+skipped BINARY_OPERATION_SIGN_ON_NEXT_LINE = "true": the Java section of the scheme sets it again
+skipped TERNARY_OPERATION_WRAP = "1": the Java section of the scheme sets it again
+skipped TERNARY_OPERATION_SIGNS_ON_NEXT_LINE = "true": the Java section of the scheme sets it again
+skipped FOR_STATEMENT_WRAP = "1": the Java section of the scheme sets it again
+skipped ARRAY_INITIALIZER_WRAP = "1": the Java section of the scheme sets it again
+skipped WRAP_COMMENTS = "true": the Java section of the scheme sets it again
+skipped IF_BRACE_FORCE = "3": the Java section of the scheme sets it again
+skipped DOWHILE_BRACE_FORCE = "3": the Java section of the scheme sets it again
+skipped WHILE_BRACE_FORCE = "3": the Java section of the scheme sets it again
+skipped FOR_BRACE_FORCE = "3": the Java section of the scheme sets it again
+skipped SPACE_BEFORE_ARRAY_INITIALIZER_LBRACE = "true": java-formatter has no matching setting
+skipped <AndroidXmlCodeStyleSettings>: it holds the settings of another language or tool
+skipped <JSCodeStyleSettings>: it holds the settings of another language or tool
+skipped <Python>: it holds the settings of another language or tool
+skipped <TypeScriptCodeStyleSettings>: it holds the settings of another language or tool
+skipped <XML>: it holds the settings of another language or tool
+skipped <codeStyleSettings language="CSS">: it applies to CSS, not Java
+skipped <codeStyleSettings language="ECMA Script Level 4">: it applies to ECMA Script Level 4, not Java
+skipped <codeStyleSettings language="HTML">: it applies to HTML, not Java
+skipped KEEP_CONTROL_STATEMENT_IN_ONE_LINE = "false": java-formatter has no matching setting
+skipped ALIGN_MULTILINE_PARAMETERS = "false": java-formatter has no matching setting
+skipped ALIGN_MULTILINE_RESOURCES = "false": java-formatter has no matching setting
+skipped ALIGN_MULTILINE_FOR = "false": java-formatter has no matching setting
+skipped CALL_PARAMETERS_WRAP = "1": java-formatter has no matching setting
+skipped METHOD_PARAMETERS_WRAP = "1": java-formatter has no matching setting
+skipped EXTENDS_LIST_WRAP = "1": java-formatter has no matching setting
+skipped THROWS_KEYWORD_WRAP = "1": java-formatter has no matching setting
+skipped METHOD_CALL_CHAIN_WRAP = "1": java-formatter has no matching setting
+skipped BINARY_OPERATION_WRAP = "1": java-formatter has no matching setting
+skipped TERNARY_OPERATION_WRAP = "1": java-formatter has no matching setting
+skipped TERNARY_OPERATION_SIGNS_ON_NEXT_LINE = "true": java-formatter has no matching setting
+skipped FOR_STATEMENT_WRAP = "1": java-formatter has no matching setting
+skipped ARRAY_INITIALIZER_WRAP = "1": java-formatter has no matching setting
+skipped WRAP_COMMENTS = "true": java-formatter has no matching setting
+skipped PARENT_SETTINGS_INSTALLED = "true": java-formatter has no matching setting
+skipped <codeStyleSettings language="JSON">: it applies to JSON, not Java
+skipped <codeStyleSettings language="JavaScript">: it applies to JavaScript, not Java
+skipped <codeStyleSettings language="PROTO">: it applies to PROTO, not Java
+skipped <codeStyleSettings language="protobuf">: it applies to protobuf, not Java
+skipped <codeStyleSettings language="Python">: it applies to Python, not Java
+skipped <codeStyleSettings language="SASS">: it applies to SASS, not Java
+skipped <codeStyleSettings language="SCSS">: it applies to SCSS, not Java
+skipped <codeStyleSettings language="TypeScript">: it applies to TypeScript, not Java
+skipped <codeStyleSettings language="XML">: it applies to XML, not Java
+skipped <Objective-C>: it holds the settings of another language or tool
+skipped <Objective-C-extensions>: it holds the settings of another language or tool
+skipped <codeStyleSettings language="ObjectiveC">: it applies to ObjectiveC, not Java

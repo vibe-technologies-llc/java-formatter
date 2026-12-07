@@ -1,0 +1,18 @@
+# Imported by java-formatter --import-style from the IntelliJ scheme "Project"
+indent-width = 4
+continuation-width = 8
+use-tabs = true
+max-width = 140
+line-ending = "lf"
+max-blank-lines = 1
+
+[java]
+blank-lines-between-members = 1
+blank-lines-after-class-header = 1
+blank-lines-before-class-end = 0
+binary-operator-position = "start"
+final-locals = true
+final-parameters = true
+import-layout = ["*", "", "javax.*", "java.*", "", "static *"]
+add-braces = true
+indent-switch-cases = false
