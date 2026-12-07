@@ -1,5 +1,7 @@
+mod types;
+
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, btree_map::Entry},
     fs,
     path::{Path, PathBuf},
     sync::Arc,
@@ -9,11 +11,14 @@ use ignore::WalkBuilder;
 use parking_lot::Mutex;
 use rayon::prelude::*;
 
+use self::types::{FileScope, SourceType, declare};
+pub use self::types::{MemberType, MemberTypes, TypeId, Visibility};
 use super::{
     index::{package_name, type_name},
-    lexer::lex,
+    lexer::{Lexed, lex},
     parser::parse,
-    syntax::{Child, NodeKind, is_type_decl},
+    rewrite::wildcards::Import,
+    syntax::{Child, Node, NodeKind, is_type_decl},
 };
 use crate::dependencies::{Jdk, Library};
 
@@ -35,6 +40,7 @@ pub type Members = BTreeMap<String, Access>;
 #[derive(Debug, Default)]
 pub struct SourceTypes {
     packages: BTreeMap<String, Members>,
+    types: BTreeMap<TypeId, Option<Arc<SourceType>>>,
     incomplete: bool,
 }
 
@@ -98,30 +104,35 @@ impl SourceTypes {
             return;
         };
 
-        let members = self
-            .packages
-            .entry(package_name(&lexed, &tree).join("."))
-            .or_default();
+        let package = package_name(&lexed, &tree).join(".");
+        let members = self.packages.entry(package.clone()).or_default();
+        let mut declared = BTreeSet::new();
 
         for decl in tree.nodes().filter(|node| is_type_decl(node.kind)) {
             let Some(name) = type_name(&lexed, decl) else {
                 continue;
             };
-            let public = decl.child(NodeKind::Modifiers).is_some_and(|modifiers| {
-                modifiers.children.iter().any(
-                    |child| matches!(child, Child::Token(token) if lexed.text(*token) == PUBLIC),
-                )
-            });
+            let access = if has_modifier(&lexed, decl, PUBLIC) {
+                Access::Public
+            } else {
+                Access::Package
+            };
 
-            merge_access(
-                members,
-                name,
-                if public {
-                    Access::Public
-                } else {
-                    Access::Package
-                },
-            );
+            declared.insert(name.clone());
+            merge_access(members, name, access);
+        }
+
+        let file = Arc::new(FileScope {
+            package,
+            declared,
+            imports: tree
+                .children_of(NodeKind::ImportDecl)
+                .map(|node| Import::of(&lexed, node))
+                .collect(),
+        });
+
+        for (id, source) in declare(&lexed, &tree, &file) {
+            insert_type(&mut self.types, id, Some(Arc::new(source)));
         }
     }
 
@@ -133,6 +144,33 @@ impl SourceTypes {
             for (name, access) in members {
                 merge_access(mine, name, access);
             }
+        }
+        for (id, source) in other.types {
+            insert_type(&mut self.types, id, source);
+        }
+    }
+}
+
+fn has_modifier(lexed: &Lexed<'_>, decl: &Node, modifier: &str) -> bool {
+    decl.child(NodeKind::Modifiers).is_some_and(|modifiers| {
+        modifiers
+            .children
+            .iter()
+            .any(|child| matches!(child, Child::Token(token) if lexed.text(*token) == modifier))
+    })
+}
+
+fn insert_type(
+    types: &mut BTreeMap<TypeId, Option<Arc<SourceType>>>,
+    id: TypeId,
+    source: Option<Arc<SourceType>>,
+) {
+    match types.entry(id) {
+        Entry::Vacant(slot) => {
+            slot.insert(source);
+        }
+        Entry::Occupied(mut slot) => {
+            slot.insert(None);
         }
     }
 }
@@ -225,6 +263,7 @@ pub struct Packages {
     jdk: Option<Arc<Jdk>>,
     foreign: bool,
     cache: Mutex<HashMap<String, Option<Arc<Members>>>>,
+    types: Mutex<HashMap<TypeId, Option<Arc<MemberTypes>>>>,
 }
 
 impl Packages {
@@ -241,6 +280,7 @@ impl Packages {
             jdk,
             foreign,
             cache: Mutex::new(HashMap::new()),
+            types: Mutex::new(HashMap::new()),
         }
     }
 
@@ -256,20 +296,26 @@ impl Packages {
         found
     }
 
+    fn complete(&self) -> bool {
+        self.library
+            .as_ref()
+            .is_some_and(|library| library.is_complete())
+            && !self.foreign
+            && self.sources.iter().all(|(types, _)| types.is_complete())
+    }
+
+    fn is_jdk_package(&self, package: &str) -> bool {
+        self.jdk
+            .as_ref()
+            .is_some_and(|jdk| jdk.members(package).is_some())
+    }
+
     fn find(&self, package: &str) -> Option<Arc<Members>> {
         if let Some(members) = self.jdk.as_ref().and_then(|jdk| jdk.members(package)) {
             return Some(members);
         }
 
-        let library = self
-            .library
-            .as_ref()
-            .filter(|library| library.is_complete())?;
-
-        if self.foreign || self.sources.iter().any(|(types, _)| !types.is_complete()) {
-            return None;
-        }
-
+        let library = self.library.as_ref().filter(|_| self.complete())?;
         let mut merged = Members::new();
 
         for (types, reach) in &self.sources {

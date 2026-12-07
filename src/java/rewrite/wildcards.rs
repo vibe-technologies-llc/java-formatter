@@ -5,7 +5,7 @@ use crate::{
     java::{
         index::{declared_types, package_name, type_name},
         lexer::{Lexed, TokenKind, TriviaKind},
-        packages::{Access, Packages},
+        packages::{Access, MemberType, Packages},
         syntax::{Node, NodeKind, is_type_decl},
     },
 };
@@ -88,7 +88,7 @@ struct Imports {
     singles: BTreeMap<String, BTreeSet<String>>,
     on_demand: BTreeSet<String>,
     static_singles: BTreeSet<String>,
-    static_on_demand: bool,
+    static_on_demand: BTreeSet<String>,
     modules: bool,
 }
 
@@ -99,7 +99,9 @@ impl Imports {
         for import in list {
             match (import.is_module, import.is_static, import.on_demand()) {
                 (true, _, _) => imports.modules = true,
-                (false, true, Some(_)) => imports.static_on_demand = true,
+                (false, true, Some(owner)) => {
+                    imports.static_on_demand.insert(owner.to_owned());
+                }
                 (false, true, None) => {
                     imports.static_singles.insert(import.simple().to_owned());
                 }
@@ -123,6 +125,7 @@ pub struct Scope<'a> {
     packages: &'a Packages,
     package: String,
     declared: BTreeSet<String>,
+    statics: bool,
 }
 
 impl<'a> Scope<'a> {
@@ -136,7 +139,23 @@ impl<'a> Scope<'a> {
                 .filter(|node| is_type_decl(node.kind))
                 .filter_map(|decl| type_name(lexed, decl))
                 .collect(),
+            statics: true,
         }
+    }
+
+    #[must_use]
+    pub fn detached(packages: &'a Packages, package: &str, declared: &BTreeSet<String>) -> Self {
+        Self {
+            packages,
+            package: package.to_owned(),
+            declared: declared.clone(),
+            statics: false,
+        }
+    }
+
+    #[must_use]
+    pub fn binding(&self, name: &str, imports: &[Import]) -> Binding {
+        self.resolve(name, &Imports::of(imports))
     }
 
     fn qualify(package: &str, name: &str) -> String {
@@ -170,11 +189,25 @@ impl<'a> Scope<'a> {
             Some(_) => return Binding::Type(Self::qualify(&self.package, name)),
             None => {}
         }
-        if imports.static_on_demand || imports.modules {
+        if imports.modules || (!self.statics && !imports.static_on_demand.is_empty()) {
             return Binding::Unknown;
         }
 
         let mut suppliers = BTreeSet::new();
+
+        for owner in &imports.static_on_demand {
+            let Some(types) = self.packages.type_members(owner) else {
+                return Binding::Unknown;
+            };
+
+            match types.get(name) {
+                Some(MemberType::Uncertain) => return Binding::Unknown,
+                Some(member) => {
+                    suppliers.extend(member.imported_into(&self.package).map(str::to_owned));
+                }
+                None => {}
+            }
+        }
 
         for package in imports
             .on_demand
@@ -669,13 +702,71 @@ pub mod tests {
         );
     }
 
+    const ASSERT: &str = "package org.junit;\npublic class Assert {\n    public static void assertEquals(long a, long b) {}\n}\n";
+    const HOLDER: &str = "package lib;\npublic class Holder extends Base {\n    public static class Map {}\n    public class List {}\n}\n";
+    const BASE: &str = "package lib;\npublic class Base {\n    public interface Set {}\n}\n";
+    const ORPHAN: &str = "package lib;\npublic class Orphan extends gone.Missing {}\n";
+
     #[test]
-    fn static_and_module_imports_block_the_on_demand_tier() {
-        let source = "package app;\nimport java.util.*;\nimport static org.junit.Assert.*;\nclass A { List a; }";
+    fn static_wildcards_supply_their_static_member_types_to_the_on_demand_tier() {
+        let junit = "package app;\nimport java.util.*;\nimport static org.junit.Assert.*;\nclass A { List a; void t() { assertEquals(1, 1); } }";
+        let inner = "package app;\nimport java.util.*;\nimport static lib.Holder.*;\nclass A { List a; Date d; }";
+        let declared = "package app;\nimport java.util.*;\nimport static lib.Holder.*;\nclass A { List a; Map m; }";
+        let inherited = "package app;\nimport java.util.*;\nimport static lib.Holder.*;\nclass A { List a; Set s; }";
+        let library = [ASSERT, HOLDER, BASE];
 
         assert_eq!(
-            rewrite(source, WildcardImports::Expand, 5, &[]),
-            "java.util.* org.junit.Assert.*"
+            rewrite(junit, WildcardImports::Expand, 5, &library),
+            "java.util.List org.junit.Assert.*"
+        );
+        assert_eq!(
+            rewrite(inner, WildcardImports::Expand, 5, &library),
+            "java.util.Date java.util.List lib.Holder.*"
+        );
+        for source in [declared, inherited] {
+            assert_eq!(
+                rewrite(source, WildcardImports::Expand, 5, &library),
+                "java.util.* lib.Holder.*",
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_collapse_never_makes_a_static_member_type_ambiguous() {
+        let source = "package app;\nimport java.util.List;\nimport java.util.Map;\nimport static lib.Holder.*;\nclass A { List a; Map m; }";
+        let unrelated = "package app;\nimport java.util.List;\nimport java.util.Date;\nimport static lib.Holder.*;\nclass A { List a; Date d; }";
+        let library = [HOLDER, BASE];
+
+        assert_eq!(
+            rewrite(source, WildcardImports::Collapse, 2, &library),
+            "java.util.List java.util.Map lib.Holder.*"
+        );
+        assert_eq!(
+            rewrite(unrelated, WildcardImports::Collapse, 2, &library),
+            "java.util.* lib.Holder.*"
+        );
+    }
+
+    #[test]
+    fn unreadable_static_owners_and_module_imports_block_the_on_demand_tier() {
+        let unknown = "package app;\nimport java.util.*;\nimport static org.unknown.Assert.*;\nclass A { List a; }";
+        let orphan =
+            "package app;\nimport java.util.*;\nimport static lib.Orphan.*;\nclass A { List a; }";
+        let module =
+            "package app;\nimport java.util.*;\nimport module java.base;\nclass A { List a; }";
+
+        assert_eq!(
+            rewrite(unknown, WildcardImports::Expand, 5, &[]),
+            "java.util.* org.unknown.Assert.*"
+        );
+        assert_eq!(
+            rewrite(orphan, WildcardImports::Expand, 5, &[ORPHAN]),
+            "java.util.* lib.Orphan.*"
+        );
+        assert_eq!(
+            rewrite(module, WildcardImports::Expand, 5, &[]),
+            "java.util.* java.base"
         );
     }
 

@@ -661,6 +661,10 @@ fn dependency_annotations_come_from_the_local_maven_repository() {
 
 const PUBLIC_CLASS: u16 = 0x0021;
 const PACKAGE_CLASS: u16 = 0x0020;
+const PUBLIC_STATIC: u16 = 0x0009;
+const PUBLIC_INNER: u16 = 0x0001;
+const PUBLIC_STATIC_INTERFACE: u16 = 0x0609;
+const OBJECT: &str = "java/lang/Object";
 const JDK_CLASSES: [(&str, &[&str]); 3] = [
     (
         "java/lang",
@@ -702,7 +706,12 @@ fn fake_jdk(sandbox: &Sandbox) -> std::path::PathBuf {
             classes.iter().map(move |class| {
                 (
                     format!("LMNOPQR/java.base/{package}/{class}.sig"),
-                    Vec::new(),
+                    classes::class_with_members(
+                        &format!("{package}/{class}"),
+                        PUBLIC_CLASS,
+                        OBJECT,
+                        &[],
+                    ),
                 )
             })
         })
@@ -753,6 +762,37 @@ fn wildcard_project(sandbox: &Sandbox, with_jar: bool) {
                 (
                     "org/lib/Internal.class",
                     classes::plain_class("org/lib/Internal", PACKAGE_CLASS),
+                ),
+                (
+                    "org/lib/Assertions.class",
+                    classes::class_with_members("org/lib/Assertions", PUBLIC_CLASS, OBJECT, &[]),
+                ),
+                (
+                    "org/lib/BaseMatchers.class",
+                    classes::class_with_members(
+                        "org/lib/BaseMatchers",
+                        PUBLIC_CLASS,
+                        OBJECT,
+                        &[("Description", PUBLIC_STATIC_INTERFACE)],
+                    ),
+                ),
+                (
+                    "org/lib/Matchers.class",
+                    classes::class_with_members(
+                        "org/lib/Matchers",
+                        PUBLIC_CLASS,
+                        "org/lib/BaseMatchers",
+                        &[("Matcher", PUBLIC_STATIC), ("Set", PUBLIC_INNER)],
+                    ),
+                ),
+                (
+                    "org/lib/Broken.class",
+                    classes::class_with_members(
+                        "org/lib/Broken",
+                        PUBLIC_CLASS,
+                        "org/gone/Missing",
+                        &[],
+                    ),
                 ),
             ],
         );

@@ -407,6 +407,47 @@ mod tests {
     }
 
     #[test]
+    fn static_member_types_take_part_in_the_import_check() {
+        let input = "package app;\nimport java.util.*;\nimport static lib.Holder.*;\nclass A { List a; Color c; }";
+        let holder = "package lib;\npublic class Holder {\n    public static class Color {}\n}\n";
+
+        let packages = wildcards::tests::packages(&[input, holder]);
+        let java = Style::default().java;
+        let lexed = lex(input);
+        let tree = parse(&lexed).unwrap();
+
+        let verdict = |imports: &str| {
+            let output = format!("package app;\n{imports}\nclass A {{ List a; Color c; }}");
+
+            check_with(
+                &lexed,
+                &tree,
+                &output,
+                &java,
+                Recovery::Off,
+                Some(&packages),
+            )
+        };
+
+        assert_eq!(
+            verdict("import java.util.List;\nimport static lib.Holder.*;"),
+            Ok(())
+        );
+        assert_eq!(
+            verdict("import java.util.List;\nimport java.awt.*;\nimport static lib.Holder.*;"),
+            Err(UnsafeReason::ImportResolutionChanged {
+                name: "Color".to_owned()
+            })
+        );
+        assert_eq!(
+            verdict("import java.util.List;"),
+            Err(UnsafeReason::ImportResolutionChanged {
+                name: "lib.Holder.*".to_owned()
+            })
+        );
+    }
+
+    #[test]
     fn removing_implied_modifiers_is_safe_only_with_the_setting() {
         let input = "interface I { public static final int X = 1; public abstract void m(); }";
         let output = "interface I { int X = 1; void m(); }";

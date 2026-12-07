@@ -7,8 +7,13 @@ use std::{
     sync::Arc,
 };
 
+use parking_lot::Mutex;
 use zip::ZipArchive;
 
+use super::{
+    classfile::{self, ClassInfo},
+    read_member,
+};
 use crate::java::packages::{Access, Members};
 
 const JAVA_HOME: &str = "JAVA_HOME";
@@ -21,9 +26,17 @@ const LEGACY_FEATURE_PREFIX: &str = "1";
 const MAX_RELEASE_BYTES: u64 = 64 * 1024;
 const INFO_FILES: [&str; 2] = ["module-info", "package-info"];
 
+#[derive(Debug)]
+enum ClassSource {
+    Entry(String),
+    Bytes(Vec<u8>),
+}
+
 #[derive(Debug, Default)]
 pub struct Jdk {
     packages: HashMap<String, Arc<Members>>,
+    classes: HashMap<String, ClassSource>,
+    archive: Mutex<Option<ZipArchive<BufReader<File>>>>,
 }
 
 impl Jdk {
@@ -45,17 +58,30 @@ impl Jdk {
         ))
         .ok()?;
         let mut packages: BTreeMap<String, Members> = BTreeMap::new();
+        let mut classes = HashMap::new();
 
         for name in archive.file_names().filter_map(Result::ok) {
-            if let Some((package, class)) = signature_class(&name, letter) {
+            let Some((package, class)) = signature_class(&name, letter) else {
+                continue;
+            };
+
+            if !class.contains('$') {
                 packages
-                    .entry(package)
+                    .entry(package.replace('/', "."))
                     .or_default()
                     .insert(class.to_owned(), Access::Public);
             }
+            classes.insert(
+                binary_name(package, class),
+                ClassSource::Entry(name.to_string()),
+            );
         }
 
-        let jdk = Self::from_packages(packages);
+        let jdk = Self {
+            classes,
+            archive: Mutex::new(Some(archive)),
+            ..Self::from_packages(packages)
+        };
 
         jdk.packages.contains_key(JAVA_LANG).then_some(jdk)
     }
@@ -67,12 +93,44 @@ impl Jdk {
                 .into_iter()
                 .map(|(package, members)| (package, Arc::new(members)))
                 .collect(),
+            classes: HashMap::new(),
+            archive: Mutex::new(None),
         }
+    }
+
+    #[must_use]
+    pub fn with_classes(mut self, classes: impl IntoIterator<Item = (String, Vec<u8>)>) -> Self {
+        self.classes.extend(
+            classes
+                .into_iter()
+                .map(|(binary, bytes)| (binary, ClassSource::Bytes(bytes))),
+        );
+        self
     }
 
     #[must_use]
     pub fn members(&self, package: &str) -> Option<Arc<Members>> {
         self.packages.get(package).cloned()
+    }
+
+    #[must_use]
+    pub fn class_info(&self, binary: &str) -> Option<ClassInfo> {
+        match self.classes.get(binary)? {
+            ClassSource::Bytes(bytes) => classfile::class_info(bytes),
+            ClassSource::Entry(entry) => {
+                let bytes = read_member(self.archive.lock().as_mut()?, entry)?;
+
+                classfile::class_info(&bytes)
+            }
+        }
+    }
+}
+
+fn binary_name(package: &str, class: &str) -> String {
+    if package.is_empty() {
+        class.to_owned()
+    } else {
+        format!("{package}/{class}")
     }
 }
 
@@ -119,7 +177,7 @@ fn release_letter(feature: u32) -> Option<char> {
     char::from_digit(feature, 36).map(|letter| letter.to_ascii_uppercase())
 }
 
-fn signature_class(entry: &str, letter: char) -> Option<(String, &str)> {
+fn signature_class(entry: &str, letter: char) -> Option<(&str, &str)> {
     let (releases, rest) = entry.split_once('/')?;
 
     if !releases
@@ -134,10 +192,10 @@ fn signature_class(entry: &str, letter: char) -> Option<(String, &str)> {
     let (directory, file) = path.rsplit_once('/')?;
     let class = file.strip_suffix(SIGNATURE)?;
 
-    if class.is_empty() || class.contains('$') || INFO_FILES.contains(&class) {
+    if class.is_empty() || INFO_FILES.contains(&class) {
         return None;
     }
-    Some((directory.replace('/', "."), class))
+    Some((directory, class))
 }
 
 #[cfg(test)]
@@ -147,8 +205,16 @@ pub mod tests {
     use zip::{ZipWriter, write::SimpleFileOptions};
 
     use super::*;
+    use crate::dependencies::classfile::tests::{TypeShape, type_file};
 
     pub fn fake_home(root: &Path, version: &str, entries: &[&str]) -> PathBuf {
+        let empty: Vec<(&str, Vec<u8>)> =
+            entries.iter().map(|entry| (*entry, Vec::new())).collect();
+
+        fake_home_with(root, version, &empty)
+    }
+
+    pub fn fake_home_with(root: &Path, version: &str, entries: &[(&str, Vec<u8>)]) -> PathBuf {
         let home = root.join("jdk");
         let lib = home.join("lib");
 
@@ -161,11 +227,11 @@ pub mod tests {
 
         let mut writer = ZipWriter::new(File::create(lib.join("ct.sym")).unwrap());
 
-        for entry in entries {
+        for (entry, bytes) in entries {
             writer
                 .start_file(*entry, SimpleFileOptions::default())
                 .unwrap();
-            writer.write_all(b"").unwrap();
+            writer.write_all(bytes).unwrap();
         }
         writer.finish().unwrap();
         home
@@ -201,6 +267,48 @@ pub mod tests {
         );
         assert_eq!(names("java.util"), Some(vec!["SequencedMap".to_owned()]));
         assert_eq!(names("java.io"), None);
+    }
+
+    #[test]
+    fn classes_are_read_from_the_current_release_signatures() {
+        let root = tempfile::tempdir().unwrap();
+        let map = |nested: &[(&str, &str, &str, u16)]| {
+            type_file(
+                "java/util/Map",
+                &TypeShape {
+                    access: 0x0601,
+                    super_class: Some("java/lang/Object"),
+                    interfaces: &[],
+                    nested,
+                },
+            )
+        };
+
+        let home = fake_home_with(
+            root.path(),
+            "21",
+            &[
+                ("L/java.base/java/lang/Object.sig", Vec::new()),
+                (
+                    "L/java.base/java/util/Map.sig",
+                    map(&[("java/util/Map$Entry", "java/util/Map", "Entry", 0x0609)]),
+                ),
+                ("K/java.base/java/util/Map.sig", map(&[])),
+                ("L/java.base/java/util/Map$Entry.sig", Vec::new()),
+            ],
+        );
+
+        let jdk = Jdk::from_home(&home).unwrap();
+        let info = jdk.class_info("java/util/Map").unwrap();
+
+        assert_eq!(info.members().count(), 1);
+        assert_eq!(jdk.class_info("java/lang/Object"), None);
+        assert_eq!(jdk.class_info("java/util/Missing"), None);
+        assert_eq!(
+            jdk.members("java.util")
+                .map(|members| members.keys().cloned().collect::<Vec<_>>()),
+            Some(vec!["Map".to_owned()])
+        );
     }
 
     #[test]

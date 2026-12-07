@@ -16,7 +16,7 @@ use proptest::prelude::*;
 
 const DEFAULT_CASES: u32 = 256;
 const PATH: &str = "Generated.java";
-const WILDCARD_IMPORTS: [&str; 16] = [
+const WILDCARD_IMPORTS: [&str; 18] = [
     "java.util.*",
     "java.awt.*",
     "java.sql.*",
@@ -33,6 +33,8 @@ const WILDCARD_IMPORTS: [&str; 16] = [
     "lib.a.Beta",
     "static java.lang.Math.max",
     "static java.util.Collections.*",
+    "static lib.a.Statics.*",
+    "static lib.b.Orphan.*",
 ];
 const TYPE_NAMES: [&str; 12] = [
     "List",

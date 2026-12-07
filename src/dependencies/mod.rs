@@ -1,4 +1,4 @@
-mod classfile;
+pub(crate) mod classfile;
 mod gradle;
 mod jdk;
 mod maven;
@@ -18,7 +18,11 @@ use rayon::prelude::*;
 use zip::ZipArchive;
 
 use self::maven::{Jars, Resolver};
-pub use self::{jdk::Jdk, repository::Repositories};
+pub use self::{
+    classfile::{ClassInfo, Nested},
+    jdk::Jdk,
+    repository::Repositories,
+};
 use crate::java::packages::{Access, Members};
 
 const MAX_CLASS_BYTES: u64 = 1024 * 1024;
@@ -254,6 +258,20 @@ impl Library {
     }
 
     #[must_use]
+    pub fn class_info(&self, binary: &str) -> Option<ClassInfo> {
+        let entry = format!("{binary}{CLASS_SUFFIX}");
+        let jar = *self.entries().get(&entry)?.first()?;
+
+        classfile::class_info(&self.read(jar, &entry)?)
+    }
+
+    #[must_use]
+    pub fn has_class(&self, binary: &str) -> bool {
+        self.entries()
+            .contains_key(&format!("{binary}{CLASS_SUFFIX}"))
+    }
+
+    #[must_use]
     pub fn lookup(&self, qualified: &str) -> Option<Found> {
         if let Some(cached) = self.cache.lock().get(qualified) {
             return cached.clone();
@@ -329,14 +347,14 @@ pub fn project_dir(file: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::{fs, io::Write};
 
     use zip::{ZipWriter, write::SimpleFileOptions};
 
     use super::*;
 
-    fn jar(path: &Path, classes: &[(&str, Vec<u8>)]) {
+    pub fn jar(path: &Path, classes: &[(&str, Vec<u8>)]) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
 
         let mut writer = ZipWriter::new(File::create(path).unwrap());

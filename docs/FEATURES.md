@@ -9,6 +9,6 @@
 
 ## Rewrites
 
-- [M] **Wildcard imports beside static on-demand imports.** `java.wildcard-imports` leaves alone any name that would reach the on-demand tier of a file with an `import static a.B.*` or a module import, because the member types those bring into scope are not listed. Test files often have one (`import static org.junit.Assert.*`), so their type wildcards never change.
-  - List the member types of `B`: its `B$Name` class files, or its nested types in source, plus those it inherits from its superclass and interfaces, which means reading their class files too. A supertype that cannot be read keeps the name undecidable.
-  - With that list, `expand` could also replace a static wildcard with single static imports, which needs the static fields and methods as well.
+- [M] **Static wildcards and module imports under `java.wildcard-imports`.** The static member types an `import static a.B.*` brings in are listed now, so type wildcards beside one change. Two gaps remain.
+  - `expand` never replaces a static wildcard with single static imports. That needs the static fields and methods of `B`, inherited ones included, read from class files and sources the way member types are. A single static import shadows every static wildcard for its name, so a method name that two static wildcards both supply must stay on demand, and a name that the file's own classes declare or inherit is not taken from the import at all.
+  - A module import (`import module M;`) still leaves every name that reaches the on-demand tier undecidable. Listing it needs the packages `M` exports, and those of the modules it requires transitively: `module-info.sig` in `ct.sym` for the JDK, `module-info.class` or the automatic module name for a jar.

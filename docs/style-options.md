@@ -57,11 +57,16 @@ Rewriting a wildcard needs the full list of classes in each package involved. It
 - **The source tree**: the file's source root and, in the Maven and Gradle layout (`src/<set>/java`), the module's other source sets. A file sees its own set and `src/main/java`; a class that only another set declares makes its name undecidable.
 - **The project's dependencies**, found as for `java.dependency-annotations`: the nearest `pom.xml`, `build.gradle.kts` or `build.gradle` above the file, and the jars in the local Maven and Gradle caches. From another package, only public classes count.
 
-Imports change only when every name the change could affect still refers to the same class: classes declared in the file come first, then single-type imports, then the file's own package, then the wildcards and `java.lang` together. The imports stay as they are when:
+Imports change only when every name the change could affect still refers to the same class: classes declared in the file come first, then single-type imports, then the file's own package, then the wildcards, `java.lang` and the static wildcards together.
+
+A static wildcard `import static a.B.*` brings in the static member types of `B`: those it declares and those it inherits from its superclass and interfaces, the way `javac` sees them. A member type of an interface counts as static, and an inner class (a nested class without `static`) does not. `B` and its supertypes are read from the source tree, from the dependency jars (the `InnerClasses` attribute of each class file) or from the JDK's `ct.sym`, so a test file with `import static org.junit.Assert.*` has its type wildcards rewritten like any other file.
+
+The imports stay as they are when:
 
 - there is no JDK or no build file, a dependency is missing from the caches, the Gradle build declares dependencies that cannot be read from its text (`project(…)`, `projects.…`, `files(…)`, `fileTree(…)`, `kotlin(…)`, `gradleApi()`, `localGroovy()`), a Java file of the module does not parse, or the module has Kotlin, Groovy or Scala sources
 - a name the file uses could come from two wildcards, or from a wildcard and `java.lang`
-- the file has an `import static a.B.*` or a module import, and a name the change affects would reach them, because the member types they bring in are not listed
+- the file has an `import static a.B.*` and a name the change affects would reach it, while `B` or one of its supertypes cannot be read, or two of its supertypes bring in different types of that name
+- the file has a module import and a name the change affects would reach it, because the packages a module brings in are not listed
 - for `collapse`, the new wildcard would offer a name the file uses that the file declares itself, that its own package or `java.lang` holds, that another wildcard supplies, or that nothing imports today
 
 Classes that exist only in generated sources or in ignored directories are not seen, and the JDK's newest release is used even for a project that targets an older one. The result therefore depends on the JDK and the caches of the machine, as with `java.dependency-annotations`: run it where the project builds.
