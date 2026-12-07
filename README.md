@@ -50,7 +50,7 @@ RUSTFLAGS="-C target-cpu=native" cargo install --locked --git https://github.com
 
 A binary built this way may not run on an older CPU. For one to copy to other machines, build with `RUSTFLAGS=""`, which replaces the configured flags.
 
-On Arch Linux, `packaging/arch/PKGBUILD` builds a `java-formatter-git` package from `master` that also installs the bash, fish and zsh completions. It adds `-C target-cpu=native` to the `RUSTFLAGS` that `makepkg` exports, since those would otherwise replace the configured flags:
+On Arch Linux, `packaging/arch/PKGBUILD` builds a `java-formatter-git` package from `master` that also installs the bash, fish and zsh completions. It adds `-C target-cpu=native` to the `RUSTFLAGS` that `makepkg` exports, since those would otherwise replace the configured flags. It builds with whichever `cargo` is on `PATH`, so a toolchain installed by `rustup.sh` into `~/.cargo/bin` serves and `makepkg -si` never pulls in the `rust` package beside it:
 
 ```sh
 cd packaging/arch && makepkg -si
