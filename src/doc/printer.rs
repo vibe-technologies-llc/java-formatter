@@ -138,6 +138,11 @@ impl<'a> Printer<'a, '_> {
 
                 self.stack.push(Command::new(indent, mode, inner));
             }
+            Doc::Align(inner) => {
+                let indent = self.aligned(&indent);
+
+                self.stack.push(Command::new(indent, mode, inner));
+            }
             Doc::Isolate(inner) => self.stack.push(Command::new(indent, mode, inner)),
             Doc::Group { contents, broken } => {
                 let chosen = if mode == Mode::Flat && !self.remeasure {
@@ -294,7 +299,7 @@ impl<'a> Printer<'a, '_> {
                     self.column += 1;
                     return;
                 }
-                LineKind::Hard | LineKind::Fresh | LineKind::AfterLineComment => {
+                LineKind::Hard | LineKind::Fresh | LineKind::AfterLineComment | LineKind::Kept => {
                     self.remeasure = true;
                 }
             }
@@ -343,6 +348,19 @@ impl<'a> Printer<'a, '_> {
     fn at_line_start(&self) -> bool {
         let tail = self.out.rsplit('\n').next().unwrap_or("");
         tail.chars().all(|ch| ch == ' ' || ch == '\t')
+    }
+
+    fn aligned(&self, indent: &Rc<Indentation>) -> Rc<Indentation> {
+        if self.column <= indent.width {
+            return Rc::clone(indent);
+        }
+
+        let padding = " ".repeat(self.column - indent.width);
+
+        Rc::new(Indentation {
+            text: format!("{}{padding}", indent.text),
+            width: self.column,
+        })
     }
 
     fn deeper(&self, indent: &Indentation, kind: IndentKind) -> Rc<Indentation> {
@@ -426,7 +444,9 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
             Doc::Concat(parts) | Doc::Fill(parts) => {
                 pending.extend(parts.iter().rev().map(|part| (mode, part, from_rest)));
             }
-            Doc::Indent(_, inner) | Doc::Isolate(inner) => pending.push((mode, inner, from_rest)),
+            Doc::Indent(_, inner) | Doc::Align(inner) | Doc::Isolate(inner) => {
+                pending.push((mode, inner, from_rest));
+            }
             Doc::Group { contents, broken } => {
                 let mode = if *broken { Mode::Break } else { mode };
 
@@ -475,6 +495,7 @@ fn flat_width(doc: &Doc) -> usize {
         Doc::Concat(parts) | Doc::Fill(parts) => parts.iter().map(flat_width).sum(),
         Doc::Group { contents, .. }
         | Doc::Indent(_, contents)
+        | Doc::Align(contents)
         | Doc::Isolate(contents)
         | Doc::LineSuffix(contents) => flat_width(contents),
         Doc::IfBreak { flat, .. } => flat_width(flat),
@@ -642,6 +663,65 @@ mod tests {
 
         assert_eq!(print(&single, &options(80)), "a /* a */ /* b */");
         assert_eq!(print(&spanning, &options(80)), "a /*\n*/\n/* b */");
+    }
+
+    fn aligned_call(use_tabs: bool) -> String {
+        let items = Doc::join(
+            &Doc::concat([Doc::text(","), Doc::line()]),
+            ["int a", "int b"].map(Doc::text),
+        );
+        let doc = Doc::indent(Doc::concat([
+            Doc::hardline(),
+            Doc::group(Doc::concat([
+                Doc::text("void f("),
+                Doc::align(items),
+                Doc::text(")"),
+            ])),
+        ]));
+
+        print(
+            &doc,
+            &PrintOptions {
+                use_tabs,
+                ..options(12)
+            },
+        )
+    }
+
+    #[test]
+    fn an_aligned_group_breaks_under_its_first_item() {
+        assert_eq!(
+            aligned_call(false),
+            "\n    void f(int a,\n           int b)"
+        );
+        assert_eq!(aligned_call(true), "\n\tvoid f(int a,\n\t       int b)");
+    }
+
+    #[test]
+    fn kept_lines_always_break_but_measure_like_soft_lines() {
+        let chain = Doc::group(Doc::concat([
+            Doc::text("items"),
+            Doc::continuation(Doc::concat([
+                Doc::kept_line(),
+                Doc::text(".stream()"),
+                Doc::kept_line(),
+                Doc::text(".toList()"),
+            ])),
+        ]));
+        let doc = Doc::group(Doc::concat([
+            Doc::text("call("),
+            Doc::continuation(Doc::concat([Doc::softline(), chain])),
+            Doc::text(")"),
+        ]));
+
+        assert_eq!(
+            print(&doc, &options(30)),
+            "call(items\n                .stream()\n                .toList())"
+        );
+        assert_eq!(
+            print(&doc, &options(20)),
+            "call(\n        items\n                .stream()\n                .toList())"
+        );
     }
 
     #[test]

@@ -13,6 +13,7 @@ pub enum LineKind {
     Hard,
     Fresh,
     AfterLineComment,
+    Kept,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +33,7 @@ pub enum Doc {
         broken: bool,
     },
     Indent(IndentKind, Box<Doc>),
+    Align(Box<Doc>),
     Line(LineKind),
     IfBreak {
         broken: Box<Doc>,
@@ -111,6 +113,10 @@ impl Doc {
         Self::Indent(IndentKind::Continuation, Box::new(contents))
     }
 
+    pub fn align(contents: Doc) -> Self {
+        Self::Align(Box::new(contents))
+    }
+
     pub fn isolate(contents: Doc) -> Self {
         Self::Isolate(Box::new(contents))
     }
@@ -129,6 +135,10 @@ impl Doc {
 
     pub fn fresh_line() -> Self {
         Self::Line(LineKind::Fresh)
+    }
+
+    pub fn kept_line() -> Self {
+        Self::Line(LineKind::Kept)
     }
 
     pub fn after_line_comment() -> Self {
@@ -178,7 +188,7 @@ impl Doc {
             Self::BreakParent => true,
             Self::Group { broken, .. } => *broken,
             Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::forces_break),
-            Self::Indent(_, inner) => inner.forces_break(),
+            Self::Indent(_, inner) | Self::Align(inner) => inner.forces_break(),
             Self::IfBreak { broken, flat } => broken.forces_break() || flat.forces_break(),
             Self::Choice { fallback, .. } => fallback.forces_break(),
             Self::Nil
@@ -200,7 +210,7 @@ impl Doc {
             Self::Concat(parts) | Self::Fill(parts) => {
                 parts.iter().any(Self::contains_hardline_outside_suffixes)
             }
-            Self::Indent(_, inner) | Self::Isolate(inner) => {
+            Self::Indent(_, inner) | Self::Align(inner) | Self::Isolate(inner) => {
                 inner.contains_hardline_outside_suffixes()
             }
             Self::IfBreak { broken, flat } => {
@@ -231,6 +241,7 @@ impl Doc {
                 contents: inner, ..
             }
             | Self::Indent(_, inner)
+            | Self::Align(inner)
             | Self::Isolate(inner) => inner.contains_line_suffix(),
             Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::contains_line_suffix),
             Self::IfBreak { broken, flat } => {
@@ -257,9 +268,10 @@ impl Doc {
             Self::Comment(comment) => comment.one_line_text().is_none(),
             Self::Group { contents, .. } => contents.contains_hardline(),
             Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::contains_hardline),
-            Self::Indent(_, inner) | Self::LineSuffix(inner) | Self::Isolate(inner) => {
-                inner.contains_hardline()
-            }
+            Self::Indent(_, inner)
+            | Self::Align(inner)
+            | Self::LineSuffix(inner)
+            | Self::Isolate(inner) => inner.contains_hardline(),
             Self::IfBreak { broken, flat } => {
                 broken.contains_hardline() || flat.contains_hardline()
             }
