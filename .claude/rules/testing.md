@@ -59,6 +59,8 @@ paths:
 
 `cargo xtask fuzz` seeds each target's corpus from the fixtures and from `tests/regressions/<target>/`, then runs with `--sanitizer none` and `-timeout=10`, so an input that takes over 10 s fails the run as a crash. That is enough because `unsafe` is forbidden. A crash becomes a file under `tests/regressions/<target>/` before it is fixed; the `fuzz-and-triage` skill has the steps.
 
+`.github/workflows/fuzz.yml` runs `cargo xtask fuzz --target java_format --seconds 3600` every night, and any target for any duration by hand (`gh workflow run fuzz.yml -f target=… -f seconds=…`). It keeps each target's corpus in the Actions cache, so every run starts where the last one stopped, and a failing run uploads `fuzz/artifacts/<target>` as the `fuzz-artifacts-<target>` artifact for triage.
+
 ## Corpus sweeps and benches
 
 - **Corpus.** `cargo xtask corpus <dirs…>` formats every supported file under every profile, twice. It reports, per profile, the file count, how many files formatting changed, and the count of each outcome by error code. Rejected input, meaning syntax errors, is counted but does not fail the run. Failing inputs, and the first-pass output, are copied to `corpus-failures/<profile>/<code>/`.

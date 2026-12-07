@@ -5,7 +5,7 @@ description: Use to run the fuzzers or to handle a crash they found (a panic, an
 
 # Fuzzing and triage
 
-1. Run `cargo xtask fuzz --seconds 300`, or add `--target java_format` for a single target. Corpora are seeded from `tests/fixtures` and from every past finding in `tests/regressions/<target>/`, and artifacts land in `fuzz/artifacts/<target>/`. Both are ignored by Git.
+1. Long campaigns run in CI (`.github/workflows/fuzz.yml`): fetch a failed run's findings with `gh run download <run-id> -n fuzz-artifacts-<target> -D fuzz/artifacts/<target>`, then go on from step 2. Locally, run `cargo xtask fuzz --seconds 300`, or add `--target java_format` for a single target. Corpora are seeded from `tests/fixtures` and from every past finding in `tests/regressions/<target>/`, and artifacts land in `fuzz/artifacts/<target>/`. Both are ignored by Git.
 2. Reproduce a crash with `cargo +nightly fuzz run --sanitizer none <target> fuzz/artifacts/<target>/<crash>`. The panic message names the profile and the failure.
 3. Minimise it with `cargo +nightly fuzz tmin --sanitizer none <target> <crash>`. `tmin` keeps any crash, not necessarily the original one, so check that the minimised file fails with the same message. Then delta-minimise by hand until the input reads as Java, and work out which rule breaks.
 4. For non-idempotence:
