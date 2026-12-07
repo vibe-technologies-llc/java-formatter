@@ -119,6 +119,8 @@ max-width = 140
 | `cargo bench` | Single-file and whole-tree benchmarks |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests; needs JDK 17+ |
 
+[CONTRIBUTING.md](CONTRIBUTING.md) covers how to contribute.
+
 CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, `cargo xtask gradle-plugin` and an Arch package build of the commit on every push to `master` and every pull request.
 
 ## License

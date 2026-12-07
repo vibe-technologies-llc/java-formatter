@@ -1,0 +1,58 @@
+name: Bug report
+description: Wrong or unsafe output, a crash, or a file that is rejected when it should format
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for output that is wrong, unstable (a second run changes the file again) or unsafe, and for crashes. For a vulnerability, follow [SECURITY.md](https://github.com/vibe-technologies-llc/java-formatter/security/policy) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `java-formatter --version`, and the commit if you built from source.
+      placeholder: java-formatter 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Minimal input
+      description: The smallest file that still shows the problem. Remove everything that does not matter.
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Effective configuration
+      description: The output of `java-formatter --print-config FILE` for that file.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: error-code
+    attributes:
+      label: Error code
+      description: The `code` field from `java-formatter --message-format json`, such as `unsafe-format` or `java-syntax`. Leave empty when the file formatted without an error.
+      placeholder: unsafe-format
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected output
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual output
+      description: What the formatter produced, or the error it printed.
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: The command line, the operating system, and whether the problem appears under other presets.

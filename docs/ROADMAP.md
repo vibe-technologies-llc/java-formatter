@@ -7,7 +7,6 @@ Open work only. The work is split by kind into the files below. Each file keeps 
 | [FEATURES.md](FEATURES.md) | Gaps: settings, rewrites and modes that are not built |
 | [TESTING.md](TESTING.md) | Proof and tooling: differentials, sweeps and fuzz coverage still missing |
 | [BUGS.md](BUGS.md) | Wrong output or crashes that are known and not yet fixed |
-| [COMMUNITY.md](COMMUNITY.md) | Contribution guides, GitHub templates and project policies that are not written |
 
 A file for performance work is created when its first entry arrives.
 

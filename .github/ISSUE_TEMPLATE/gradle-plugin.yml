@@ -1,0 +1,43 @@
+name: Gradle plugin
+description: A problem with the java-formatter Gradle plugin
+labels: [gradle-plugin]
+body:
+  - type: input
+    id: gradle
+    attributes:
+      label: Gradle version
+      description: The output of `./gradlew --version`.
+      placeholder: Gradle 9.9
+    validations:
+      required: true
+  - type: input
+    id: jdk
+    attributes:
+      label: JDK
+      description: The vendor and version Gradle runs on.
+      placeholder: Temurin 17
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: java-formatter version
+      description: The output of `java-formatter --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: block
+    attributes:
+      label: The javaFormatter block
+      description: The `javaFormatter { }` block from your build, and the plugin lines from `plugins { }`.
+      render: kotlin
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: The task you ran, what you expected, and what you got. Include the Gradle output.
+      render: text
+    validations:
+      required: true

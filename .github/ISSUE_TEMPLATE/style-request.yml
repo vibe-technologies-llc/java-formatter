@@ -1,0 +1,50 @@
+name: Style request
+description: A new setting or layout rule
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/style-options.md](https://github.com/vibe-technologies-llc/java-formatter/blob/master/docs/style-options.md) and [docs/ROADMAP.md](https://github.com/vibe-technologies-llc/java-formatter/blob/master/docs/ROADMAP.md) first, in case the setting exists or is already planned.
+  - type: textarea
+    id: motivation
+    attributes:
+      label: What and why
+      description: The layout or rewrite you want, and the problem the current output causes.
+    validations:
+      required: true
+  - type: textarea
+    id: before
+    attributes:
+      label: Before
+      description: The code as the formatter lays it out today.
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: after
+    attributes:
+      label: After
+      description: The code as you want it laid out.
+      render: java
+    validations:
+      required: true
+  - type: dropdown
+    id: styles
+    attributes:
+      label: Existing styles that do it this way
+      multiple: true
+      options:
+        - IntelliJ
+        - Google
+        - AOSP
+        - Eclipse
+        - None of them
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: setting
+    attributes:
+      label: Proposed setting
+      description: A key, its values and its default, if you have a view. Leave empty to leave the design open.
