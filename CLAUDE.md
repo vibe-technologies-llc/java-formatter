@@ -51,4 +51,4 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 
 User-facing documentation is in `README.md`, `docs/configuration.md`, `docs/style-options.md` and `docs/gradle-plugin.md`.
 
-Open work is in `docs/ROADMAP.md`, which indexes `docs/FEATURES.md` and `docs/TESTING.md`. Read it before starting new work. A change that implements an entry deletes it.
+Open work is in `docs/ROADMAP.md`, which indexes `docs/FEATURES.md`, `docs/TESTING.md`, `docs/BUGS.md` and `docs/COMMUNITY.md`. Read it before starting new work. A change that implements an entry deletes it.
