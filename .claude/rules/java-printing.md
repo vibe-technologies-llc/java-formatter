@@ -37,6 +37,7 @@ The defaults follow IntelliJ: 4-space indent, 8-space continuation, 120 columns,
   - Trailing block comments do not count, and hard lines inside line suffixes do not count either. Those comments float to line ends, so they can move into or out of the list between passes, and a decision that saw them would flip and lose idempotency.
 - A binary chain breaks at every operator of the level, with the operator at the end or start per `java.binary-operator-position`.
 - A method chain breaks before every `.call()` once the chain has at least two calls and does not fit. A short or capitalised head (`List.of`, `this.x`) stays joined to its first call.
+- An integer literal, or a float literal ending in `.`, keeps a space before a following `.` token that has no comment before it (`0 .E`, `1 .toString()`), because joined they lex as a float literal. `token_text` adds it, so every printing path gets it.
 - Enum constants go one per line when any constant has arguments, a body or annotations, or when the source already had them on separate lines.
 - The closing delimiter's trailing comment goes outside the group (`tok_split`). A `// comment` after `)` therefore never forces the list itself to break.
 - A sole element array in annotation arguments hugs the parentheses when no comment sits around it: `@Target({`, the elements one level in, then `})`. Every other argument list goes through `delimited`.

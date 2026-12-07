@@ -130,10 +130,29 @@ impl Formatter<'_> {
         match self.lexed.kind(token) {
             TokenKind::TextBlock => Doc::verbatim(text),
             TokenKind::IntLit if self.style.java.uppercase_long_suffix && text.ends_with('l') => {
-                Doc::text(format!("{}L", &text[..text.len() - 1]))
+                Doc::text(format!(
+                    "{}L{}",
+                    &text[..text.len() - 1],
+                    self.dot_gap(token)
+                ))
             }
-            _ => Doc::text(text),
+            _ if self.dot_gap(token).is_empty() => Doc::text(text),
+            _ => Doc::text(format!("{text} ")),
         }
+    }
+
+    fn dot_gap(&self, token: usize) -> &'static str {
+        let joinable = match self.lexed.kind(token) {
+            TokenKind::IntLit => true,
+            TokenKind::FloatLit => self.lexed.text(token).ends_with('.'),
+            _ => false,
+        };
+        let dot = token + 1;
+        let member_access = dot < self.lexed.eof()
+            && self.lexed.text(dot) == "."
+            && self.lexed.comments_before(dot).next().is_none();
+
+        if joinable && member_access { " " } else { "" }
     }
 
     pub fn element_order(&self, open: usize) -> Option<&[usize]> {

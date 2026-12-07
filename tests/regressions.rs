@@ -92,6 +92,9 @@ const CASES: &[&str] = &[
     "// header\n\nimport a.Gone;\n    broken here;\n",
     "class A {\n    void f() {\n        a();\n\n\r        b( );\n    }\n}\n",
     "package p;\n// header\n\nimport a.Gone;\n",
+    "class A { void f() {0 .E;} }",
+    "class A { void f() { 1 .toString(); 1 .f; 1 .d; 0x1 .f; 07 .e; 1L .x; 1. .x; 1.5 .x; 1e5 .x; 1f .x; 0b1 .x; } }",
+    "class A { void f() { 0 /* c */ .E; 1 // c\n .toString().trim().length(); } }",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {
