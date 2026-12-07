@@ -28,6 +28,7 @@ Every setting below can be written in a configuration file, set through an envir
 | `java.blank-lines-before-class-end` | `0` | 0–10 | Blank lines before a type's closing brace. |
 | `java.binary-operator-position` | `end` | `end`, `start` | Whether a wrapped binary expression ends each line with the operator, or starts the next line with it. |
 | `java.paragraphs` | `true` | bool | Semantic statement paragraphs; see below. |
+| `java.javadoc-reflow` | `false` | bool | Rewraps Javadoc comments to `max-width`; see below. |
 | `java.final-locals` | `false` | bool | Adds `final` to local variables and enhanced-`for` variables that are initialised and never reassigned. |
 | `java.final-parameters` | `false` | bool | Adds `final` to parameters of methods and constructors with a body that never reassign them. |
 | `java.final-catch-parameters` | `false` | bool | Adds `final` to `catch` parameters that the handler never reassigns, including multi-catch parameters. |
@@ -90,6 +91,18 @@ The pass only ever adds blank lines; it never removes or reorders anything. It l
 - statements already separated by a blank line or a comment
 - statements inside a formatter-off region
 
+### Javadoc reflow
+
+With `java.javadoc-reflow` on, every `/**` comment whose lines all start with `*` is laid out again. Only spacing and line breaks change: the words stay the same and in the same order.
+
+- **Prose** is wrapped to `max-width`, measured from the comment's own indentation. A word longer than the line, such as a URL, stands alone on its line.
+- **Paragraphs** end at a blank ` *` line. A word that starts with `<p>` (or `<p` with attributes) also starts a new paragraph, and a `<p>` standing alone is joined to the word after it, as the Google style asks. Exactly one blank ` *` line separates two paragraphs, and leading and trailing blank lines go.
+- **Block tags** follow one blank ` *` line, with no blank lines between them. A tag's continuation lines are indented four spaces, as google-java-format does. The descriptions of consecutive `@param` tags start in one column, as do those of consecutive `@throws` and `@exception` tags; `@return` and the other tags are followed by a single space.
+- **Kept as written**, line by line: everything from an opening `<pre>`, `<table>`, `<ul>`, `<ol>`, `<dl>`, `<blockquote>` or `<h1>`–`<h6>` to its closing tag, a line holding `<li>`, `<dt>`, `<dd>`, `<tr>`, `<td>` or `<th>`, and a `{@code}`, `{@literal}` or `{@snippet}` that spans several lines. A region that is never closed keeps the rest of the comment as written. The text before such a region on its first line, and after it on its last, stays on those lines.
+- **Never broken**: a `{@code …}` or `{@literal …}` on one line, spacing included, and the reference of `{@link …}` and the other inline tags, of `@see`, of `@param` and of `@throws`, including the spaces inside its parentheses. A word that starts with `@` never begins a line, where Javadoc would read it as a block tag.
+- **One-line comments**: `/** Text. */` on a line of its own stays on one line while it fits, and is broken over several lines when it does not, or when it holds more than one paragraph. A comment already on several lines is never joined into one.
+- **Left alone**: `/*` comments, `/***` banners, `/**` comments with a line that does not start with `*`, a comment that trails code on its line, a one-line comment that shares its line with code, and Markdown documentation comments (`///`, JEP 467).
+
 ## Gradle
 
 | Key | Default | Values | Effect |
@@ -114,6 +127,8 @@ A preset sets several keys at once. It applies below the layer that names it, so
 | `aosp` | 4 | 8 | 100 | `start` | static, `android.*`, `androidx.*`, `com.android.*`, others, `java.*`, `javax.*` |
 
 Every preset sets `java.argument-wrapping` to `chop`. google-java-format, which `google` and `aosp` follow, puts arguments and parameters all on one line, all on the next line, or one per line, and packs several per line only when every argument is a short literal or name. IntelliJ's own default leaves long lists unwrapped, which neither value reproduces, so `intellij` keeps the formatter's established layout. `fill` is the layout of Eclipse's built-in profile, "Wrap where necessary".
+
+`google` also turns on `java.javadoc-reflow`.
 
 ## Regions left as written
 

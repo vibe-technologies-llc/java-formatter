@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use super::{
+    javadoc,
     lexer::{Lexed, TokenKind, TriviaKind, lex},
     packages::Packages,
     parser::{Recovery, parse_with},
@@ -83,24 +84,33 @@ pub fn check_with(
             )
             .map_err(|name| UnsafeReason::ImportResolutionChanged { name })?;
     }
-    if comments(input) != comments(&formatted) {
+    if comments(input, java) != comments(&formatted, java) {
         return Err(UnsafeReason::CommentsChanged);
     }
     Ok(())
 }
 
-pub fn comments(lexed: &Lexed<'_>) -> Vec<String> {
-    let mut out: Vec<String> = lexed
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CommentKey {
+    Text(String),
+    Javadoc(Vec<javadoc::Piece>),
+}
+
+pub fn comments(lexed: &Lexed<'_>, java: &JavaStyle) -> Vec<CommentKey> {
+    let mut out: Vec<CommentKey> = lexed
         .trivia
         .iter()
         .filter(|trivia| trivia.kind != TriviaKind::Whitespace)
         .map(|trivia| {
-            lexed
-                .trivia_text(trivia)
-                .lines()
-                .map(str::trim)
-                .collect::<Vec<_>>()
-                .join("\n")
+            let text = lexed.trivia_text(trivia);
+            let reflowed = (java.javadoc_reflow && trivia.kind == TriviaKind::BlockComment)
+                .then(|| javadoc::canonical(text))
+                .flatten();
+
+            reflowed.map_or_else(
+                || CommentKey::Text(text.lines().map(str::trim).collect::<Vec<_>>().join("\n")),
+                CommentKey::Javadoc,
+            )
         })
         .collect();
 
@@ -313,6 +323,41 @@ mod tests {
         let tree = parse(&lexed).unwrap();
 
         check(&lexed, &tree, output, &style.java, Recovery::Off)
+    }
+
+    fn javadoc_verdict(input: &str, output: &str, reflow: &str) -> Result<(), UnsafeReason> {
+        let style = Style::with_settings("test", [("java.javadoc-reflow", reflow)]).unwrap();
+        let wrap = |comment: &str| format!("{comment}\nclass A {{}}\n");
+        let input = wrap(input);
+        let lexed = lex(&input);
+        let tree = parse(&lexed).unwrap();
+
+        check(&lexed, &tree, &wrap(output), &style.java, Recovery::Off)
+    }
+
+    #[test]
+    fn a_reflowed_javadoc_is_safe_only_with_the_setting() {
+        let input = "/**\n * One two\n * three.\n * <p>\n * Four.\n * <pre>\n *   code\n * </pre>\n * @param a the a\n */";
+        let output = "/**\n * One two three.\n *\n * <p>Four.\n * <pre>\n *   code\n * </pre>\n *\n * @param a the a\n */";
+
+        assert_eq!(javadoc_verdict(input, output, "true"), Ok(()));
+        assert!(javadoc_verdict(input, output, "false").is_err());
+    }
+
+    #[test]
+    fn a_reflow_that_loses_or_moves_text_is_unsafe() {
+        let input = "/**\n * One two three.\n * <pre>\n *   code  here\n * </pre>\n */";
+        let outputs = [
+            "/**\n * One two.\n * <pre>\n *   code  here\n * </pre>\n */",
+            "/**\n * Two one three.\n * <pre>\n *   code  here\n * </pre>\n */",
+            "/**\n * One two three.\n * <pre>\n * code here\n * </pre>\n */",
+            "/**\n * One two three. <pre>\n *   code  here\n * </pre>\n */",
+            "/* One two three.\n * <pre>\n *   code  here\n * </pre>\n */",
+        ];
+
+        for output in outputs {
+            assert!(javadoc_verdict(input, output, "true").is_err(), "{output}");
+        }
     }
 
     #[test]

@@ -62,6 +62,7 @@ impl Preset {
             ("java.sort-annotations", Value::Choice("none")),
             ("java.argument-wrapping", Value::Choice("chop")),
             ("java.import-layout", Value::List(layout)),
+            ("java.javadoc-reflow", Value::Bool(self == Self::Google)),
         ]
     }
 }

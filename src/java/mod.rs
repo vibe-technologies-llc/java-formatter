@@ -1,5 +1,6 @@
 pub mod format;
 pub mod index;
+pub mod javadoc;
 pub mod lexer;
 pub mod packages;
 pub mod parser;

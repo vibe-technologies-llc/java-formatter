@@ -1,7 +1,10 @@
 use super::Formatter;
 use crate::{
     doc::Doc,
-    java::lexer::{Trivia, TriviaKind},
+    java::{
+        javadoc,
+        lexer::{Trivia, TriviaKind},
+    },
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +172,7 @@ impl Formatter<'_> {
                     parts.push(Doc::hardline());
                 }
             }
-            parts.push(self.comment_doc(&comment.trivia));
+            parts.push(self.own_line_comment_doc(&comment.trivia));
         }
         Some(Doc::concat(parts))
     }
@@ -316,6 +319,19 @@ impl Formatter<'_> {
         Doc::concat(parts)
     }
 
+    fn own_line_comment_doc(&self, trivia: &Trivia) -> Doc {
+        let text = self.lexed.trivia_text(trivia);
+
+        if self.style.java.javadoc_reflow
+            && trivia.kind == TriviaKind::BlockComment
+            && !text.contains('\n')
+            && let Some(comment) = javadoc::layout(text, true)
+        {
+            return Doc::concat([Doc::FlushSuffixes, Doc::comment(comment)]);
+        }
+        self.comment_doc(trivia)
+    }
+
     pub fn comment_doc(&self, trivia: &Trivia) -> Doc {
         let text = self.lexed.trivia_text(trivia);
 
@@ -324,6 +340,12 @@ impl Formatter<'_> {
         }
         if !text.contains('\n') {
             return Doc::text(text);
+        }
+
+        if self.style.java.javadoc_reflow
+            && let Some(comment) = javadoc::layout(text, false)
+        {
+            return Doc::concat([Doc::FlushSuffixes, Doc::BreakParent, Doc::comment(comment)]);
         }
 
         let lines: Vec<&str> = text.split('\n').collect();

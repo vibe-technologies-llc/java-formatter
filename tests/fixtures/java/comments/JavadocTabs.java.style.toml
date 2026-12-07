@@ -1,0 +1,5 @@
+use-tabs = true
+max-width = 60
+
+[java]
+javadoc-reflow = true

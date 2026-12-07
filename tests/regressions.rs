@@ -70,6 +70,17 @@ const CASES: &[&str] = &[
     "interface I {\n    abstract public @Deprecated void m();\n    @A\n    abstract @B public void n();\n}\n",
     "final class A {\n    final\n    /* c */\n    public void m() {}\n    static\n    // d\n    final void n() {}\n}\n",
     "import s;/* java-formatter:off */ class A {}\n",
+    "/** a */ class A {}",
+    "class A {\n    /** x */ int y; /** z z z z z z z z z z z z z z z z z z z z z z z z z z z z z z z z z */\n}\n",
+    "class A { void f() { g(/**\n * a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h\n */ 1); } }",
+    "/**\n * {@code\n */\nclass A {}",
+    "/**\n * <ul>\n * @param x the x\n */ class A {}",
+    "/** @ */ class A {}",
+    "class A {\n    void f() {}\n    /**\n     * dangling one two three four five six seven eight nine ten eleven twelve\n     */\n}\n",
+    "/**/ /** a */ class A {}",
+    "class A {} /** trailing at the end of the file, long enough to need wrapping if it were reflowed */",
+    "/**\n * a {@link B#c(int,\n * int) d} @e\n * <p>\n * @return\n * <p> x\n */\nclass A {}",
+    "/**\n\u{b}*/n(g e,e e){}",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {

@@ -222,6 +222,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Bool(true),
     },
     Setting {
+        key: "java.javadoc-reflow",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.final-locals",
         kind: Kind::Bool,
         default: || Value::Bool(false),

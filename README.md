@@ -24,7 +24,7 @@ It handles all of modern Java, including:
   - JLS modifier order
   - removing modifiers the JLS already implies, such as `public` on interface methods
   - an uppercase `L` suffix on long literals
-- **Comments.** Every comment is preserved. Javadoc is re-indented, and `// @formatter:off` / `// @formatter:on` regions are left exactly as written.
+- **Comments.** Every comment is preserved. Javadoc is re-indented, or, with `java.javadoc-reflow` (on in the `google` preset), rewrapped to the line width with blank lines before its block tags and its `<pre>` blocks, lists and tables kept as written. `// @formatter:off` / `// @formatter:on` regions are left exactly as written.
 
 ### Gradle, Maven and properties
 
@@ -34,7 +34,7 @@ It handles all of modern Java, including:
 
 ### Safety
 
-After a Java file is formatted, the output must parse again. It must also contain the same tokens as the input once the enabled rewrites are accounted for, and exactly the same comments. Any file that fails these checks is reported and left untouched. Formatting is idempotent: running it again changes nothing. Both properties are covered by the golden fixtures, property tests and fuzzers, and by sweeps across the full JDK sources.
+After a Java file is formatted, the output must parse again. It must also contain the same tokens as the input once the enabled rewrites are accounted for, and exactly the same comments, or, for a rewrapped Javadoc, the same words in the same order and the same verbatim lines. Any file that fails these checks is reported and left untouched. Formatting is idempotent: running it again changes nothing. Both properties are covered by the golden fixtures, property tests and fuzzers, and by sweeps across the full JDK sources.
 
 ## Usage
 

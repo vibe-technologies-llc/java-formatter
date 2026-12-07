@@ -25,6 +25,7 @@ The IR is Wadler/Prettier style, in `src/doc/mod.rs`. Printing follows Prettier'
   - An item that does not fit flat on its line prints broken, and the line breaks after it.
   - The last item is measured together with what follows it up to the next possible break, such as `);` or ` {`, the way a group's fits check is.
   - An item that carries a line suffix ends its line. A trailing block comment floats to the end of its line and is attached to whichever token ends that line on the next pass, so the item that carries it must end the line on both passes.
+- `Comment` holds a reflowed Javadoc (`doc::DocComment`). Its width depends on the indentation, which only the printer knows, so the printer lays it out (`DocComment::lines`) from the current column and indentation. In `fits` and `flat_width` it counts as its one-line form when it may take one, and otherwise as `/**` followed by a line break.
 
 ## Layout
 
@@ -53,6 +54,18 @@ A run of block comments that ends on the token's line is all InlineBefore, which
 - `tok()` prints the leading comments, the token, then its trailing comments.
 - `item()` and `take_leading()` emit a statement's or member's own-line comments outside its group. That way a hardline inside a comment cannot cut short the group's fits measurement. Tokens whose comments have been emitted are recorded in `consumed`.
 - Javadoc and other `*`-aligned block comments are re-indented. Any other block comment is printed verbatim.
+
+### Javadoc reflow
+
+With `java.javadoc-reflow`, `java/javadoc.rs` turns each `/**` comment whose later lines all start with `*` into a `DocComment`; `/**/`, `/***` banners and unstarred comments are re-indented as before. `is_doc_comment` judges "starts with `*`" after `trim_start`, exactly as the re-indent path does: were they to disagree, as an ASCII-only trim would on a vertical tab before `*`, the re-indent would turn a comment the verifier does not treat as Javadoc into one it does, and the file would be `UnsafeFormat` (`tests/regressions.rs` holds that case). The user-facing rules are in `docs/style-options.md`. The design:
+
+- **Lines.** The body between `/**` and `*/` is split into lines, one leading `*` stripped from each but the first, and trailing whitespace dropped. An empty first or last line is the frame, not a blank line. A `Scanner` carried across lines marks a line *verbatim* when it starts or ends inside a region (`<pre>`, `<table>`, lists, `<blockquote>`, headings) or a `{@code}`/`{@literal}`/`{@snippet}` span, or when it holds a region tag or a `<li>`-like tag. HTML inside a code span does not count. Verbatim lines print as ` *` plus their content, byte for byte. The verifier uses the same `lines`, so the two always agree on what is verbatim.
+- **Structure.** A prose line starting with `@` and a letter starts a block tag section. Within a section, prose lines join into runs, cut by blank lines and verbatim lines; a run splits again before every word starting with `<p>`, and a lone `<p>` is joined to the next word. Words are separated by ASCII whitespace only, as Javadoc separates them, so a no-break space never becomes a line break; a one-line code span is one word with its own spacing.
+- **Glue.** A word starting with `@` is glued to the word before it, so it never begins a line, where Javadoc would read it as a block tag. The word after an inline-tag opener (`{@link`) is glued to it, and so are the words after it until its parentheses balance. The reference of `@param`, `@throws`, `@exception`, `@see`, `@uses` and `@provides` joins the tag in the paragraph's lead, again through balanced parentheses. Leads of consecutive `@param` tags, and of consecutive `@throws`/`@exception` tags, are padded to one width.
+- **Blank lines.** Between two parts of a section: one when the source had one, when both are paragraphs, or when the second starts with `<p>`. One before the first tag when there is a description, none between tags.
+- **Filling** is greedy from a fixed word sequence: `max-width` less the indentation and ` * `. A word wider than that sits alone. Tag paragraphs hang four spaces after their first line, and later paragraphs of a tag are indented four.
+- **Why it is idempotent.** Every decision above reads only the word sequence, the verbatim lines, blank lines and where tags start, and the output reproduces all four: prose lines never hold a region or code-span boundary, glued words never start a line, and padding and hanging indents are whitespace. A comment's lines depend only on the indentation, never on the column, except for the one-line form.
+- **Placement.** `own_line_docs` (`OwnLine` comments, and those at the end of the file) may print a one-line `/** … */` as one line, decided at print time from the column; whichever way it goes, the comment stays `OwnLine` and its doc already breaks its parents. Elsewhere, `comment_doc` reflows only comments already on several lines, which carry `BreakParent` either way. One-line comments that share a line with code, and trailing comments, which print verbatim when they span lines, are never reflowed, because turning one line into several would change the enclosing groups on the next run.
 
 ## Formatter-off regions and broken code
 

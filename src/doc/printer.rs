@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use unicode_width::UnicodeWidthStr;
 
-use super::{Doc, IndentKind, LineKind};
+use super::{Doc, DocComment, IndentKind, LineKind};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PrintOptions {
@@ -180,6 +180,25 @@ impl<'a> Printer<'a, '_> {
             }
             Doc::Fill(parts) => self.fill(indent, parts),
             Doc::Line(kind) => self.line(indent, mode, *kind, doc),
+            Doc::Comment(comment) => self.comment(&indent, mode, comment),
+        }
+    }
+
+    fn comment(&mut self, indent: &Indentation, mode: Mode, comment: &DocComment) {
+        let lines = comment.lines(self.column, indent.width, self.options.max_width);
+
+        for (index, line) in lines.iter().enumerate() {
+            if index == 0 {
+                self.column += line.width();
+            } else {
+                self.out.push('\n');
+                self.out.push_str(&indent.text);
+                self.column = indent.width + line.width();
+            }
+            self.out.push_str(line);
+        }
+        if lines.len() > 1 && mode == Mode::Flat {
+            self.remeasure = true;
         }
     }
 
@@ -391,6 +410,10 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
                 Some((first, _)) => return remaining - signed(first.width()) >= 0,
                 None => remaining -= signed(text.width()),
             },
+            Doc::Comment(comment) => match comment.one_line_text() {
+                Some(line) => remaining -= signed(line.width()),
+                None => return remaining - signed(comment_head_width()) >= 0,
+            },
             Doc::Concat(parts) | Doc::Fill(parts) => {
                 pending.extend(parts.iter().rev().map(|part| (mode, part, from_rest)));
             }
@@ -448,8 +471,15 @@ fn flat_width(doc: &Doc) -> usize {
         Doc::IfBreak { flat, .. } => flat_width(flat),
         Doc::Choice { preferred, .. } => flat_width(preferred),
         Doc::Line(LineKind::Space) => 1,
+        Doc::Comment(comment) => comment
+            .one_line_text()
+            .map_or_else(comment_head_width, |line| line.width()),
         Doc::Nil | Doc::BreakParent | Doc::FlushSuffixes | Doc::Line(_) => 0,
     }
+}
+
+fn comment_head_width() -> usize {
+    "/**".len()
 }
 
 fn is_line_comment(doc: &Doc) -> bool {

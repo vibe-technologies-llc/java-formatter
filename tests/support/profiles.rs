@@ -25,6 +25,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.sort-annotations", "alphabetical"),
             ("java.trailing-commas", "add"),
             ("java.argument-wrapping", "fill"),
+            ("java.javadoc-reflow", "true"),
         ],
     ),
     (

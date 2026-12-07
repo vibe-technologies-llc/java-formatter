@@ -17,7 +17,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 ## Invariants
 
 - Lexing is lossless: tokens plus trivia rebuild the input byte for byte.
-- Output is safe. The formatted output reparses, its token stream equals the input's after the enabled rewrites, and its comments are the same multiset. Anything else is `Error::UnsafeFormat`, and the file is left alone.
+- Output is safe. The formatted output reparses, its token stream equals the input's after the enabled rewrites, and its comments are the same multiset, a Javadoc reflowed by `java.javadoc-reflow` compared by its words and verbatim lines. Anything else is `Error::UnsafeFormat`, and the file is left alone.
 - Formatting is idempotent under every profile in `tests/support/profiles.rs`.
 - There are no comments in any Rust source. `cargo xtask no-comments` enforces this, and a PostToolUse hook runs it after every edit.
 - Rust is formatted with `rust-formatter`, never `cargo fmt`.

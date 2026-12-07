@@ -1,6 +1,10 @@
+mod comment;
 mod printer;
 
-pub use self::printer::{PrintOptions, print};
+pub use self::{
+    comment::{Block, DocComment, Paragraph, Unit},
+    printer::{PrintOptions, print},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineKind {
@@ -42,6 +46,7 @@ pub enum Doc {
         fallback: Box<Doc>,
     },
     Fill(Vec<Doc>),
+    Comment(Box<DocComment>),
 }
 
 impl Doc {
@@ -56,6 +61,10 @@ impl Doc {
 
     pub fn fill(parts: Vec<Doc>) -> Self {
         Self::Fill(parts)
+    }
+
+    pub fn comment(comment: DocComment) -> Self {
+        Self::Comment(Box::new(comment))
     }
 
     pub fn verbatim(text: impl Into<String>) -> Self {
@@ -178,7 +187,8 @@ impl Doc {
             | Self::Line(_)
             | Self::Isolate(_)
             | Self::LineSuffix(_)
-            | Self::FlushSuffixes => false,
+            | Self::FlushSuffixes
+            | Self::Comment(_) => false,
         }
     }
 
@@ -204,6 +214,7 @@ impl Doc {
                 preferred.contains_hardline_outside_suffixes()
                     || fallback.contains_hardline_outside_suffixes()
             }
+            Self::Comment(comment) => comment.one_line_text().is_none(),
             Self::Nil
             | Self::Text(_)
             | Self::Line(_)
@@ -234,7 +245,8 @@ impl Doc {
             | Self::Verbatim(_)
             | Self::Line(_)
             | Self::BreakParent
-            | Self::FlushSuffixes => false,
+            | Self::FlushSuffixes
+            | Self::Comment(_) => false,
         }
     }
 
@@ -242,6 +254,7 @@ impl Doc {
         match self {
             Self::Line(LineKind::Hard | LineKind::Fresh) => true,
             Self::Verbatim(text) => text.contains('\n'),
+            Self::Comment(comment) => comment.one_line_text().is_none(),
             Self::Group { contents, .. } => contents.contains_hardline(),
             Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::contains_hardline),
             Self::Indent(_, inner) | Self::LineSuffix(inner) | Self::Isolate(inner) => {
