@@ -1,5 +1,6 @@
 use super::Formatter;
 use crate::{
+    config::EmptyBody,
     doc::Doc,
     java::{
         javadoc,
@@ -282,12 +283,17 @@ impl Formatter<'_> {
     }
 
     pub fn empty_braces(&self, open: usize, close: usize) -> Doc {
-        let inline = self.inline_leading(close);
-
-        if inline.is_nil() {
-            return Doc::concat([self.tok(open), self.closing(close)]);
+        if !self.inline_leading(close).is_nil() {
+            return Doc::concat([self.tok(open), Doc::space(), self.closing(close)]);
         }
-        Doc::concat([self.tok(open), Doc::space(), self.closing(close)])
+        if self.style.java.empty_body == EmptyBody::Split {
+            return Doc::isolate(Doc::concat([
+                self.tok(open),
+                Doc::hardline(),
+                self.closing(close),
+            ]));
+        }
+        Doc::concat([self.tok(open), self.closing(close)])
     }
 
     pub fn trailing(&self, token: usize) -> Doc {
@@ -350,7 +356,7 @@ impl Formatter<'_> {
         if self.style.java.javadoc_reflow
             && trivia.kind == TriviaKind::BlockComment
             && !text.contains('\n')
-            && let Some(comment) = javadoc::layout(text, true)
+            && let Some(comment) = javadoc::layout(text, true, self.style.java.javadoc_align_tags)
         {
             return Doc::concat([Doc::FlushSuffixes, Doc::comment(comment)]);
         }
@@ -368,7 +374,7 @@ impl Formatter<'_> {
         }
 
         if self.style.java.javadoc_reflow
-            && let Some(comment) = javadoc::layout(text, false)
+            && let Some(comment) = javadoc::layout(text, false, self.style.java.javadoc_align_tags)
         {
             return Doc::concat([Doc::FlushSuffixes, Doc::BreakParent, Doc::comment(comment)]);
         }

@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.function.*;
 
 class WildcardsWithoutIndex {
+
     List<Set<String>> names = new ArrayList<>();
     Map<String, Function<String, Integer>> lookups = new HashMap<>();
 }

@@ -1,6 +1,7 @@
 package fixtures.comments;
 
 public class FormatterOff {
+
     // @formatter:off
     static final int[][] MATRIX = {
         { 1, 0, 0 },

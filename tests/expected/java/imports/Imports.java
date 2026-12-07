@@ -15,6 +15,7 @@ import static java.util.Objects.requireNonNull;
  * Mentions {@link Deque} in its documentation.
  */
 public class Imports {
+
     List<File> files;
     Map<String, JPanel> panels;
     ConcurrentMap<String, String> cache;

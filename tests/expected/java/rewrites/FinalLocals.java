@@ -3,6 +3,7 @@ package fixtures.rewrites;
 import java.util.List;
 
 public class FinalLocals {
+
     int sum(final List<Integer> values, final int offset, final int limit) {
         int total = offset;
         int count = 0;
@@ -13,8 +14,7 @@ public class FinalLocals {
             total += value;
             count++;
         }
-        for (final Integer boxed : values)
-            System.out.println(boxed);
+        for (final Integer boxed : values) System.out.println(boxed);
         unassigned = count;
 
         final Runnable report = () -> System.out.println(label);
@@ -28,6 +28,7 @@ public class FinalLocals {
     }
 
     abstract static class Base {
+
         abstract void hook(int value);
     }
 }

@@ -19,8 +19,9 @@ pub use self::{
     layers::{ConfigFile, Layer, Resolved},
     presets::Preset,
     style::{
-        AnnotationOrder, ArgumentWrapping, GradleStyle, JavaStyle, LineEnding, MavenStyle,
-        OperatorPosition, Style, TrailingCommas, WildcardImports,
+        AnnotationOrder, ArgumentWrapping, EmptyBody, GradleStyle, JavaStyle, LineEnding,
+        LocalAnnotations, MavenStyle, OperatorPosition, Style, TrailingCommas, UnbracedBody,
+        WildcardImports,
     },
 };
 use crate::error::{Error, Result};

@@ -40,6 +40,24 @@ pub enum ArgumentWrapping {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EmptyBody {
+    Split,
+    Join,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnbracedBody {
+    SameLine,
+    NextLine,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalAnnotations {
+    Preserve,
+    Inline,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WildcardImports {
     Preserve,
     Expand,
@@ -50,10 +68,19 @@ pub enum WildcardImports {
 pub struct JavaStyle {
     pub blank_lines_between_members: usize,
     pub blank_lines_after_class_header: usize,
+    pub blank_lines_after_anonymous_class_header: usize,
     pub blank_lines_before_class_end: usize,
     pub binary_operator_position: OperatorPosition,
+    pub keep_bodyless_method_gaps: bool,
+    pub empty_body: EmptyBody,
+    pub unbraced_body: UnbracedBody,
+    pub align_parameters: bool,
+    pub keep_chain_breaks: bool,
+    pub space_before_array_initializer: bool,
+    pub local_annotations: LocalAnnotations,
     pub paragraphs: bool,
     pub javadoc_reflow: bool,
+    pub javadoc_align_tags: bool,
     pub final_locals: bool,
     pub final_parameters: bool,
     pub final_catch_parameters: bool,
@@ -158,13 +185,32 @@ impl Style {
             java: JavaStyle {
                 blank_lines_between_members: read.size("java.blank-lines-between-members"),
                 blank_lines_after_class_header: read.size("java.blank-lines-after-class-header"),
+                blank_lines_after_anonymous_class_header: read
+                    .size("java.blank-lines-after-anonymous-class-header"),
                 blank_lines_before_class_end: read.size("java.blank-lines-before-class-end"),
                 binary_operator_position: match read.choice("java.binary-operator-position") {
                     "start" => OperatorPosition::Start,
                     _ => OperatorPosition::End,
                 },
+                keep_bodyless_method_gaps: read.flag("java.keep-bodyless-method-gaps"),
+                empty_body: match read.choice("java.empty-body") {
+                    "join" => EmptyBody::Join,
+                    _ => EmptyBody::Split,
+                },
+                unbraced_body: match read.choice("java.unbraced-body") {
+                    "next-line" => UnbracedBody::NextLine,
+                    _ => UnbracedBody::SameLine,
+                },
+                align_parameters: read.flag("java.align-parameters"),
+                keep_chain_breaks: read.flag("java.keep-chain-breaks"),
+                space_before_array_initializer: read.flag("java.space-before-array-initializer"),
+                local_annotations: match read.choice("java.local-annotations") {
+                    "inline" => LocalAnnotations::Inline,
+                    _ => LocalAnnotations::Preserve,
+                },
                 paragraphs: read.flag("java.paragraphs"),
                 javadoc_reflow: read.flag("java.javadoc-reflow"),
+                javadoc_align_tags: read.flag("java.javadoc-align-tags"),
                 final_locals: read.flag("java.final-locals"),
                 final_parameters: read.flag("java.final-parameters"),
                 final_catch_parameters: read.flag("java.final-catch-parameters"),

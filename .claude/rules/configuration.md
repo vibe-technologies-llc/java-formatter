@@ -26,7 +26,14 @@ paths:
 6. environment
 7. CLI
 
-A `preset` applies just below the layer that names it. `--no-config` skips layers 2 to 4. The project and editorconfig chains are cached per directory, behind `parking_lot::Mutex`.
+A `preset` applies just below the layer that names it. `--no-config` skips layers 2 to 4. `.editorconfig`'s `indent_size` sets `continuation-width` to the same width, as the defaults have it.
+
+## Presets
+
+`config/presets.rs`. Every preset sets the same keys (`every_preset_sets_the_same_keys`): the `LAYOUT_KEYS`, `java.javadoc-reflow`, `java.javadoc-align-tags` and the three `final` keys, so a preset named in a lower layer never leaks into one named higher.
+
+- `tecnio` is the defaults plus the three `final` rewrites (`tecnio_is_the_defaults_with_final_insertion`).
+- `intellij`, `google` and `aosp` go through `ide_layout`, which pins every layout key the house style changed to the value the earlier defaults had. `intellij` therefore reproduces the output of those defaults, and `"default"` still parses as `intellij`, so a file written when it named the defaults keeps its output. A new layout key that changes the default output joins `LAYOUT_KEYS` and `ide_layout` in the same commit. The project and editorconfig chains are cached per directory, behind `parking_lot::Mutex`.
 
 ## Files
 

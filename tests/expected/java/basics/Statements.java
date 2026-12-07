@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.StringReader;
 
 public class Statements {
+
     private int counter;
 
     static {
@@ -21,8 +22,7 @@ public class Statements {
         outer:
         for (int i = 0, j = values.length - 1; i < j; i++, j--) {
             while (values[i] < 0) {
-                if (values[i] == -1)
-                    continue outer;
+                if (values[i] == -1) continue outer;
                 values[i]++;
             }
             do
@@ -90,7 +90,6 @@ public class Statements {
 
     @interface Marker {
         String value() default "";
-
         int[] codes() default {};
     }
 }

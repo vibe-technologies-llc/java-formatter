@@ -857,17 +857,17 @@ pub mod tests {
 
     #[test]
     fn expanded_imports_are_sorted_into_the_layout() {
-        let source = "package app;\n\n// header\n\nimport java.util.*;\nimport java.awt.Color;\n\nclass A {\n    List<String> a;\n    Map<String, Color> b;\n}\n";
+        let source = "package app;\n\n// header\n\nimport java.util.*;\nimport java.awt.Color;\n\nclass A {\n\n    List<String> a;\n    Map<String, Color> b;\n}\n";
 
         assert_eq!(
             format(source, &[("java.wildcard-imports", "expand")], &[]),
-            "package app;\n\n// header\n\nimport java.awt.Color;\nimport java.util.List;\nimport java.util.Map;\n\nclass A {\n    List<String> a;\n    Map<String, Color> b;\n}\n"
+            "package app;\n\n// header\n\nimport java.awt.Color;\nimport java.util.List;\nimport java.util.Map;\n\nclass A {\n\n    List<String> a;\n    Map<String, Color> b;\n}\n"
         );
     }
 
     #[test]
     fn unsorted_expansions_take_the_wildcards_place_and_its_blank_line() {
-        let source = "package app;\n\nimport java.awt.Color;\n\nimport java.util.*;\nimport java.sql.Time;\n\nclass A {\n    List<Color> a;\n    Map<Time, Set<String>> b;\n}\n";
+        let source = "package app;\n\nimport java.awt.Color;\n\nimport java.util.*;\nimport java.sql.Time;\n\nclass A {\n\n    List<Color> a;\n    Map<Time, Set<String>> b;\n}\n";
 
         assert_eq!(
             format(
@@ -887,7 +887,7 @@ pub mod tests {
 
     #[test]
     fn collapsed_imports_keep_the_first_ones_place_and_comments_pin_them() {
-        let source = "package app;\n\nimport java.awt.Color;\nimport java.util.List;\nimport java.util.Map;\n\nclass A {\n    List<Color> a;\n    Map<String, String> b;\n}\n";
+        let source = "package app;\n\nimport java.awt.Color;\nimport java.util.List;\nimport java.util.Map;\n\nclass A {\n\n    List<Color> a;\n    Map<String, String> b;\n}\n";
         let settings = [
             ("java.wildcard-imports", "collapse"),
             ("java.wildcard-threshold", "2"),
@@ -897,15 +897,15 @@ pub mod tests {
 
         assert_eq!(
             format(source, &settings, &[]),
-            "package app;\n\nimport java.awt.Color;\nimport java.util.*;\n\nclass A {\n    List<Color> a;\n    Map<String, String> b;\n}\n"
+            "package app;\n\nimport java.awt.Color;\nimport java.util.*;\n\nclass A {\n\n    List<Color> a;\n    Map<String, String> b;\n}\n"
         );
         assert_eq!(format(&commented, &settings, &[]), commented);
     }
 
     #[test]
     fn commented_wildcards_and_in_place_imports_are_never_expanded() {
-        let commented = "package app;\n\nimport java.util.*; // all of it\n\nclass A {\n    List<String> a;\n}\n";
-        let scattered = "package app;\n\nimport java.util.*;\n\nclass A {\n    List<String> a;\n}\n\nimport java.awt.*;\n";
+        let commented = "package app;\n\nimport java.util.*; // all of it\n\nclass A {\n\n    List<String> a;\n}\n";
+        let scattered = "package app;\n\nimport java.util.*;\n\nclass A {\n\n    List<String> a;\n}\n\nimport java.awt.*;\n";
 
         for source in [commented, scattered] {
             assert_eq!(

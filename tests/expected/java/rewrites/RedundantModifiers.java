@@ -1,7 +1,9 @@
 package fixtures.rewrites;
 
 public final class RedundantModifiers {
+
     public interface Shape {
+
         double UNIT = 1.0;
         double HALF = UNIT / 2, QUARTER = UNIT / 4;
 
@@ -20,6 +22,7 @@ public final class RedundantModifiers {
         }
 
         class Square implements Shape {
+
             public double area() {
                 return UNIT;
             }
@@ -29,15 +32,18 @@ public final class RedundantModifiers {
             }
         }
 
-        interface Named {}
+        interface Named {
+        }
 
         enum Kind {
             ROUND, SQUARE
         }
 
-        record Size(double width) {}
+        record Size(double width) {
+        }
 
-        @interface Tag {}
+        @interface Tag {
+        }
     }
 
     public @interface Column {
@@ -52,12 +58,14 @@ public final class RedundantModifiers {
         }
     }
 
-    interface Visitor {}
+    interface Visitor {
+    }
 
     protected enum Color {
         RED, GREEN;
 
-        Color() {}
+        Color() {
+        }
 
         public String lower() {
             return name().toLowerCase();
@@ -74,7 +82,8 @@ public final class RedundantModifiers {
             }
         };
 
-        Planet() {}
+        Planet() {
+        }
 
         final double weight() {
             return mass() * 9.8;
@@ -86,24 +95,31 @@ public final class RedundantModifiers {
     }
 
     record Point(int x, int y) {
+
         public int sum() {
             return x + y;
         }
     }
 
     public static class Holder {
+
         public static final int SIZE = 1;
 
-        public final void kept() {}
+        public final void kept() {
+        }
 
-        private interface Inner {}
+        private interface Inner {
+        }
 
-        abstract static class Base {}
+        abstract static class Base {
+        }
     }
 
-    @interface Legacy {}
+    @interface Legacy {
+    }
 
-    public void finished() {}
+    public void finished() {
+    }
 
     public @SuppressWarnings("unused") String tagged() {
         return "";
@@ -112,12 +128,14 @@ public final class RedundantModifiers {
     public static final int TOTAL = 3;
 
     void locals() {
-        interface Local {}
+        interface Local {
+        }
 
         enum Direction {
             UP;
 
-            Direction() {}
+            Direction() {
+            }
 
             int sign() {
                 return 1;
@@ -125,6 +143,7 @@ public final class RedundantModifiers {
         }
 
         record Pair(int left, int right) {
+
             int sum() {
                 return left + right;
             }
@@ -142,11 +161,11 @@ public final class RedundantModifiers {
     }
 
     interface Commented {
+
         /** Documented. */
         void documented();
 
         public /* kept */ void inlineAfter();
-
         /* kept */ public void inlineBefore();
 
         public // kept
@@ -165,6 +184,7 @@ public final class RedundantModifiers {
     }
 
     interface Sorted {
+
         int FIRST = 1;
 
         void unsorted();
@@ -176,6 +196,7 @@ public final class RedundantModifiers {
     }
 
     interface Untouched {
+
         // @formatter:off
         public   abstract void verbatim();
         // @formatter:on

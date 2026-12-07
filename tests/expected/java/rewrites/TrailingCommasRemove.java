@@ -38,10 +38,12 @@ enum WithSemicolonNoComma {
 
 enum Constants {
     FIRST {
-        void run() {}
+        void run() {
+        }
     },
     SECOND {
-        void run() {}
+        void run() {
+        }
     };
 
     abstract void run();
@@ -76,21 +78,22 @@ enum AfterComma {
     ElementType.FIELD, ElementType.METHOD, ElementType.TYPE,
     ElementType.PARAMETER, ElementType.CONSTRUCTOR
 })
-@interface HuggedLong {}
+@interface HuggedLong {
+}
 
 @interface Many {
     String[] first() default {};
-
     int[] second() default {1, 2, 3};
 }
 
 @Many(
-        first = {
-            "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta",
-            "theta", "iota", "kappa"
-        },
-        second = {1, 2})
+    first = {
+        "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
+        "iota", "kappa"
+    },
+    second = {1, 2})
 class Annotated {
+
     int[] flat = {1, 2, 3};
 
     int[] bare = {1, 2, 3};
@@ -139,9 +142,9 @@ class Annotated {
     // end
     };
 
-    Object created = new int[] {1, 2, 3};
+    Object created = new int[]{1, 2, 3};
 
-    Object createdBroken = new String[] {
+    Object createdBroken = new String[]{
         "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
         "iota"
     };

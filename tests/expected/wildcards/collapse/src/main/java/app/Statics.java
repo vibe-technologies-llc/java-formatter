@@ -5,6 +5,7 @@ import java.util.*;
 import static java.util.Objects.*;
 
 class Statics {
+
     List<String> names;
 
     boolean missing() {

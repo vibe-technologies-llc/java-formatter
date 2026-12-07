@@ -3,7 +3,9 @@ package fixtures.rewrites;
 import java.io.IOException;
 
 public class FinalCatch {
-    @interface Marker {}
+
+    @interface Marker {
+    }
 
     int parse(String text) {
         try {

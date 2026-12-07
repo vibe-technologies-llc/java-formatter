@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 class Collapsing {
+
     List<Widget> widgets = new ArrayList<>();
     Map<String, Set<Gadget>> gadgets = new HashMap<>();
 }

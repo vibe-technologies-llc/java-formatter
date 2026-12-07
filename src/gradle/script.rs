@@ -655,7 +655,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            "tasks.withType<Test>()\n        .configureEach {\n            useJUnitPlatform()\n        }\nval x =\n        foo\nval y = listOf(\"a\",\n        \"b\")\n"
+            "tasks.withType<Test>()\n    .configureEach {\n        useJUnitPlatform()\n    }\nval x =\n    foo\nval y = listOf(\"a\",\n    \"b\")\n"
         );
     }
 
@@ -679,7 +679,7 @@ mod tests {
 
         assert_eq!(
             formatted,
-            "dependencies {\n    implementation group: 'g',\n            name: 'a'\n}\n"
+            "dependencies {\n    implementation group: 'g',\n        name: 'a'\n}\n"
         );
     }
 

@@ -1,5 +1,6 @@
 pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
     ("default", &[]),
+    ("intellij", &[("preset", "intellij")]),
     (
         "rewrites",
         &[
@@ -25,6 +26,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.sort-annotations", "alphabetical"),
             ("java.trailing-commas", "add"),
             ("java.argument-wrapping", "fill"),
+            ("java.align-parameters", "true"),
             ("java.javadoc-reflow", "true"),
         ],
     ),

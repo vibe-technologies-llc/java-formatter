@@ -55,6 +55,7 @@ import java.util.Map;
  * @since 1.0
  */
 public class Javadoc {
+
     /** One-line Javadoc that fits. */
     private int fits;
 
@@ -107,6 +108,7 @@ public class Javadoc {
     }
 
     static class Nested {
+
         /**
          * Javadoc on a nested member is wrapped to the same maximum width,
          * counting its deeper indentation.
@@ -124,34 +126,41 @@ public class Javadoc {
         }
 
         class Deeper {
+
             /**
              * Deeper still, so the same words wrap a little earlier than they
              * did on the class above.
              */
-            void deeper() {}
+            void deeper() {
+            }
         }
     }
 
     /*
      * A plain block comment whose lines are long enough to be wrapped is left alone, since it is not Javadoc.
      */
-    void plain() {}
+    void plain() {
+    }
 
     /*************************************************************************
      * A banner comment is left alone as well, however its lines are written. *
      *************************************************************************/
-    void banner() {}
+    void banner() {
+    }
 
     /**
        A Javadoc whose lines do not start with an asterisk is printed as written, since its layout is unknown.
      */
-    void unstarred() {}
+    void unstarred() {
+    }
 
     /// A Markdown documentation comment is left alone, however long its lines happen to be in the source.
-    void markdown() {}
+    void markdown() {
+    }
 
     /**
      * A multi-line Javadoc that ends on the line of the declaration it
      * documents is still reflowed here.
-     */ void inline() {}
+     */ void inline() {
+    }
 }

@@ -81,7 +81,7 @@ pub enum Error {
         found: String,
     },
 
-    #[error("{origin}: unknown preset `{name}`; the presets are intellij, google and aosp")]
+    #[error("{origin}: unknown preset `{name}`; the presets are tecnio, intellij, google and aosp")]
     UnknownPreset { origin: String, name: String },
 
     #[error("{origin}: `{pattern}` is not a valid glob: {source}")]

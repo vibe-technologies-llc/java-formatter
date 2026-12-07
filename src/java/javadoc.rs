@@ -100,7 +100,7 @@ fn split_paragraph_tag(word: &str) -> Option<(&str, &str)> {
         .then(|| word.split_at(tag.len()))
 }
 
-pub fn layout(text: &str, one_line: bool) -> Option<DocComment> {
+pub fn layout(text: &str, one_line: bool, align_tags: bool) -> Option<DocComment> {
     if !is_doc_comment(text) {
         return None;
     }
@@ -122,7 +122,7 @@ pub fn layout(text: &str, one_line: bool) -> Option<DocComment> {
         .map(|section| (alignment_group(section.tag), parts(&section.items)))
         .collect();
 
-    align(&mut tags);
+    align(&mut tags, align_tags);
     for (index, (_, tag_parts)) in tags.into_iter().enumerate() {
         if index == 0 && !blocks.is_empty() {
             blocks.push(Block::Blank);
@@ -443,9 +443,12 @@ fn alignment_group(tag: Option<&str>) -> Option<usize> {
     }
 }
 
-fn align(tags: &mut [(Option<usize>, Vec<Part>)]) {
+fn align(tags: &mut [(Option<usize>, Vec<Part>)], align_tags: bool) {
     for part in tags.iter_mut().filter_map(|(_, parts)| parts.first_mut()) {
         lead_from_units(part);
+    }
+    if !align_tags {
+        return;
     }
 
     let mut start = 0;
@@ -545,16 +548,20 @@ fn push_parts(blocks: &mut Vec<Block>, parts: Vec<Part>, hang: usize) {
 mod tests {
     use super::*;
 
-    fn render(text: &str, indent: usize, max_width: usize) -> String {
+    fn render_with(text: &str, max_width: usize, align_tags: bool) -> String {
         let one_line = !text.contains('\n');
-        let comment = layout(text, one_line).expect("a doc comment");
+        let comment = layout(text, one_line, align_tags).expect("a doc comment");
 
-        comment.lines(indent, indent, max_width).join("\n")
+        comment.lines(0, 0, max_width).join("\n")
     }
 
-    fn reflows_to_itself(text: &str, max_width: usize) {
-        let once = render(text, 0, max_width);
-        let twice = render(&once, 0, max_width);
+    fn render(text: &str, max_width: usize) -> String {
+        render_with(text, max_width, true)
+    }
+
+    fn reflows_to_itself(text: &str, max_width: usize, align_tags: bool) {
+        let once = render_with(text, max_width, align_tags);
+        let twice = render_with(&once, max_width, align_tags);
 
         assert_eq!(once, twice, "reflowing\n{text}");
         assert_eq!(canonical(text), canonical(&once), "words of\n{text}");
@@ -584,8 +591,18 @@ mod tests {
         let text = "/**\n * Returns the value of the thing that this method looks up in the table.\n * <p>Second paragraph.\n * @param key the key\n * @param defaultValue the value returned when the key is missing from the table\n * @return the value\n */";
 
         assert_eq!(
-            render(text, 0, 50),
+            render(text, 50),
             "/**\n * Returns the value of the thing that this method\n * looks up in the table.\n *\n * <p>Second paragraph.\n *\n * @param key          the key\n * @param defaultValue the value returned when the\n *     key is missing from the table\n * @return the value\n */"
+        );
+    }
+
+    #[test]
+    fn unaligned_tags_keep_one_space_after_the_reference() {
+        let text = "/**\n * @param key          the key\n * @param defaultValue the default\n * @throws IllegalStateException when bad\n * @throws IOException when the disk fails\n */";
+
+        assert_eq!(
+            render_with(text, 80, false),
+            "/**\n * @param key the key\n * @param defaultValue the default\n * @throws IllegalStateException when bad\n * @throws IOException when the disk fails\n */"
         );
     }
 
@@ -594,7 +611,7 @@ mod tests {
         let text = "/** See {@link java.util.Map#put(Object, Object) put} and {@code a  b} for details on how it works. */";
 
         assert_eq!(
-            render(text, 0, 40),
+            render(text, 40),
             "/**\n * See\n * {@link java.util.Map#put(Object, Object)\n * put} and {@code a  b} for details on\n * how it works.\n */"
         );
     }
@@ -614,7 +631,8 @@ mod tests {
 
         for case in cases {
             for width in [20, 40, 80] {
-                reflows_to_itself(case, width);
+                reflows_to_itself(case, width, true);
+                reflows_to_itself(case, width, false);
             }
         }
     }

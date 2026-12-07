@@ -13,7 +13,7 @@ Every setting below can be written in a configuration file, set through an envir
 | Key | Default | Values | Effect |
 | --- | --- | --- | --- |
 | `indent-width` | `4` | 1–16 | Columns per indentation level. |
-| `continuation-width` | `8` | 0–32 | Extra columns for a wrapped line (arguments, operands, `extends` lists, chained calls). |
+| `continuation-width` | `4` | 0–32 | Extra columns for a wrapped line (arguments, operands, `extends` lists, chained calls). |
 | `use-tabs` | `false` | bool | Indent with tabs. One tab stands for `indent-width` columns. |
 | `max-width` | `120` | 20–1000 | Target line width. Text that cannot be broken (long literals, verbatim regions) may exceed it. |
 | `line-ending` | `auto` | `auto`, `lf`, `crlf` | Line endings to write. `auto` keeps the file's own, judged by its first line break. |
@@ -24,11 +24,20 @@ Every setting below can be written in a configuration file, set through an envir
 | Key | Default | Values | Effect |
 | --- | --- | --- | --- |
 | `java.blank-lines-between-members` | `1` | 0–10 | Blank lines between methods, constructors, nested types and initializers. Blank lines are added as well as removed to reach this count. Consecutive fields keep up to `max-blank-lines` of their own. |
-| `java.blank-lines-after-class-header` | `0` | 0–10 | Blank lines after a type's opening brace. |
+| `java.blank-lines-after-class-header` | `1` | 0–10 | Blank lines after the opening brace of a class, interface or record. Enums and annotation types never get one. |
+| `java.blank-lines-after-anonymous-class-header` | `0` | 0–10 | Blank lines after the opening brace of an anonymous class or of an enum constant's body. |
 | `java.blank-lines-before-class-end` | `0` | 0–10 | Blank lines before a type's closing brace. |
-| `java.binary-operator-position` | `end` | `end`, `start` | Whether a wrapped binary expression ends each line with the operator, or starts the next line with it. |
+| `java.keep-bodyless-method-gaps` | `true` | bool | Between two methods without a body (interface and abstract methods, annotation elements), keeps the source's blank lines, up to `max-blank-lines`, instead of `java.blank-lines-between-members`. |
+| `java.binary-operator-position` | `start` | `end`, `start` | Whether a wrapped binary expression ends each line with the operator, or starts the next line with it. |
+| `java.empty-body` | `split` | `split`, `join` | An empty pair of braces: the body of a method, constructor, type, anonymous class or lambda, a block, or a `switch`. `split` writes `{` and `}` on two lines; `join` writes `{}`. A body holding only a comment on the line of its braces stays `{ /* … */ }` either way. |
+| `java.unbraced-body` | `same-line` | `same-line`, `next-line` | Where the single-statement body of an `if`, `else`, `for` or `while` without braces goes. `same-line` keeps it after the header (`if (done) return;`) while it fits there, and moves it to the next line, indented, when it does not fit, has a comment on its own line, spans several lines, or is an empty `;`. `next-line` always puts it on the next line. A `do` body always goes on the next line. |
+| `java.align-parameters` | `true` | bool | A parameter or record component list that does not fit keeps its first item after the `(` and lines the others up under it, one per line, or as many per line as fit with `java.argument-wrapping = "fill"`. With tabs, the alignment is the indentation's tabs followed by spaces. |
+| `java.keep-chain-breaks` | `true` | bool | A chain of method calls that the source breaks before a `.` stays broken: from the first such break on, every call goes on its own line, even when the chain would fit on one. A chain the source writes on one line is broken only when it does not fit. |
+| `java.space-before-array-initializer` | `false` | bool | Writes `new int[] {1, 2}` instead of `new int[]{1, 2}`. |
+| `java.local-annotations` | `preserve` | `preserve`, `inline` | Whether the annotations of a local variable keep their own line when the source gives them one, or always share the declaration's line. Annotations on a `for` variable always share it. |
 | `java.paragraphs` | `true` | bool | Semantic statement paragraphs; see below. |
 | `java.javadoc-reflow` | `false` | bool | Rewraps Javadoc comments to `max-width`; see below. |
+| `java.javadoc-align-tags` | `true` | bool | With `java.javadoc-reflow`, starts the descriptions of consecutive `@param` tags in one column, and those of consecutive `@throws` and `@exception` tags in another. Off, every tag is followed by a single space. |
 | `java.final-locals` | `false` | bool | Adds `final` to local variables and enhanced-`for` variables that are initialised and never reassigned. |
 | `java.final-parameters` | `false` | bool | Adds `final` to parameters of methods and constructors with a body that never reassign them. |
 | `java.final-catch-parameters` | `false` | bool | Adds `final` to `catch` parameters that the handler never reassigns, including multi-catch parameters. |
@@ -102,7 +111,7 @@ With `java.javadoc-reflow` on, every `/**` comment whose lines all start with `*
 
 - **Prose** is wrapped to `max-width`, measured from the comment's own indentation. A word longer than the line, such as a URL, stands alone on its line.
 - **Paragraphs** end at a blank ` *` line. A word that starts with `<p>` (or `<p` with attributes) also starts a new paragraph, and a `<p>` standing alone is joined to the word after it, as the Google style asks. Exactly one blank ` *` line separates two paragraphs, and leading and trailing blank lines go.
-- **Block tags** follow one blank ` *` line, with no blank lines between them. A tag's continuation lines are indented four spaces, as google-java-format does. The descriptions of consecutive `@param` tags start in one column, as do those of consecutive `@throws` and `@exception` tags; `@return` and the other tags are followed by a single space.
+- **Block tags** follow one blank ` *` line, with no blank lines between them. A tag's continuation lines are indented four spaces, as google-java-format does. With `java.javadoc-align-tags`, the descriptions of consecutive `@param` tags start in one column, as do those of consecutive `@throws` and `@exception` tags; `@return` and the other tags are followed by a single space. Without it, every tag is.
 - **Kept as written**, line by line: everything from an opening `<pre>`, `<table>`, `<ul>`, `<ol>`, `<dl>`, `<blockquote>` or `<h1>`–`<h6>` to its closing tag, a line holding `<li>`, `<dt>`, `<dd>`, `<tr>`, `<td>` or `<th>`, and a `{@code}`, `{@literal}` or `{@snippet}` that spans several lines. A region that is never closed keeps the rest of the comment as written. The text before such a region on its first line, and after it on its last, stays on those lines.
 - **Never broken**: a `{@code …}` or `{@literal …}` on one line, spacing included, and the reference of `{@link …}` and the other inline tags, of `@see`, of `@param` and of `@throws`, including the spaces inside its parentheses. A word that starts with `@` never begins a line, where Javadoc would read it as a block tag.
 - **One-line comments**: `/** Text. */` on a line of its own stays on one line while it fits, and is broken over several lines when it does not, or when it holds more than one paragraph. A comment already on several lines is never joined into one.
@@ -127,13 +136,29 @@ A preset sets several keys at once. It applies below the layer that names it, so
 
 | Preset | Indent | Continuation | Width | Operators | Import layout |
 | --- | --- | --- | --- | --- | --- |
-| `intellij` (the defaults) | 4 | 8 | 120 | `end` | others, `javax.*`, `java.*`, then static imports |
+| `tecnio` (the defaults, plus `final`) | 4 | 4 | 120 | `start` | others, `javax.*`, `java.*`, then static imports |
+| `intellij` | 4 | 8 | 120 | `end` | others, `javax.*`, `java.*`, then static imports |
 | `google` | 2 | 4 | 100 | `start` | static imports, then all others |
 | `aosp` | 4 | 8 | 100 | `start` | static, `android.*`, `androidx.*`, `com.android.*`, others, `java.*`, `javax.*` |
 
-Every preset sets `java.argument-wrapping` to `chop`. google-java-format, which `google` and `aosp` follow, puts arguments and parameters all on one line, all on the next line, or one per line, and packs several per line only when every argument is a short literal or name. IntelliJ's own default leaves long lists unwrapped, which neither value reproduces, so `intellij` keeps the formatter's established layout. `fill` is the layout of Eclipse's built-in profile, "Wrap where necessary".
+`tecnio` is the defaults with `java.final-locals`, `java.final-parameters` and `java.final-catch-parameters` turned on, which no other preset does.
 
-`google` also turns on `java.javadoc-reflow`.
+`intellij`, `google` and `aosp` keep the layout the formatter had before its defaults changed, which is also what `preset = "default"` names, so a configuration written for those defaults keeps its output. They set:
+
+| Key | `tecnio` | `intellij`, `google`, `aosp` |
+| --- | --- | --- |
+| `java.blank-lines-after-class-header` | `1` | `0` |
+| `java.keep-bodyless-method-gaps` | `true` | `false` |
+| `java.empty-body` | `split` | `join` |
+| `java.unbraced-body` | `same-line` | `next-line` |
+| `java.align-parameters` | `true` | `false` |
+| `java.keep-chain-breaks` | `true` | `false` |
+| `java.space-before-array-initializer` | `false` | `true` |
+| `java.local-annotations` | `preserve` | `inline` |
+
+Every preset sets `java.sort-annotations` to `none` and `java.argument-wrapping` to `chop`. google-java-format, which `google` and `aosp` follow, puts arguments and parameters all on one line, all on the next line, or one per line, and packs several per line only when every argument is a short literal or name. IntelliJ's own default leaves long lists unwrapped, which neither value reproduces, so `intellij` keeps the formatter's established layout rather than imitating the IDE. `fill` is the layout of Eclipse's built-in profile, "Wrap where necessary".
+
+`google` also turns on `java.javadoc-reflow` and turns off `java.javadoc-align-tags`.
 
 ## Regions left as written
 

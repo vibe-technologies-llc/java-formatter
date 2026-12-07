@@ -10,10 +10,12 @@ paths:
 
 The IR is Wadler/Prettier style, in `src/doc/mod.rs`. Printing follows Prettier's algorithm: a group prints flat if its contents fit in the remaining width, measured up to the first possible line break.
 
-- `Group { broken }`, `Indent(Block | Continuation)`.
-- `Line(Soft | Space | Hard | Fresh | AfterLineComment)`.
+- `Group { broken }`, `Indent(Block | Continuation)`, `Align`.
+  - `Align` indents its contents to the column where it starts: the indentation's own text (tabs stay tabs) plus spaces for the rest. Aligned parameter lists use it.
+- `Line(Soft | Space | Hard | Fresh | AfterLineComment | Kept)`.
   - `Hard` lines do not force enclosing groups to break; `BreakParent` does. `Isolate` stops that propagation, so a block body inside a lambda argument does not break the argument list.
   - `Fresh` breaks only when the cursor is not already at the start of a line. Own-line comments use it.
+  - `Kept` always breaks when printed, but `fits` and `flat_width` measure it as a soft line. A chain kept broken from the source uses it, so enclosing groups measure the chain exactly as they measure one the printer broke itself: were the kept chain a forced-broken group instead, the enclosing groups would see only its first line, and a chain the first pass broke would lay out differently on the second.
   - `AfterLineComment` breaks only while a `//` line suffix is still pending. Every token that follows a trailing line comment in the source gets one, so the comment can never swallow code. A synthesized token, such as a brace from `add-braces`, does not get one.
 - `LineSuffix` defers text, such as trailing comments, to the end of the line.
   - Block-comment suffixes count toward the width, by their first line only. Line-comment suffixes do not count.
@@ -29,7 +31,15 @@ The IR is Wadler/Prettier style, in `src/doc/mod.rs`. Printing follows Prettier'
 
 ## Layout
 
-The defaults follow IntelliJ: 4-space indent, 8-space continuation, 120 columns, K&R braces.
+The defaults are the house style: 4-space indent, 4-space continuation, 120 columns, K&R braces, operators at the start of a wrapped line. The `intellij` preset pins every layout key that the house style changed to the earlier defaults, so `--preset intellij` prints what the earlier defaults printed; the `intellij` profile in `tests/support/profiles.rs` and the `presets/IntelliJ.java` fixture hold it there.
+
+- `java.blank-lines-after-class-header` applies to classes, interfaces and records (`header_blank_lines`). Enum bodies get none, and anonymous class and enum-constant bodies (`anonymous_body`) take `java.blank-lines-after-anonymous-class-header`.
+- `member_gap` keeps the source's gap, capped at `max-blank-lines`, between two bodyless methods (no block, ending in `;`) under `java.keep-bodyless-method-gaps`.
+- `empty_braces` under `java.empty-body = "split"` prints `{`, a hard line and `}` inside `Isolate`. A comment inline before the `}` keeps the joined `{ /* … */ }` form in both modes.
+- `header_body` keeps an unbraced `if`/`else`/`for`/`while` body on its header's line under `java.unbraced-body = "same-line"`: `group(indent(line, body))`, with the body's trailing comments detached and printed after the group so a trailing `//` does not break it. It falls back to the next-line layout for an empty statement, a body that contains a hard line or a forced break (a nested `if`/`else`, a block lambda, an own-line comment), and a body after a token that carries a trailing comment, whose line suffix would otherwise move behind the body. `do` bodies always take the next line.
+- `java.align-parameters` makes `paren_list` print `(`, then `Align` over the items, one per line, or a `Fill` under `java.argument-wrapping = "fill"`. It applies to parameter and record component lists only; argument lists keep `delimited`.
+- `java.local-annotations = "preserve"` keeps a local variable's annotations on their own line when the source had a line break after them. A `for` header's variable always takes `AnnotationLayout::Inline`, because a hard line inside the header would break it.
+- `java.space-before-array-initializer` puts a space between `new T[]` and `{`.
 
 - `delimited` gives argument lists two levels of grouping: first all on one line, then all on the line after the `(` at the continuation indent, otherwise one item per line. Parameter lists (`paren_list`) and `extends`/`implements`/`permits`/`throws` lists (`type_clause`) have one level: all on one line, otherwise one item per line.
 - `java.argument-wrapping = "fill"` swaps those for `filled_list`: a `Fill` that starts right after the `(` and whose first separator is a softline, so the first item drops to the next line only when it does not fit after the `(`. Type clauses fill after their keyword. Annotation arguments always use `delimited`.
@@ -38,6 +48,7 @@ The defaults follow IntelliJ: 4-space indent, 8-space continuation, 120 columns,
 - A binary chain breaks at every operator of the level, with the operator at the end or start per `java.binary-operator-position`.
 - A method chain breaks before every `.call()` once the chain has at least two calls and does not fit. A short or capitalised head (`List.of`, `this.x`) stays joined to its first call.
 - An integer literal, or a float literal ending in `.`, keeps a space before a following `.` token that has no comment before it (`0 .E`, `1 .toString()`), because joined they lex as a float literal. `token_text` adds it, so every printing path gets it.
+- Under `java.keep-chain-breaks`, a chain with a line break before one of its dots and a call at or after it (`source_chain_break`) is printed by `kept_chain`: everything before the first broken link is the head, and a `Kept` line goes before that link and before every later call. It is an ordinary group otherwise, so its breaks never push an enclosing `=` or argument list onto a new line unless an ordinary chain would. A chain the printer broke itself breaks at the same places, which keeps the result idempotent.
 - Enum constants go one per line when any constant has arguments, a body or annotations, or when the source already had them on separate lines.
 - The closing delimiter's trailing comment goes outside the group (`tok_split`). A `// comment` after `)` therefore never forces the list itself to break.
 - A sole element array in annotation arguments hugs the parentheses when no comment sits around it: `@Target({`, the elements one level in, then `})`. Every other argument list goes through `delimited`.
@@ -62,7 +73,7 @@ With `java.javadoc-reflow`, `java/javadoc.rs` turns each `/**` comment whose lat
 
 - **Lines.** The body between `/**` and `*/` is split into lines, one leading `*` stripped from each but the first, and trailing whitespace dropped. An empty first or last line is the frame, not a blank line. A `Scanner` carried across lines marks a line *verbatim* when it starts or ends inside a region (`<pre>`, `<table>`, lists, `<blockquote>`, headings) or a `{@code}`/`{@literal}`/`{@snippet}` span, or when it holds a region tag or a `<li>`-like tag. HTML inside a code span does not count. Verbatim lines print as ` *` plus their content, byte for byte. The verifier uses the same `lines`, so the two always agree on what is verbatim.
 - **Structure.** A prose line starting with `@` and a letter starts a block tag section. Within a section, prose lines join into runs, cut by blank lines and verbatim lines; a run splits again before every word starting with `<p>`, and a lone `<p>` is joined to the next word. Words are separated by ASCII whitespace only, as Javadoc separates them, so a no-break space never becomes a line break; a one-line code span is one word with its own spacing.
-- **Glue.** A word starting with `@` is glued to the word before it, so it never begins a line, where Javadoc would read it as a block tag. The word after an inline-tag opener (`{@link`) is glued to it, and so are the words after it until its parentheses balance. The reference of `@param`, `@throws`, `@exception`, `@see`, `@uses` and `@provides` joins the tag in the paragraph's lead, again through balanced parentheses. Leads of consecutive `@param` tags, and of consecutive `@throws`/`@exception` tags, are padded to one width.
+- **Glue.** A word starting with `@` is glued to the word before it, so it never begins a line, where Javadoc would read it as a block tag. The word after an inline-tag opener (`{@link`) is glued to it, and so are the words after it until its parentheses balance. The reference of `@param`, `@throws`, `@exception`, `@see`, `@uses` and `@provides` joins the tag in the paragraph's lead, again through balanced parentheses. With `java.javadoc-align-tags`, leads of consecutive `@param` tags, and of consecutive `@throws`/`@exception` tags, are padded to one width; without it, every lead is followed by one space. `google` turns it off.
 - **Blank lines.** Between two parts of a section: one when the source had one, when both are paragraphs, or when the second starts with `<p>`. One before the first tag when there is a description, none between tags.
 - **Filling** is greedy from a fixed word sequence: `max-width` less the indentation and ` * `. A word wider than that sits alone. Tag paragraphs hang four spaces after their first line, and later paragraphs of a tag are indented four.
 - **Why it is idempotent.** Every decision above reads only the word sequence, the verbatim lines, blank lines and where tags start, and the output reproduces all four: prose lines never hold a region or code-span boundary, glued words never start a line, and padding and hanging indents are whitespace. A comment's lines depend only on the indentation, never on the column, except for the one-line form.

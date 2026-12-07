@@ -1,6 +1,7 @@
 package fixtures.rewrites;
 
 public class Braces {
+
     long run(int x) {
         long result = 10L;
 
@@ -23,5 +24,6 @@ public class Braces {
         return result;
     }
 
-    public static final synchronized void modifiers() {}
+    public static final synchronized void modifiers() {
+    }
 }

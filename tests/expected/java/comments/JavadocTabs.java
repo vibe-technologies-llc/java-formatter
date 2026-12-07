@@ -8,6 +8,7 @@ package fixtures.comments;
  *     that it wraps
  */
 public class JavadocTabs<T> {
+
 	/**
 	 * A member's Javadoc is indented by a tab, which stands
 	 * for four columns at this width.
@@ -22,10 +23,12 @@ public class JavadocTabs<T> {
 	}
 
 	static class Inner {
+
 		/**
 		 * A one-liner on a nested member that is too long
 		 * once indented.
 		 */
-		void inner() {}
+		void inner() {
+		}
 	}
 }

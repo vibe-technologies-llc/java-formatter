@@ -44,11 +44,11 @@ tasks.named<Test>("test") {
     maxParallelForks = when {
         isCi -> 1
         else -> (Runtime.getRuntime().availableProcessors() / 2)
-                .coerceAtLeast(1)
+            .coerceAtLeast(1)
     }
     systemProperty("junit.jupiter.execution.parallel.enabled",
-            isCi && project.hasProperty("parallel")
-            || project.hasProperty("forceParallel"))
+        isCi && project.hasProperty("parallel")
+        || project.hasProperty("forceParallel"))
 }
 
 publishing {
@@ -59,7 +59,7 @@ publishing {
                 name.set("Build logic")
                 description.set(
                     "Convention plugins for " +
-                            "the sample project"
+                        "the sample project"
                 )
             }
         }

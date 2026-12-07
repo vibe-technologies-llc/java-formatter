@@ -113,7 +113,17 @@ impl Formatter<'_> {
 
         let field_like =
             |node: &Node| matches!(node.kind, NodeKind::FieldDecl | NodeKind::EmptyMember);
-        if field_like(above) && field_like(below) {
+        let bodyless = |node: &Node| {
+            node.kind == NodeKind::MethodDecl
+                && node.child(NodeKind::Block).is_none()
+                && node
+                    .last_token()
+                    .is_some_and(|token| self.text(token) == ";")
+        };
+        let grouped =
+            self.style.java.keep_bodyless_method_gaps && bodyless(above) && bodyless(below);
+
+        if grouped || field_like(above) && field_like(below) {
             source.min(self.style.max_blank_lines)
         } else {
             self.style.java.blank_lines_between_members
@@ -373,7 +383,9 @@ impl Formatter<'_> {
                     NodeKind::ExtendsClause
                     | NodeKind::ImplementsClause
                     | NodeKind::PermitsClause => clauses.push(self.type_clause(inner)),
-                    NodeKind::ClassBody => body = self.class_body(inner),
+                    NodeKind::ClassBody => {
+                        body = self.class_body(inner, self.header_blank_lines(node.kind));
+                    }
                     NodeKind::EnumBody => body = self.enum_body(inner),
                     _ => head.push(self.fallback(inner)),
                 },
@@ -438,12 +450,34 @@ impl Formatter<'_> {
         Doc::concat(parts)
     }
 
-    pub fn class_body(&self, body: &Node) -> Doc {
+    fn header_blank_lines(&self, kind: NodeKind) -> usize {
+        match kind {
+            NodeKind::ClassDecl | NodeKind::InterfaceDecl | NodeKind::RecordDecl => {
+                self.style.java.blank_lines_after_class_header
+            }
+            _ => 0,
+        }
+    }
+
+    pub fn anonymous_body(&self, body: &Node) -> Doc {
+        self.class_body(
+            body,
+            self.style.java.blank_lines_after_anonymous_class_header,
+        )
+    }
+
+    fn class_body(&self, body: &Node, header_blank_lines: usize) -> Doc {
         let tokens: Vec<usize> = body.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
         let members: Vec<&Node> = body.nodes().collect();
         let contents = self.members(&members);
-        self.class_braces(open, contents, close, !members.is_empty())
+        self.class_braces(
+            open,
+            contents,
+            close,
+            !members.is_empty(),
+            header_blank_lines,
+        )
     }
 
     fn members(&self, members: &[&Node]) -> Doc {
@@ -459,7 +493,14 @@ impl Formatter<'_> {
         self.items(entries)
     }
 
-    fn class_braces(&self, open: usize, contents: Doc, close: usize, has_members: bool) -> Doc {
+    fn class_braces(
+        &self,
+        open: usize,
+        contents: Doc,
+        close: usize,
+        has_members: bool,
+        header_blank_lines: usize,
+    ) -> Doc {
         let java = &self.style.java;
         let dangling = self.own_line_comments(close);
 
@@ -470,7 +511,7 @@ impl Formatter<'_> {
         let mut inner = vec![Doc::hardline()];
 
         if has_members {
-            for _ in 0..java.blank_lines_after_class_header {
+            for _ in 0..header_blank_lines {
                 inner.push(Doc::hardline());
             }
             inner.push(contents);
@@ -611,7 +652,7 @@ impl Formatter<'_> {
         }
 
         let has_items = !constants.is_empty() || semicolon.is_some() || !members.is_empty();
-        self.class_braces(open, Doc::concat(contents), close, has_items)
+        self.class_braces(open, Doc::concat(contents), close, has_items, 0)
     }
 
     fn one_constant_per_line(&self, constants: &[&Node]) -> bool {
@@ -630,12 +671,15 @@ impl Formatter<'_> {
     }
 
     pub fn newline_before(&self, node: &Node) -> bool {
-        node.first_token().is_some_and(|token| {
-            self.lexed
-                .leading_trivia(token)
-                .iter()
-                .any(|trivia| self.lexed.trivia_text(trivia).contains('\n'))
-        })
+        node.first_token()
+            .is_some_and(|token| self.newline_before_token(token))
+    }
+
+    pub fn newline_before_token(&self, token: usize) -> bool {
+        self.lexed
+            .leading_trivia(token)
+            .iter()
+            .any(|trivia| self.lexed.trivia_text(trivia).contains('\n'))
     }
 
     fn enum_constant(&self, constant: &Node) -> Doc {
@@ -653,7 +697,7 @@ impl Formatter<'_> {
                     NodeKind::Args => parts.push(self.args(node)),
                     NodeKind::ClassBody => {
                         parts.push(Doc::space());
-                        parts.push(self.class_body(node));
+                        parts.push(self.anonymous_body(node));
                     }
                     _ => parts.push(self.fallback(node)),
                 },
@@ -1106,6 +1150,10 @@ impl Formatter<'_> {
     }
 
     pub fn paren_list(&self, node: &Node, item: impl Fn(&Node) -> Doc) -> Doc {
+        if self.style.java.align_parameters {
+            return self.aligned_paren_list(node, item);
+        }
+
         let tokens: Vec<usize> = node.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
         let separators = &tokens[1..tokens.len() - 1];
@@ -1123,6 +1171,25 @@ impl Formatter<'_> {
                 Doc::softline(),
                 self.separated(items, separators, &Doc::line()),
             ])),
+            self.tok(close),
+        ]))
+    }
+
+    fn aligned_paren_list(&self, node: &Node, item: impl Fn(&Node) -> Doc) -> Doc {
+        let tokens: Vec<usize> = node.direct_tokens().collect();
+        let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
+        let separators = &tokens[1..tokens.len() - 1];
+        let items: Vec<Doc> = node.nodes().map(item).collect();
+
+        if items.is_empty() {
+            return Doc::concat([self.tok(open), self.tok(close)]);
+        }
+        if self.fills_list(open, close, &items) {
+            return self.aligned_filled_list(open, items, separators, self.tok(close));
+        }
+        Doc::group(Doc::concat([
+            self.tok(open),
+            Doc::align(self.separated(items, separators, &Doc::line())),
             self.tok(close),
         ]))
     }

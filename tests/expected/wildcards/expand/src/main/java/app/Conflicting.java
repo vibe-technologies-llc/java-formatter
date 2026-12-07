@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 class Conflicting {
+
     List<Date> dates = new ArrayList<>();
     Map<String, Set<Widget>> widgets = new HashMap<>();
 }

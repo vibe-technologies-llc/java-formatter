@@ -31,7 +31,7 @@ def matrix = [
 // @formatter:on
 
 task copyDocs(type: Copy,
-        dependsOn: printInfo) {
+    dependsOn: printInfo) {
     from 'src/docs'
     into "$buildDir/docs"
     filter { line -> line.replaceAll(/@VERSION@/, version) }

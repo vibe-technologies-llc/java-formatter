@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Paragraphs {
+
     void example() {
         int a = 5;
         int b = 5;
@@ -26,7 +27,8 @@ public class Paragraphs {
 
         System.out.println(names);
 
-        class Local {}
+        class Local {
+        }
 
         System.out.println(new Local());
     }

@@ -2,7 +2,7 @@
 
 Each file's settings come from layers, applied from lowest to highest priority. A later layer overrides only the keys it sets.
 
-1. **Built-in defaults** (the `intellij` style).
+1. **Built-in defaults**, described in [style-options.md](style-options.md). `preset = "intellij"` brings back the defaults of earlier versions.
 2. **The global file.** This is `$JAVA_FORMATTER_CONFIG` if set, otherwise `$XDG_CONFIG_HOME/java-formatter/config.toml`, otherwise `~/.config/java-formatter/config.toml`.
 3. **`.editorconfig`** files, from the outermost one (or the nearest with `root = true`) down to the file's directory.
 4. **Project files.** Every `java-formatter.toml` or `.java-formatter.toml` from the outermost one down to the file's own directory, so the closest file wins. A file with `root = true` stops the search above it. Each file's `[[overrides]]` sections apply right after that file.
@@ -55,7 +55,7 @@ paragraphs = false
 | EditorConfig | Setting |
 | --- | --- |
 | `indent_style = tab` / `space` | `use-tabs` |
-| `indent_size` (or `tab_width` with `indent_size = tab`) | `indent-width`, and `continuation-width` at twice that |
+| `indent_size` (or `tab_width` with `indent_size = tab`) | `indent-width`, and `continuation-width` at the same width |
 | `max_line_length` | `max-width` |
 | `end_of_line = lf` / `crlf` | `line-ending` |
 

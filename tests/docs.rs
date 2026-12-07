@@ -25,7 +25,7 @@ fn every_setting_is_documented() {
 #[test]
 fn every_preset_is_documented() {
     let page = read("docs/style-options.md");
-    for preset in [Preset::Intellij, Preset::Google, Preset::Aosp] {
+    for preset in Preset::ALL {
         assert!(
             page.contains(&format!("| `{}`", preset.name())),
             "{} is undocumented",

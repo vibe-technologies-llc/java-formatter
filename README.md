@@ -1,6 +1,6 @@
 # java-formatter
 
-`java-formatter` is a fast, parallel formatter for Java sources, Gradle build scripts and Maven POMs, written in Rust. It reformats code to a configurable style (IntelliJ-like by default), with `google` and `aosp` presets. It never changes what the code means: every file is checked before it is written.
+`java-formatter` is a fast, parallel formatter for Java sources, Gradle build scripts and Maven POMs, written in Rust. It reformats code to a configurable style of its own by default, with `tecnio`, `intellij`, `google` and `aosp` presets; `intellij` keeps the defaults of earlier versions. It never changes what the code means: every file is checked before it is written.
 
 It handles all of modern Java, including:
 
@@ -14,12 +14,12 @@ It handles all of modern Java, including:
 
 ### Java
 
-- **Layout.** Line wrapping to a width, for argument and parameter lists, binary and ternary expressions, method chains, lambdas, `extends`/`implements`/`permits`/`throws` clauses, annotations, generics and array initialisers.
+- **Layout.** Line wrapping to a width, for argument and parameter lists, binary and ternary expressions, method chains, lambdas, `extends`/`implements`/`permits`/`throws` clauses, annotations, generics and array initialisers. By default a wrapped parameter list lines up under its first parameter, a method chain the source broke stays broken, and a short unbraced `if`, `for` or `while` body stays on its header's line.
 - **Spacing.** K&R braces and consistent indentation. Runs of blank lines are trimmed, and the blank lines between members are set to an exact count, so they can be added as well as removed.
 - **Imports.** Sorted into configurable groups, with duplicates and unused single-type imports removed. An import mentioned only in Javadoc counts as used. Wildcard imports can be expanded or collapsed, checked against the JDK, the source tree and the project's dependencies.
 - **Paragraphs.** Semantic statement paragraphs, like the ones in `rust-formatter`. For example, `a = 5; b = 5; x = a + b; print(x)` becomes `a`, `b` / `x` / `print`.
 - **Optional rewrites.** Each of these is a setting you can turn on or off:
-  - adding `final` to locals and parameters that are never reassigned
+  - adding `final` to locals and parameters that are never reassigned (on in the `tecnio` preset)
   - adding braces to single-statement bodies
   - JLS modifier order
   - removing modifiers the JLS already implies, such as `public` on interface methods

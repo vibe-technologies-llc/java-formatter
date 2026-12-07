@@ -1,6 +1,7 @@
 package fixtures.modern;
 
 public class TextBlocks {
+
     static final String QUERY = """
             SELECT id, name
               FROM users

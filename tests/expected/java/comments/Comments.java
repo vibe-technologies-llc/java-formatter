@@ -11,14 +11,14 @@ import java.util.List;
  * not aligned with the class.
  */
 public class Comments {
+
     // Leading comment for a field.
     private int a = 1; // trailing comment
     private int b = /* inline */ 2;
 
     /* A block comment before a method. */
-    void method(
-            int x, // first
-            int y) {
+    void method(int x, // first
+                int y) {
         // Own line comment in a body.
         int z = x + y; // trailing on a statement
 
@@ -30,15 +30,16 @@ public class Comments {
         }
         call(z, /* inline argument */ 3);
         List.of(
-                1, // one
-                2, // two
-                3);
+            1, // one
+            2, // two
+            3);
         // Dangling comment at the end of a block.
     }
 
     void empty() { /* nothing to do */ }
 
-    void call(int a, int b) {}
+    void call(int a, int b) {
+    }
     // Dangling comment at the end of the class.
 }
 // Trailing comment at the end of the file.

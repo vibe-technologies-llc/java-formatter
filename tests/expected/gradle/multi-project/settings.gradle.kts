@@ -29,11 +29,11 @@ rootProject.name = "sample"
 
 include(":app")
 include(":core:model",
-        ":core:data",
-        ":core:ui")
+    ":core:data",
+    ":core:ui")
 include(":feature:home", ":feature:settings")
 
 // Generated modules: one per directory under libs/.
 file("libs").listFiles()
-        ?.filter { it.isDirectory && File(it, "build.gradle.kts").exists() }
-        ?.forEach { include(":libs:${it.name}") }
+    ?.filter { it.isDirectory && File(it, "build.gradle.kts").exists() }
+    ?.forEach { include(":libs:${it.name}") }

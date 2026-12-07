@@ -6,21 +6,26 @@ public class WideBlankLines {
     private int b;
 
 
-    void first() {}
+    void first() {
+    }
 
 
-    void second() {}
+    void second() {
+    }
 
 
-    void third() {}
+    void third() {
+    }
 
 
     class Inner {
 
-        void inside() {}
+        void inside() {
+        }
 
 
-        void again() {}
+        void again() {
+        }
 
     }
 

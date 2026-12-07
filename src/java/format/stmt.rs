@@ -1,5 +1,6 @@
 use super::{Formatter, decl::AnnotationLayout};
 use crate::{
+    config::{LocalAnnotations, UnbracedBody},
     doc::Doc,
     java::{
         rewrite::paragraphs::Paragraphs,
@@ -79,19 +80,29 @@ impl Formatter<'_> {
     }
 
     pub fn local_var(&self, node: &Node) -> Doc {
+        let layout = match self.style.java.local_annotations {
+            LocalAnnotations::Preserve => AnnotationLayout::Preserve,
+            LocalAnnotations::Inline => AnnotationLayout::Inline,
+        };
+
+        self.local_var_with(node, layout)
+    }
+
+    fn local_var_with(&self, node: &Node, layout: AnnotationLayout) -> Doc {
         let add_final = node
             .child(NodeKind::Type)
             .and_then(Node::first_token)
             .is_some_and(|token| self.wants_final(token));
+        let mut lines = Doc::Nil;
         let mut parts = Vec::new();
 
         for child in &node.children {
             match child {
                 Child::Node(inner) => match inner.kind {
                     NodeKind::Modifiers => {
-                        let docs = self.modifiers(inner, AnnotationLayout::Inline, add_final);
+                        let docs = self.modifiers(inner, layout, add_final);
 
-                        parts.push(docs.lines);
+                        lines = docs.lines;
                         parts.push(docs.inline);
                     }
                     NodeKind::Type => {
@@ -109,7 +120,7 @@ impl Formatter<'_> {
                 }
             }
         }
-        Doc::group(Doc::concat(parts))
+        Doc::concat([lines, Doc::group(Doc::concat(parts))])
     }
 
     fn expr_stmt(&self, node: &Node) -> Doc {
@@ -218,8 +229,40 @@ impl Formatter<'_> {
 
     fn keyword_paren_body(&self, node: &Node) -> Doc {
         let (head, rest) = self.paren_head(node);
-        let body = rest.first().map_or(Doc::Nil, |body| self.body(body));
+        let body = rest.first().map_or(Doc::Nil, |body| self.header_body(body));
         Doc::concat([head, body])
+    }
+
+    fn header_body(&self, body: &Node) -> Doc {
+        let joinable = self.style.java.unbraced_body == UnbracedBody::SameLine
+            && !self.style.java.add_braces
+            && !matches!(body.kind, NodeKind::Block | NodeKind::EmptyStmt)
+            && !body
+                .first_token()
+                .is_some_and(|token| token > 0 && self.has_trailing_comments(token - 1));
+
+        if !joinable {
+            return self.body(body);
+        }
+
+        let detached = body
+            .last_token()
+            .filter(|&token| self.has_trailing_comments(token));
+
+        if let Some(token) = detached {
+            self.detach_trailing(token);
+        }
+
+        let item = self.item(body, |node| self.stmt(node));
+        let trailing = detached.map_or(Doc::Nil, |token| self.reattach_trailing(token));
+
+        if item.contains_hardline() || item.forces_break() {
+            return Doc::concat([Doc::indent(Doc::concat([Doc::hardline(), item])), trailing]);
+        }
+        Doc::concat([
+            Doc::group(Doc::indent(Doc::concat([Doc::line(), item]))),
+            trailing,
+        ])
     }
 
     pub fn body(&self, body: &Node) -> Doc {
@@ -254,7 +297,7 @@ impl Formatter<'_> {
         let mut parts = vec![head];
         let then = rest[0];
 
-        parts.push(self.body(then));
+        parts.push(self.header_body(then));
 
         let else_token = node
             .direct_tokens()
@@ -273,7 +316,7 @@ impl Formatter<'_> {
                 parts.push(Doc::space());
                 parts.push(self.item(otherwise, |node| self.if_stmt(node)));
             } else {
-                parts.push(self.body(otherwise));
+                parts.push(self.header_body(otherwise));
             }
         }
         Doc::concat(parts)
@@ -332,7 +375,7 @@ impl Formatter<'_> {
                     }
                     after_semicolon = self.text(*token) == ";";
                 }
-                Child::Node(inner) if closed => body = self.body(inner),
+                Child::Node(inner) if closed => body = self.header_body(inner),
                 Child::Node(inner) => {
                     if after_semicolon {
                         head.push(Doc::line());
@@ -357,7 +400,7 @@ impl Formatter<'_> {
         for child in &node.children {
             match child {
                 Child::Node(inner) if inner.kind == NodeKind::LocalVar => {
-                    parts.push(self.local_var(inner));
+                    parts.push(self.local_var_with(inner, AnnotationLayout::Inline));
                 }
                 Child::Node(inner) => parts.push(self.expr(inner)),
                 Child::Token(token) => {
@@ -414,7 +457,7 @@ impl Formatter<'_> {
                         head.push(self.ty(inner));
                         head.push(Doc::space());
                     }
-                    _ if closed => body = self.body(inner),
+                    _ if closed => body = self.header_body(inner),
                     _ => head.push(self.expr(inner)),
                 },
             }

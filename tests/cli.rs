@@ -5,13 +5,13 @@ use predicates::prelude::*;
 use tempfile::TempDir;
 
 const UNFORMATTED: &str = "class A {\n  void run() { int x=1; }\n}\n";
-const FORMATTED: &str = "class A {\n    void run() {\n        int x = 1;\n    }\n}\n";
+const FORMATTED: &str = "class A {\n\n    void run() {\n        int x = 1;\n    }\n}\n";
 const LONG_LINE: &str =
-    "class A {\n    void run() {\n        call(alpha, bravo, charlie, delta);\n    }\n}\n";
+    "class A {\n\n    void run() {\n        call(alpha, bravo, charlie, delta);\n    }\n}\n";
 
 const COLUMN: &str = "package lib;\n\npublic @interface Column {\n    String name();\n\n    boolean nullable() default true;\n}\n";
-const ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    @Column(nullable = false, name = \"id\")\n    long id;\n}\n";
-const SORTED_ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n    @Column(name = \"id\", nullable = false)\n    long id;\n}\n";
+const ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n\n    @Column(nullable = false, name = \"id\")\n    long id;\n}\n";
+const SORTED_ENTITY: &str = "package app;\n\nimport lib.Column;\n\nclass Entity {\n\n    @Column(name = \"id\", nullable = false)\n    long id;\n}\n";
 const SORT_ELEMENTS: &str = "[java]\nsort-annotation-elements = true\n";
 
 #[path = "support/classes.rs"]
@@ -106,7 +106,8 @@ impl Sandbox {
 
 fn first_body_indent(text: &str) -> usize {
     text.lines()
-        .nth(1)
+        .skip(1)
+        .find(|line| !line.trim().is_empty())
         .map_or(0, |line| line.len() - line.trim_start().len())
 }
 
@@ -179,7 +180,7 @@ fn stdin_formats_to_stdout() {
 }
 
 const CONTROL_SOURCE: &str = "class A {\n  String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n  void run() { int x=1; }\n}\n";
-const CONTROL_FORMATTED: &str = "class A {\n    String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n\n    void run() {\n        int x = 1;\n    }\n}\n";
+const CONTROL_FORMATTED: &str = "class A {\n\n    String s = \"\u{1b}[31m\u{4}\"; // \u{1b}[0m\u{4}\n\n    void run() {\n        int x = 1;\n    }\n}\n";
 
 #[test]
 fn stdin_keeps_control_characters_with_colour_never() {
@@ -615,14 +616,14 @@ fn allow_errors_formats_around_broken_code() {
 
     assert_eq!(
         sandbox.read("A.java"),
-        "class A {\n    int bad = ;\n    void run() {\n        int x = 1;\n        foo(x + ;\n    }\n}\n"
+        "class A {\n\n    int bad = ;\n    void run() {\n        int x = 1;\n        foo(x + ;\n    }\n}\n"
     );
 }
 
 #[test]
 fn dependency_annotations_come_from_the_local_maven_repository() {
     let sandbox = Sandbox::new();
-    let entity = "package app;\n\nimport org.lib.Column;\n\nclass Entity {\n    @Column(length = 3, name = \"n\")\n    int f;\n}\n";
+    let entity = "package app;\n\nimport org.lib.Column;\n\nclass Entity {\n\n    @Column(length = 3, name = \"n\")\n    int f;\n}\n";
 
     sandbox
         .write(
@@ -916,7 +917,7 @@ fn the_element_table_can_be_set_inline() {
 
     sandbox.write("java-formatter.toml", SORT_ELEMENTS).write(
         "A.java",
-        "class A {\n    @x.Y(b = 1, a = 2)\n    int f;\n}\n",
+        "class A {\n\n    @x.Y(b = 1, a = 2)\n    int f;\n}\n",
     );
 
     sandbox
@@ -931,7 +932,7 @@ fn the_element_table_can_be_set_inline() {
 
     assert_eq!(
         sandbox.read("A.java"),
-        "class A {\n    @x.Y(a = 2, b = 1)\n    int f;\n}\n"
+        "class A {\n\n    @x.Y(a = 2, b = 1)\n    int f;\n}\n"
     );
 
     sandbox
@@ -1007,7 +1008,7 @@ fn changed_formats_modified_tracked_files_only() {
 
     assert_eq!(
         sandbox.read("A.java"),
-        "class A {\n    void other() {\n        int y = 2;\n    }\n}\n"
+        "class A {\n\n    void other() {\n        int y = 2;\n    }\n}\n"
     );
     assert_eq!(sandbox.read("B.java"), UNFORMATTED);
 }
@@ -1114,7 +1115,10 @@ fn changed_works_from_a_subdirectory_and_with_named_paths() {
         .assert()
         .code(0);
 
-    assert_eq!(sandbox.read("app/A.java"), "class A {\n    int x = 1;\n}\n");
+    assert_eq!(
+        sandbox.read("app/A.java"),
+        "class A {\n\n    int x = 1;\n}\n"
+    );
     assert_eq!(sandbox.read("lib/B.java"), "class B {\n  int y=1;\n}\n");
 
     sandbox
@@ -1156,7 +1160,7 @@ fn since_covers_commits_after_the_merge_base_and_uncommitted_work() {
         .assert()
         .code(0);
 
-    assert_eq!(sandbox.read("A.java"), "class A {\n    int a = 1;\n}\n");
+    assert_eq!(sandbox.read("A.java"), "class A {\n\n    int a = 1;\n}\n");
     assert_eq!(sandbox.read("C.java"), FORMATTED);
     assert_eq!(sandbox.read("D.java"), FORMATTED);
     assert_eq!(sandbox.read("B.java"), UNFORMATTED);

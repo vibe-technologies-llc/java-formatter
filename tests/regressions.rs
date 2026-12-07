@@ -95,6 +95,10 @@ const CASES: &[&str] = &[
     "class A { void f() {0 .E;} }",
     "class A { void f() { 1 .toString(); 1 .f; 1 .d; 0x1 .f; 07 .e; 1L .x; 1. .x; 1.5 .x; 1e5 .x; 1f .x; 0b1 .x; } }",
     "class A { void f() { 0 /* c */ .E; 1 // c\n .toString().trim().length(); } }",
+    "class A {\nObject a() {\nfor (var a : items) { return a.a(a.a(\"aa    a  aa a    aaaaa aa  \", value -> a, a -> value).value(a, value -> new ArrayList<>(1000)).a()); }\n}\n}\n",
+    "class A {\nObject a() {\nfor (int a = 0; a < a; a++) /* a */\n;\n}\n}\n",
+    "class A {\nObject a() {\nif (a instanceof String text && text.isEmpty()) /* a */\nbreak; else if (a) if (!(124)) { break; } else return !1_000.5e3;\n}\n}\n",
+    "class A {\n    void a() {\n        consume(items.stream().map(item -> item.trim()).filter(item -> !item.isEmpty()).collect(Collectors.toList()), other);\n    }\n}\n",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {
@@ -272,7 +276,6 @@ fn fuzz_findings_for_java_format_stay_fixed() {
         let Ok(source) = std::str::from_utf8(rest) else {
             continue;
         };
-        let (name, style) = &styles[usize::from(selector) % styles.len()];
         let (wildcards, settings) = WILDCARD_STYLES[usize::from(selector) % WILDCARD_STYLES.len()];
 
         let wildcard_style =
@@ -280,7 +283,9 @@ fn fuzz_findings_for_java_format_stay_fixed() {
         let universe = packages::universe(&[source]);
         let origin = path.display().to_string();
 
-        check_stable(name, style, source, &origin);
+        for (name, style) in &styles {
+            check_stable(name, style, source, &origin);
+        }
         check_stable_with(wildcards, &wildcard_style, source, &origin, Some(&universe));
     }
 }

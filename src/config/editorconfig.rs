@@ -109,7 +109,7 @@ fn translate(
             };
             if let Some(size) = size.filter(|size| (1..=16).contains(size)) {
                 into.push(("indent-width", Value::Int(size)));
-                into.push(("continuation-width", Value::Int(size * 2)));
+                into.push(("continuation-width", Value::Int(size)));
             }
         }
         "max_line_length" => {
@@ -150,7 +150,7 @@ mod tests {
             vec![
                 ("use-tabs", Value::Bool(false)),
                 ("indent-width", Value::Int(2)),
-                ("continuation-width", Value::Int(4)),
+                ("continuation-width", Value::Int(2)),
                 ("max-width", Value::Int(100)),
             ]
         );

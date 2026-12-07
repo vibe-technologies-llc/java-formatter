@@ -1,6 +1,7 @@
 package fixtures.paragraphs;
 
 public class Disabled {
+
     void example() {
         int a = 5;
         int b = 5;

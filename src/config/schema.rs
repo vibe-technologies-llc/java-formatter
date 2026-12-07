@@ -156,6 +156,9 @@ pub const ANNOTATION_ORDERS: &[&str] = &["none", "length", "alphabetical"];
 pub const TRAILING_COMMAS: &[&str] = &["preserve", "add", "remove"];
 pub const ARGUMENT_WRAPPINGS: &[&str] = &["chop", "fill"];
 pub const WILDCARD_IMPORTS: &[&str] = &["preserve", "expand", "collapse"];
+pub const EMPTY_BODIES: &[&str] = &["split", "join"];
+pub const UNBRACED_BODIES: &[&str] = &["same-line", "next-line"];
+pub const LOCAL_ANNOTATIONS: &[&str] = &["preserve", "inline"];
 pub const SECTIONS: [&str; 3] = ["java", "gradle", "maven"];
 
 pub fn intellij_import_layout() -> Vec<String> {
@@ -174,7 +177,7 @@ pub static SETTINGS: &[Setting] = &[
     Setting {
         key: "continuation-width",
         kind: Kind::Int(0..=32),
-        default: || Value::Int(8),
+        default: || Value::Int(4),
     },
     Setting {
         key: "use-tabs",
@@ -204,6 +207,11 @@ pub static SETTINGS: &[Setting] = &[
     Setting {
         key: "java.blank-lines-after-class-header",
         kind: Kind::Int(0..=10),
+        default: || Value::Int(1),
+    },
+    Setting {
+        key: "java.blank-lines-after-anonymous-class-header",
+        kind: Kind::Int(0..=10),
         default: || Value::Int(0),
     },
     Setting {
@@ -214,7 +222,42 @@ pub static SETTINGS: &[Setting] = &[
     Setting {
         key: "java.binary-operator-position",
         kind: Kind::Choice(OPERATOR_POSITIONS),
-        default: || Value::Choice("end"),
+        default: || Value::Choice("start"),
+    },
+    Setting {
+        key: "java.keep-bodyless-method-gaps",
+        kind: Kind::Bool,
+        default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.empty-body",
+        kind: Kind::Choice(EMPTY_BODIES),
+        default: || Value::Choice("split"),
+    },
+    Setting {
+        key: "java.unbraced-body",
+        kind: Kind::Choice(UNBRACED_BODIES),
+        default: || Value::Choice("same-line"),
+    },
+    Setting {
+        key: "java.align-parameters",
+        kind: Kind::Bool,
+        default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.keep-chain-breaks",
+        kind: Kind::Bool,
+        default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.space-before-array-initializer",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
+        key: "java.local-annotations",
+        kind: Kind::Choice(LOCAL_ANNOTATIONS),
+        default: || Value::Choice("preserve"),
     },
     Setting {
         key: "java.paragraphs",
@@ -225,6 +268,11 @@ pub static SETTINGS: &[Setting] = &[
         key: "java.javadoc-reflow",
         kind: Kind::Bool,
         default: || Value::Bool(false),
+    },
+    Setting {
+        key: "java.javadoc-align-tags",
+        kind: Kind::Bool,
+        default: || Value::Bool(true),
     },
     Setting {
         key: "java.final-locals",

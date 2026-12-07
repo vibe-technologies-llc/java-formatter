@@ -1,6 +1,7 @@
 package fixtures.annotations;
 
 public class ElementOrder {
+
     @interface Column {
         String name();
 
@@ -23,6 +24,7 @@ public class ElementOrder {
 
     @Table(name = "t", columns = {@Column(name = "a", length = 10), @Column(name = "b", nullable = false)})
     static class Entity {
+
         @Column(name = "id", nullable = false, length = 20)
         long id;
 

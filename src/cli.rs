@@ -118,7 +118,7 @@ pub struct Cli {
     #[arg(
         long,
         value_name = "NAME",
-        help = "Apply a preset on top of the configuration: intellij, google or aosp"
+        help = "Apply a preset on top of the configuration: tecnio, intellij, google or aosp"
     )]
     pub preset: Option<String>,
 

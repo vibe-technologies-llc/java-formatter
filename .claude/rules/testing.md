@@ -30,7 +30,7 @@ paths:
 - **`tests/regressions.rs`** holds every fuzz finding.
   - `CASES` is a list of readable sources, each checked to be safe and idempotent under every profile.
   - Every case and artifact runs with and without `--allow-errors`.
-  - It also replays the minimised artifacts in `tests/regressions/java_format/` (first byte picks the profile) and `tests/regressions/java_lossless/` exactly as the fuzz targets do.
+  - It also replays the minimised artifacts in `tests/regressions/java_format/` and `tests/regressions/java_lossless/`. A `java_format` artifact runs under every profile, not only the one its first byte picks, because the pick is the byte modulo the number of profiles and adding a profile moves it; the first byte still picks its wildcard pass.
   - It checks the line-range property on every case, every Java fixture and every `java_format` artifact. Each single line and the whole file is tried as a range, under every profile and, for fixtures, under the sidecar style too. Recovery is used only when the source does not parse without it.
   - An `UnsafeFormat` is a failure. Only rejected input (syntax errors) may return an error.
 - **`tests/cli.rs`** runs the binary in a sandbox with `HOME` and `XDG_CONFIG_HOME` inside it and the rest of the environment cleared. It covers configuration layering, ignore files, exit codes and JSON output.
@@ -42,7 +42,7 @@ paths:
 
 ## Shared support files
 
-`tests/support/profiles.rs` holds the named style profiles. The property tests, the `java_format` fuzz target and `cargo xtask corpus` all include it with `#[path]`. Add a profile there when a new setting changes layout.
+`tests/support/profiles.rs` holds the named style profiles. The property tests, the `java_format` fuzz target and `cargo xtask corpus` all include it with `#[path]`. Add a profile there when a new setting changes layout. `default` is the house style, `intellij` is `preset = "intellij"`, which holds the earlier defaults, and `narrow` also turns on `java.align-parameters` with tabs and `fill`.
 
 `tests/support/packages.rs` builds a fixed `Packages` universe (a few `java.*` packages, a `lib.a` package with a package-private class and a class whose static, inner, private and inherited member types a static wildcard brings in, a `lib.b` class with an unreadable superclass, plus the sources passed in). `java.wildcard-imports` is in no profile, because the property tests and the fuzzer run with an empty `Context`, where it does nothing, and its real results depend on the machine's JDK and caches. Instead the property test, the `java_format` fuzz target and the `java_format` regression replays run `expand` and `collapse` (threshold 2) against this universe, and corpus sweeps reach it with `--set`.
 

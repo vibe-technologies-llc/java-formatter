@@ -7,10 +7,13 @@ import java.lang.annotation.Target;
 @Deprecated
 @SuppressWarnings("serial")
 public class SortedAlphabetically implements java.io.Serializable {
-    @Target({ElementType.TYPE_USE, ElementType.FIELD, ElementType.METHOD})
-    @interface Nullable {}
 
-    @interface Ok {}
+    @Target({ElementType.TYPE_USE, ElementType.FIELD, ElementType.METHOD})
+    @interface Nullable {
+    }
+
+    @interface Ok {
+    }
 
     @Repeatable(Tags.class)
     @interface Tag {
@@ -42,7 +45,8 @@ public class SortedAlphabetically implements java.io.Serializable {
     @Deprecated
     @Ok
     /* stays */ @Nullable
-    void inlineComment() {}
+    void inlineComment() {
+    }
 
     public @Nullable String typeAnnotation() {
         return null;

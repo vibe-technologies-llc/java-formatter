@@ -316,6 +316,20 @@ impl Formatter<'_> {
         ]))
     }
 
+    pub fn aligned_filled_list(
+        &self,
+        open: usize,
+        items: Vec<Doc>,
+        separators: &[usize],
+        close: Doc,
+    ) -> Doc {
+        Doc::group(Doc::concat([
+            self.tok(open),
+            Doc::align(Doc::fill(self.fill_parts(items, separators))),
+            close,
+        ]))
+    }
+
     fn quiet_between(&self, first: usize, last: usize) -> bool {
         (first + 1..=last).all(|token| self.lexed.comments_before(token).next().is_none())
     }
@@ -601,7 +615,7 @@ impl Formatter<'_> {
                     NodeKind::Args => parts.push(self.args(inner)),
                     NodeKind::ClassBody => {
                         parts.push(Doc::space());
-                        parts.push(self.class_body(inner));
+                        parts.push(self.anonymous_body(inner));
                     }
                     _ => parts.push(self.expr(inner)),
                 },
@@ -630,7 +644,9 @@ impl Formatter<'_> {
                         parts.push(Doc::space());
                     }
                     NodeKind::ArrayInit => {
-                        parts.push(Doc::space());
+                        if self.style.java.space_before_array_initializer {
+                            parts.push(Doc::space());
+                        }
                         parts.push(self.brace_list(inner, |item| self.expr(item)));
                     }
                     _ => parts.push(self.expr(inner)),
@@ -769,6 +785,10 @@ impl Formatter<'_> {
             self.expr(current)
         };
 
+        if let Some(first_break) = self.source_chain_break(&links) {
+            return self.kept_chain(base, &links, first_break);
+        }
+
         let calls = links
             .iter()
             .filter(|link| matches!(link, Link::Member { args: Some(_), .. }))
@@ -819,13 +839,49 @@ impl Formatter<'_> {
         ]))
     }
 
+    fn source_chain_break(&self, links: &[Link<'_>]) -> Option<usize> {
+        if !self.style.java.keep_chain_breaks {
+            return None;
+        }
+
+        let first_break = links.iter().position(
+            |link| matches!(link, Link::Member { dot, .. } if self.newline_before_token(*dot)),
+        )?;
+        let calls_after = links[first_break..]
+            .iter()
+            .any(|link| matches!(link, Link::Member { args: Some(_), .. }));
+
+        calls_after.then_some(first_break)
+    }
+
+    fn kept_chain(&self, base: Doc, links: &[Link<'_>], first_break: usize) -> Doc {
+        let mut head = vec![base];
+
+        for link in &links[..first_break] {
+            head.push(self.link(link));
+        }
+
+        let mut rest = Vec::new();
+
+        for (index, link) in links[first_break..].iter().enumerate() {
+            if index == 0 || matches!(link, Link::Member { args: Some(_), .. }) {
+                rest.push(Doc::kept_line());
+            }
+            rest.push(self.link(link));
+        }
+        Doc::group(Doc::concat([
+            Doc::concat(head),
+            Doc::continuation(Doc::concat(rest)),
+        ]))
+    }
+
     fn unqualified(&self, node: &Node) -> Doc {
         Doc::concat(node.children.iter().map(|child| match child {
             Child::Token(token) => self.tok(*token),
             Child::Node(inner) => match inner.kind {
                 NodeKind::Args => self.args(inner),
                 NodeKind::TypeArgs => self.type_args(inner),
-                NodeKind::ClassBody => Doc::concat([Doc::space(), self.class_body(inner)]),
+                NodeKind::ClassBody => Doc::concat([Doc::space(), self.anonymous_body(inner)]),
                 NodeKind::Type => self.ty(inner),
                 _ => self.expr(inner),
             },
