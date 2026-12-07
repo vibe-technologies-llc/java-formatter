@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use java_formatter::{FileKind, Style, format_file};
+use java_formatter::{Context, FileKind, Indexes, Style, format_file_with};
 use rayon::prelude::*;
 use walkdir::WalkDir;
 
@@ -39,24 +39,67 @@ enum Outcome {
     },
 }
 
+#[derive(Debug)]
+struct Profile {
+    name: &'static str,
+    style: Style,
+    baseline: Option<Style>,
+}
+
+#[derive(Debug)]
+struct Checked {
+    outcome: Outcome,
+    changed: Option<String>,
+    by_overrides: bool,
+}
+
+#[derive(Debug)]
+struct Swept<'f> {
+    path: &'f PathBuf,
+    outcome: Outcome,
+    changed: bool,
+    by_overrides: bool,
+}
+
 pub fn run(
     dirs: &[PathBuf],
     profile: &str,
+    overrides: &[(String, String)],
     out: &Path,
     javac: Option<&Javac>,
 ) -> Result<(), Error> {
-    let selected: Vec<(&'static str, Style)> = profiles::PROFILES
+    let overridden = || {
+        overrides
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+    };
+
+    Style::with_settings("--set", overridden())
+        .map_err(|source| Error::InvalidOverride(Box::new(source)))?;
+
+    let selected: Vec<Profile> = profiles::PROFILES
         .iter()
         .filter(|(name, _)| profile == "all" || *name == profile)
         .map(|(name, settings)| {
-            Style::with_settings(name, settings.iter().copied())
-                .map(|style| (*name, style))
-                .map_err(|source| Error::InvalidProfile {
-                    profile: name,
-                    source: Box::new(source),
-                })
+            let invalid = |source| Error::InvalidProfile {
+                profile: name,
+                source: Box::new(source),
+            };
+            let style = Style::with_settings(name, settings.iter().copied().chain(overridden()))
+                .map_err(invalid)?;
+            let baseline = if overrides.is_empty() {
+                None
+            } else {
+                Some(Style::with_settings(name, settings.iter().copied()).map_err(invalid)?)
+            };
+
+            Ok(Profile {
+                name,
+                style,
+                baseline,
+            })
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<_, Error>>()?;
 
     if selected.is_empty() {
         return Err(Error::UnknownProfile(profile.to_owned()));
@@ -64,19 +107,27 @@ pub fn run(
 
     let files = collect(dirs)?;
 
-    eprintln!("{} files, {} profiles", files.len(), selected.len());
+    eprintln!(
+        "{} files, {} profiles{}",
+        files.len(),
+        selected.len(),
+        describe(overrides)
+    );
 
     let pool = rayon::ThreadPoolBuilder::new()
         .stack_size(STACK_SIZE)
         .build()?;
     let mut failures = 0;
 
-    for (name, style) in &selected {
-        let outcomes = sweep(&pool, &files, style, javac.map(|javac| (javac, *name)))?;
+    for profile in &selected {
+        let name = profile.name;
+        let swept = sweep(&pool, &files, profile, javac.map(|javac| (javac, name)))?;
+        let changed = swept.iter().filter(|file| file.changed).count();
+        let by_overrides = swept.iter().filter(|file| file.by_overrides).count();
         let mut counts: BTreeMap<String, usize> = BTreeMap::new();
 
-        for (path, outcome) in &outcomes {
-            let label = match outcome {
+        for file in &swept {
+            let label = match &file.outcome {
                 Outcome::Stable => "stable".to_owned(),
                 Outcome::Skipped => "skipped".to_owned(),
                 Outcome::Rejected(code) => format!("rejected:{code}"),
@@ -85,15 +136,25 @@ pub fn run(
                 Outcome::JavacCompiles => "javac-compiles".to_owned(),
                 Outcome::Failed { code, output } => {
                     failures += 1;
-                    save(out, name, code, path, output.as_deref())?;
-                    eprintln!("{name}: {code}: {}", path.display());
+                    save(out, name, code, file.path, output.as_deref())?;
+                    eprintln!("{name}: {code}: {}", file.path.display());
                     code.clone()
                 }
             };
 
             *counts.entry(label).or_default() += 1;
         }
-        eprintln!("{name}: {counts:?}");
+
+        let by_overrides = if profile.baseline.is_some() {
+            format!(", {by_overrides} changed by --set")
+        } else {
+            String::new()
+        };
+
+        eprintln!(
+            "{name}: {} files, {changed} changed{by_overrides}, {counts:?}",
+            swept.len()
+        );
     }
 
     if failures == 0 {
@@ -101,6 +162,13 @@ pub fn run(
     } else {
         Err(Error::CorpusFailures(failures))
     }
+}
+
+fn describe(overrides: &[(String, String)]) -> String {
+    overrides
+        .iter()
+        .map(|(key, value)| [" --set ", key, "=", value].concat())
+        .collect()
 }
 
 fn collect(dirs: &[PathBuf]) -> Result<Vec<(PathBuf, FileKind)>, Error> {
@@ -125,38 +193,48 @@ fn collect(dirs: &[PathBuf]) -> Result<Vec<(PathBuf, FileKind)>, Error> {
 fn sweep<'f>(
     pool: &rayon::ThreadPool,
     files: &'f [(PathBuf, FileKind)],
-    style: &Style,
+    profile: &Profile,
     javac: Option<(&Javac, &str)>,
-) -> Result<Vec<(&'f PathBuf, Outcome)>, Error> {
+) -> Result<Vec<Swept<'f>>, Error> {
     let work = javac.map(|(javac, name)| javac.begin(name)).transpose()?;
-    let checked: Vec<(&PathBuf, Outcome, Option<Staged>)> = pool.install(|| {
+    let paths: Vec<PathBuf> = files.iter().map(|(path, _)| path.clone()).collect();
+    let checked: Vec<(Swept, Option<Staged>)> = pool.install(|| {
+        let indexes = Indexes::build(&paths, |_| Some(profile.style.clone()));
+
         files
             .par_iter()
             .map(|(path, kind)| {
-                let (outcome, changed) = check(path, *kind, style);
+                let context = indexes.context(path, false);
+                let checked = check(path, *kind, profile, &context);
+                let swept = |outcome| Swept {
+                    path,
+                    outcome,
+                    changed: checked.changed.is_some(),
+                    by_overrides: checked.by_overrides,
+                };
 
-                match (outcome, changed, &work) {
+                match (&checked.outcome, &checked.changed, &work) {
                     (Outcome::Stable, Some(formatted), Some(work)) if *kind == FileKind::Java => {
                         let (outcome, staged) = stage(work, path, formatted);
-                        (path, outcome, staged)
+                        (swept(outcome), staged)
                     }
-                    (outcome, ..) => (path, outcome, None),
+                    _ => (swept(checked.outcome.clone()), None),
                 }
             })
             .collect()
     });
-    let mut outcomes = Vec::with_capacity(checked.len());
+    let mut swept = Vec::with_capacity(checked.len());
     let mut staged = Vec::new();
 
-    for (path, outcome, file) in checked {
-        outcomes.push((path, outcome));
-        staged.extend(file);
+    for (file, copy) in checked {
+        swept.push(file);
+        staged.extend(copy);
     }
 
     let (Some((javac, _)), Some(work)) = (javac, work) else {
-        return Ok(outcomes);
+        return Ok(swept);
     };
-    let preserves = !style.java.changes_class_files();
+    let preserves = !profile.style.java.changes_class_files();
 
     let verdicts: HashMap<PathBuf, Outcome> = pool
         .install(|| javac.compare(&work, &staged, preserves))
@@ -164,23 +242,22 @@ fn sweep<'f>(
         .map(|(path, verdict, copy)| (path, javac_outcome(verdict, &copy)))
         .collect();
 
-    Ok(outcomes
-        .into_iter()
-        .map(|(path, outcome)| {
-            let outcome = verdicts.get(path).map_or(outcome, Outcome::clone);
-            (path, outcome)
-        })
-        .collect())
+    for file in &mut swept {
+        if let Some(verdict) = verdicts.get(file.path) {
+            file.outcome = verdict.clone();
+        }
+    }
+    Ok(swept)
 }
 
-fn stage(work: &Path, path: &Path, formatted: String) -> (Outcome, Option<Staged>) {
-    match Javac::stage(work, path, &formatted) {
+fn stage(work: &Path, path: &Path, formatted: &str) -> (Outcome, Option<Staged>) {
+    match Javac::stage(work, path, formatted) {
         Ok(Some(staged)) => (Outcome::Stable, Some(staged)),
         Ok(None) => (Outcome::JavacSkipped, None),
         Err(_) => (
             Outcome::Failed {
                 code: "javac-scratch".to_owned(),
-                output: Some(formatted),
+                output: Some(formatted.to_owned()),
             },
             None,
         ),
@@ -202,11 +279,18 @@ fn javac_outcome(verdict: Verdict, copy: &Path) -> Outcome {
     }
 }
 
-fn check(path: &Path, kind: FileKind, style: &Style) -> (Outcome, Option<String>) {
-    let Ok(source) = fs::read_to_string(path) else {
-        return (Outcome::Skipped, None);
+fn check(path: &Path, kind: FileKind, profile: &Profile, context: &Context<'_>) -> Checked {
+    let style = &profile.style;
+    let failed = |outcome| Checked {
+        outcome,
+        changed: None,
+        by_overrides: false,
     };
-    let once = match format_file(kind, &source, style, path) {
+
+    let Ok(source) = fs::read_to_string(path) else {
+        return failed(Outcome::Skipped);
+    };
+    let once = match format_file_with(kind, &source, style, path, context) {
         Ok(once) => once,
         Err(error) => {
             let code = error.code();
@@ -219,28 +303,30 @@ fn check(path: &Path, kind: FileKind, style: &Style) -> (Outcome, Option<String>
                 }
             };
 
-            return (outcome, None);
+            return failed(outcome);
         }
     };
-    match format_file(kind, &once, style, path) {
+    match format_file_with(kind, &once, style, path, context) {
         Ok(twice) if twice == once => {
-            let changed = (once != source).then_some(once);
-            (Outcome::Stable, changed)
+            let by_overrides = profile.baseline.as_ref().is_some_and(|baseline| {
+                format_file_with(kind, &source, baseline, path, context)
+                    .is_ok_and(|base| base != once)
+            });
+
+            Checked {
+                outcome: Outcome::Stable,
+                changed: (once != source).then_some(once),
+                by_overrides,
+            }
         }
-        Ok(_) => (
-            Outcome::Failed {
-                code: "not-idempotent".to_owned(),
-                output: Some(once),
-            },
-            None,
-        ),
-        Err(error) => (
-            Outcome::Failed {
-                code: format!("second-pass-{}", error.code()),
-                output: Some(once),
-            },
-            None,
-        ),
+        Ok(_) => failed(Outcome::Failed {
+            code: "not-idempotent".to_owned(),
+            output: Some(once),
+        }),
+        Err(error) => failed(Outcome::Failed {
+            code: format!("second-pass-{}", error.code()),
+            output: Some(once),
+        }),
     }
 }
 
@@ -270,4 +356,52 @@ fn save(
         fs::write(&first, output).map_err(|source| Error::io(&first, source))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sweeps_read_the_tree_through_the_runner_indexes() {
+        let tree = tempfile::tempdir().expect("a temporary directory");
+        let package = tree.path().join("p");
+
+        fs::create_dir_all(&package).expect("writable");
+        fs::write(
+            package.join("Ann.java"),
+            "package p;\n\n@interface Ann {\n    int b();\n\n    int a();\n}\n",
+        )
+        .expect("writable");
+        fs::write(
+            package.join("Use.java"),
+            "package p;\n\n@Ann(a = 1, b = 2)\nclass Use {}\n",
+        )
+        .expect("writable");
+
+        let profile = Profile {
+            name: "test",
+            style: Style::with_settings("test", [("java.sort-annotation-elements", "true")])
+                .expect("a valid setting"),
+            baseline: Some(Style::with_settings("test", []).expect("the defaults")),
+        };
+        let files = collect(&[tree.path().to_path_buf()]).expect("a readable tree");
+        let pool = rayon::ThreadPoolBuilder::new()
+            .build()
+            .expect("a thread pool");
+
+        let swept = sweep(&pool, &files, &profile, None).expect("a sweep");
+        let by_overrides: Vec<&str> = swept
+            .iter()
+            .filter(|file| file.by_overrides)
+            .filter_map(|file| file.path.file_name()?.to_str())
+            .collect();
+
+        assert_eq!(by_overrides, ["Use.java"]);
+        assert!(
+            swept
+                .iter()
+                .all(|file| matches!(file.outcome, Outcome::Stable))
+        );
+    }
 }

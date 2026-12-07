@@ -30,7 +30,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `cargo nextest run` | All tests except the javac differential |
 | `cargo nextest run --run-ignored only` | The javac differential (`tests/javac_tests.rs`) |
 | `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, `rust-formatter --check`, no-comments |
-| `cargo xtask corpus <dirs…> [--profile NAME] [--javac [--classpath CP]]` | Format real trees under every profile; failures go to `corpus-failures/`. `--javac` also compares class files |
+| `cargo xtask corpus <dirs…> [--profile NAME] [--set KEY=VALUE…] [--javac [--classpath CP]]` | Format real trees under every profile, with the runner's indexes; failures go to `corpus-failures/`. `--set` overrides a setting on every profile, `--javac` also compares class files |
 | `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` and `tests/regressions` |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden --test import_style` | Regenerate `tests/expected` |
 | `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |

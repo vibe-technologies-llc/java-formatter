@@ -19,6 +19,12 @@ pub enum Error {
     #[error("unknown profile `{0}`; see tests/support/profiles.rs")]
     UnknownProfile(String),
 
+    #[error("`{0}` is not KEY=VALUE")]
+    MalformedOverride(String),
+
+    #[error("{0}")]
+    InvalidOverride(Box<java_formatter::Error>),
+
     #[error("profile `{profile}` is invalid: {source}")]
     InvalidProfile {
         profile: &'static str,

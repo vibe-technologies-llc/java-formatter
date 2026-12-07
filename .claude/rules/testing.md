@@ -44,7 +44,7 @@ paths:
 
 `tests/support/profiles.rs` holds the named style profiles. The property tests, the `java_format` fuzz target and `cargo xtask corpus` all include it with `#[path]`. Add a profile there when a new setting changes layout.
 
-`tests/support/packages.rs` builds a fixed `Packages` universe (a few `java.*` packages, a `lib.a` package with a package-private class and a class whose static, inner, private and inherited member types a static wildcard brings in, a `lib.b` class with an unreadable superclass, plus the sources passed in). `java.wildcard-imports` is in no profile, because the profiles run with an empty `Context`, where it does nothing, and its real results depend on the machine's JDK and caches. Instead the property test, the `java_format` fuzz target and the `java_format` regression replays run `expand` and `collapse` (threshold 2) against this universe.
+`tests/support/packages.rs` builds a fixed `Packages` universe (a few `java.*` packages, a `lib.a` package with a package-private class and a class whose static, inner, private and inherited member types a static wildcard brings in, a `lib.b` class with an unreadable superclass, plus the sources passed in). `java.wildcard-imports` is in no profile, because the property tests and the fuzzer run with an empty `Context`, where it does nothing, and its real results depend on the machine's JDK and caches. Instead the property test, the `java_format` fuzz target and the `java_format` regression replays run `expand` and `collapse` (threshold 2) against this universe, and corpus sweeps reach it with `--set`.
 
 ## Fuzzing
 
@@ -61,8 +61,11 @@ paths:
 
 ## Corpus sweeps and benches
 
-- **Corpus.** `cargo xtask corpus <dirs…>` formats every supported file under every profile, twice. It reports by error code. Rejected input, meaning syntax errors, is counted but does not fail the run. Failing inputs, and the first-pass output, are copied to `corpus-failures/<profile>/<code>/`.
+- **Corpus.** `cargo xtask corpus <dirs…>` formats every supported file under every profile, twice. It reports, per profile, the file count, how many files formatting changed, and the count of each outcome by error code. Rejected input, meaning syntax errors, is counted but does not fail the run. Failing inputs, and the first-pass output, are copied to `corpus-failures/<profile>/<code>/`.
+  - Each profile builds a `java_formatter::Indexes` over the swept files before formatting, the same type the runner builds, so `java.sort-annotation-elements`, `java.dependency-annotations` and `java.wildcard-imports` see the source roots, project libraries and JDK they see in a real run. Both passes of a file use the same `Context`. `sweeps_read_the_tree_through_the_runner_indexes` checks that a sweep sorts annotation elements from another file of the tree.
+  - `--set KEY=VALUE` (repeatable) overrides a setting on top of every selected profile. With any `--set`, each stable file is also formatted under the profile alone, and the report adds how many files the overrides changed.
   - The JDK 25 sources, MCP-Reborn, and the POMs in `~/.m2` plus the local Gradle builds are all clean.
+  - `java.wildcard-imports` is clean under every profile, `expand` and `collapse` (and `collapse` at threshold 2 under `default`), with `--javac`, over Apache Commons Text 1.15.0 and jsoup: `src/main/java` and `src/test/java`, dependencies resolved into `~/.m2`, the main classes on the classpath for the test root. On MCP-Reborn it changes nothing, because its Gradle build uses `project(…)`, so its `Library` is incomplete and its own packages are unknown.
   - **`--javac`** (`xtask/src/javac.rs`) adds a bytecode differential for every Java file that is stable and that formatting changed.
     - Files are grouped by source root (`index::source_root`), and each root is mirrored into a scratch *shadow*.
     - Each side compiles as one javac batch: the originals from the shadow, and the formatted copies with `[copies, shadow]` on the source path. Both use `-g:none -implicit:none` and the optional `--classpath`.

@@ -46,6 +46,13 @@ enum Task {
             help = "A style profile from tests/support/profiles.rs, or all"
         )]
         profile: String,
+        #[arg(
+            long = "set",
+            value_name = "KEY=VALUE",
+            value_parser = parse_override,
+            help = "Override one setting on top of every profile, e.g. --set java.wildcard-imports=expand"
+        )]
+        overrides: Vec<(String, String)>,
         #[arg(long, value_name = "DIR", default_value = "corpus-failures")]
         out: PathBuf,
         #[arg(
@@ -90,10 +97,11 @@ fn main() -> ExitCode {
         Task::Corpus {
             dirs,
             profile,
+            overrides,
             out,
             javac,
             classpath,
-        } => corpus_task(&dirs, &profile, &out, javac, classpath),
+        } => corpus_task(&dirs, &profile, &overrides, &out, javac, classpath),
         Task::Fuzz { seconds, target } => fuzz::run(&root, seconds, target.as_deref()),
         Task::GradlePlugin => gradle_plugin::run(&root),
         Task::MavenPlugin => maven_plugin::run(&root),
@@ -138,11 +146,19 @@ fn run_command(command: &mut std::process::Command) -> Result<(), Error> {
 fn corpus_task(
     dirs: &[PathBuf],
     profile: &str,
+    overrides: &[(String, String)],
     out: &Path,
     javac: bool,
     classpath: Option<OsString>,
 ) -> Result<(), Error> {
     let javac = javac.then(|| javac::Javac::new(classpath)).transpose()?;
 
-    corpus::run(dirs, profile, out, javac.as_ref())
+    corpus::run(dirs, profile, overrides, out, javac.as_ref())
+}
+
+fn parse_override(argument: &str) -> Result<(String, String), Error> {
+    argument
+        .split_once('=')
+        .map(|(key, value)| (key.trim().to_owned(), value.to_owned()))
+        .ok_or_else(|| Error::MalformedOverride(argument.to_owned()))
 }

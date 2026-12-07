@@ -5,6 +5,7 @@ pub mod doc;
 pub mod error;
 pub mod git;
 pub mod gradle;
+pub mod indexes;
 pub mod java;
 pub mod lines;
 pub mod maven;
@@ -17,6 +18,7 @@ use crate::config::LineEnding;
 pub use crate::{
     config::Style,
     error::{Error, Result},
+    indexes::Indexes,
     java::index::AnnotationIndex,
     lines::{LineRange, LineSet},
 };

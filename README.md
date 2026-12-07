@@ -162,7 +162,7 @@ max-width = 140
 | `cargo nextest run --run-ignored only` | The javac differential test, which needs `javac` |
 | `cargo xtask check` | Tests, clippy, `rust-formatter --check` and the no-comments check |
 | `cargo xtask fuzz --seconds 300` | Every fuzz target, seeded from the fixtures and past findings |
-| `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output; `--javac --classpath CP` also compares class files |
+| `cargo xtask corpus ~/src/jdk ~/.m2` | Format real trees under every style profile and report unsafe or unstable output; `--set KEY=VALUE` overrides a setting on every profile, and `--javac --classpath CP` also compares class files |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate the expected golden output |
 | `cargo bench` | Single-file and whole-tree benchmarks |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests; needs JDK 17+ |

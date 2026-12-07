@@ -14,7 +14,6 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use rayon::prelude::*;
 use zip::ZipArchive;
 
 use self::maven::{Jars, Resolver};
@@ -225,7 +224,7 @@ impl Library {
         self.entries.get_or_init(|| {
             let listed: Vec<(usize, Vec<String>)> = self
                 .jars
-                .par_iter()
+                .iter()
                 .enumerate()
                 .filter_map(|(index, jar)| {
                     let archive = ZipArchive::new(BufReader::new(File::open(jar).ok()?)).ok()?;
@@ -348,8 +347,9 @@ pub fn project_dir(file: &Path) -> Option<PathBuf> {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::{fs, io::Write};
+    use std::{fs, io::Write, sync::mpsc, thread, time::Duration};
 
+    use rayon::prelude::*;
     use zip::{ZipWriter, write::SimpleFileOptions};
 
     use super::*;
@@ -553,5 +553,52 @@ pub(crate) mod tests {
         let library = Library::for_project(&project, &Repositories::new(None, Some(cache)));
 
         assert_eq!(library.jars(), [jar_path]);
+    }
+
+    #[test]
+    fn first_lookups_from_inside_a_rayon_pool_finish() {
+        const JARS: usize = 64;
+        const ROUNDS: usize = 200;
+        const THREADS: usize = 16;
+        const LOOKUPS: usize = 6;
+
+        let root = tempfile::tempdir().unwrap();
+        let jars: Vec<PathBuf> = (0..JARS)
+            .map(|index| {
+                let path = root.path().join(format!("{index}.jar"));
+                let name = format!("lib/C{index}");
+
+                jar(
+                    &path,
+                    &[(
+                        &format!("{name}.class"),
+                        classfile::tests::class_file(&name, 0x0021, &[]),
+                    )],
+                );
+                path
+            })
+            .collect();
+        let (done, finished) = mpsc::channel();
+
+        thread::spawn(move || {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(THREADS)
+                .build()
+                .unwrap();
+
+            let found = (0..ROUNDS).all(|_| {
+                let library = Library::from_jars(jars.clone());
+
+                pool.install(|| {
+                    (0..LOOKUPS)
+                        .into_par_iter()
+                        .all(|index| library.lookup(&format!("lib.C{index}")).is_none())
+                })
+            });
+
+            done.send(found).unwrap();
+        });
+
+        assert_eq!(finished.recv_timeout(Duration::from_secs(60)), Ok(true));
     }
 }
