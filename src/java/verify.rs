@@ -1,8 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use super::{
     lexer::{Lexed, TokenKind, TriviaKind, lex},
     parser::{Recovery, parse_with},
+    rewrite::modifiers,
     syntax::{Child, Node, NodeKind},
 };
 use crate::{
@@ -90,6 +91,11 @@ fn sort_by_text(groups: &mut [Vec<(String, usize)>]) {
     });
 }
 
+struct Rules<'a> {
+    java: &'a JavaStyle,
+    redundant: HashSet<usize>,
+}
+
 struct Canonical {
     tokens: Vec<(String, usize)>,
     imports: BTreeSet<String>,
@@ -97,12 +103,16 @@ struct Canonical {
 
 impl Canonical {
     fn of(lexed: &Lexed<'_>, tree: &Node, java: &JavaStyle) -> Self {
+        let rules = Rules {
+            java,
+            redundant: modifiers::plan(lexed, tree, java),
+        };
         let mut canonical = Self {
             tokens: Vec::new(),
             imports: BTreeSet::new(),
         };
 
-        canonical.walk(lexed, tree, java);
+        canonical.walk(lexed, tree, &rules);
         canonical.drop_trailing_commas(java);
         canonical
     }
@@ -140,17 +150,17 @@ impl Canonical {
         self.tokens.push((text, token));
     }
 
-    fn isolated(lexed: &Lexed<'_>, node: &Node, java: &JavaStyle) -> Vec<(String, usize)> {
+    fn isolated(lexed: &Lexed<'_>, node: &Node, rules: &Rules<'_>) -> Vec<(String, usize)> {
         let mut inner = Self {
             tokens: Vec::new(),
             imports: BTreeSet::new(),
         };
 
-        inner.walk(lexed, node, java);
+        inner.walk(lexed, node, rules);
         inner.tokens
     }
 
-    fn sorted_pairs(&mut self, lexed: &Lexed<'_>, args: &Node, java: &JavaStyle) -> bool {
+    fn sorted_pairs(&mut self, lexed: &Lexed<'_>, args: &Node, rules: &Rules<'_>) -> bool {
         let pairs: Vec<&Node> = args.nodes().collect();
 
         if pairs.len() < 2
@@ -163,7 +173,7 @@ impl Canonical {
 
         let mut canonical: Vec<Vec<(String, usize)>> = pairs
             .iter()
-            .map(|pair| Self::isolated(lexed, pair, java))
+            .map(|pair| Self::isolated(lexed, pair, rules))
             .collect();
 
         sort_by_text(&mut canonical);
@@ -185,7 +195,9 @@ impl Canonical {
         true
     }
 
-    fn walk(&mut self, lexed: &Lexed<'_>, node: &Node, java: &JavaStyle) {
+    fn walk(&mut self, lexed: &Lexed<'_>, node: &Node, rules: &Rules<'_>) {
+        let java = rules.java;
+
         match node.kind {
             NodeKind::ImportDecl => {
                 let text: Vec<&str> = node
@@ -208,15 +220,16 @@ impl Canonical {
                             if !after_keyword
                                 && java.sort_annotations != AnnotationOrder::Source =>
                         {
-                            leading.push(Self::isolated(lexed, annotation, java));
+                            leading.push(Self::isolated(lexed, annotation, rules));
                         }
-                        Child::Node(annotation) => self.walk(lexed, annotation, java),
+                        Child::Node(annotation) => self.walk(lexed, annotation, rules),
                         Child::Token(token) => {
                             let text = lexed.text(*token);
 
                             after_keyword = true;
 
-                            let dropped = text == "final" && java.adds_final();
+                            let dropped = (text == "final" && java.adds_final())
+                                || rules.redundant.contains(token);
                             if !dropped {
                                 keywords.push((text.to_owned(), *token));
                             }
@@ -234,7 +247,7 @@ impl Canonical {
 
         if java.sort_annotation_elements
             && node.kind == NodeKind::AnnotationArgs
-            && self.sorted_pairs(lexed, node, java)
+            && self.sorted_pairs(lexed, node, rules)
         {
             return;
         }
@@ -247,11 +260,60 @@ impl Canonical {
                     if owner && inner.kind == NodeKind::Block && inner.nodes().count() == 1 =>
                 {
                     for statement in inner.nodes() {
-                        self.walk(lexed, statement, java);
+                        self.walk(lexed, statement, rules);
                     }
                 }
-                Child::Node(inner) => self.walk(lexed, inner, java),
+                Child::Node(inner) => self.walk(lexed, inner, rules),
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{config::Style, java::parser::parse};
+
+    fn verdict(input: &str, output: &str, remove: &str) -> Result<(), UnsafeReason> {
+        let style =
+            Style::with_settings("test", [("java.remove-redundant-modifiers", remove)]).unwrap();
+        let lexed = lex(input);
+        let tree = parse(&lexed).unwrap();
+
+        check(&lexed, &tree, output, &style.java, Recovery::Off)
+    }
+
+    #[test]
+    fn removing_implied_modifiers_is_safe_only_with_the_setting() {
+        let input = "interface I { public static final int X = 1; public abstract void m(); }";
+        let output = "interface I { int X = 1; void m(); }";
+
+        assert_eq!(verdict(input, output, "true"), Ok(()));
+        assert!(verdict(input, output, "false").is_err());
+    }
+
+    #[test]
+    fn removing_a_modifier_that_is_not_implied_is_unsafe() {
+        let cases = [
+            ("class A { public void m() {} }", "class A { void m() {} }"),
+            ("class A { static class C {} }", "class A { class C {} }"),
+            ("class A { final void m() {} }", "class A { void m() {} }"),
+            (
+                "interface I { private void m() {} }",
+                "interface I { void m() {} }",
+            ),
+            (
+                "interface I { static void m() {} }",
+                "interface I { void m() {} }",
+            ),
+            (
+                "enum E { X {}; final void m() {} }",
+                "enum E { X {}; void m() {} }",
+            ),
+        ];
+
+        for (input, output) in cases {
+            assert!(verdict(input, output, "true").is_err(), "{input}");
         }
     }
 }

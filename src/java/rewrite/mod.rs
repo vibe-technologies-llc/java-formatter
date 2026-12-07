@@ -1,6 +1,7 @@
 pub mod elements;
 pub mod finals;
 pub mod imports;
+pub mod modifiers;
 pub mod paragraphs;
 
 use super::lexer::{Lexed, TriviaKind};

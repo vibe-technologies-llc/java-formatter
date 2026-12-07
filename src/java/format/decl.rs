@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{Formatter, expr::ListEnding};
+use super::{Formatter, Placement, expr::ListEnding};
 use crate::{
     doc::Doc,
     java::{
@@ -814,6 +814,16 @@ impl Formatter<'_> {
             keywords.sort_by_key(rank);
         }
 
+        let removed =
+            self.removed_modifiers(node, &keywords, !leading.is_empty(), !trailing.is_empty());
+        let hoisted: Vec<Doc> = removed
+            .iter()
+            .filter(|token| !self.consumed.borrow().contains(token))
+            .map(|token| self.leading(*token))
+            .collect();
+
+        keywords.retain(|group| !removed.contains(&group[0]));
+
         let own_line = match layout {
             AnnotationLayout::OwnLine => true,
             AnnotationLayout::Inline => false,
@@ -837,6 +847,8 @@ impl Formatter<'_> {
                 inline.push(Doc::space());
             }
         }
+
+        inline.extend(hoisted);
 
         let mut keyword_docs: Vec<(usize, Doc)> = keywords
             .iter()
@@ -872,6 +884,65 @@ impl Formatter<'_> {
         ModifierDocs {
             lines: Doc::concat(lines),
             inline: Doc::concat(inline),
+        }
+    }
+
+    fn removed_modifiers(
+        &self,
+        node: &Node,
+        printed: &[Vec<usize>],
+        annotated: bool,
+        type_annotated: bool,
+    ) -> Vec<usize> {
+        let removed: Vec<usize> = printed
+            .iter()
+            .flatten()
+            .copied()
+            .filter(|token| self.redundant.contains(token))
+            .collect();
+
+        let (Some(first), Some(last)) = (node.first_token(), node.last_token()) else {
+            return Vec::new();
+        };
+        let promotes_annotations = type_annotated
+            && printed
+                .iter()
+                .all(|group| group.iter().all(|token| removed.contains(token)));
+
+        if removed.is_empty() || promotes_annotations {
+            return Vec::new();
+        }
+
+        let after = last + 1;
+        let printed_first = printed.first().map(|group| group[0]).filter(|_| !annotated);
+
+        let commented = (first..=after).any(|token| {
+            let comments = self.classify(token);
+
+            if token == first {
+                !annotated
+                    && comments
+                        .iter()
+                        .any(|comment| comment.placement == Placement::InlineBefore)
+            } else if Some(token) == printed_first {
+                comments
+                    .iter()
+                    .any(|comment| comment.placement != Placement::OwnLine)
+            } else {
+                !comments.is_empty()
+            }
+        });
+        let (start, end) = (self.lexed.tokens[first].start, self.lexed.tokens[after].end);
+
+        let verbatim = self
+            .regions
+            .iter()
+            .any(|&(region_start, region_end)| region_start < end && region_end > start);
+
+        if commented || verbatim {
+            Vec::new()
+        } else {
+            removed
         }
     }
 

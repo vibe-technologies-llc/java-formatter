@@ -240,6 +240,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Bool(true),
     },
     Setting {
+        key: "java.remove-redundant-modifiers",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.sort-annotations",
         kind: Kind::Choice(ANNOTATION_ORDERS),
         default: || Value::Choice("none"),

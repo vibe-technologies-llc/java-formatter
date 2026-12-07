@@ -32,14 +32,6 @@
 
 ## Rewrites
 
-- [S] **Remove redundant modifiers.** A setting, `java.remove-redundant-modifiers`. It removes modifiers the JLS already implies:
-  - `public`, `abstract` and `static` on interface members
-  - `public static final` on interface fields
-  - `static` on nested interfaces, enums, records and annotation types
-  - `final` on the methods of a `final` class or an enum without constant bodies
-  - `private` on enum constructors
-
-  It only removes and never adds. It is planned in `rewrite/` and mirrored in `verify.rs`, as every rewrite is. A modifier with a comment next to it stays.
 - [L] **Expand or collapse wildcard imports.** A setting, `java.wildcard-imports`, with the values `preserve`, `expand` and `collapse` (and a threshold, `java.wildcard-threshold`, like IntelliJ's "class count to use import with `*`"). `expand` replaces `import a.b.*` with one import per simple name the file uses from that package. `collapse` turns a group of single-type imports from one package past the threshold into a wildcard.
   - Which names a package holds comes from the source-root index and `dependencies::Library`, which already reads class files from the local Maven and Gradle caches. Add an index of class names per package next to the existing annotation lookup.
   - An import is touched only when every candidate package is fully known. A missing jar, or a name two wildcards could both supply, leaves the imports as they are. As with `java.dependency-annotations`, the result can differ between machines whose caches differ.

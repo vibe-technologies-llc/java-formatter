@@ -9,6 +9,7 @@ pub const PROFILES: &[(&str, &[(&str, &str)])] = &[
             ("java.sort-annotations", "length"),
             ("java.sort-annotation-elements", "true"),
             ("java.add-braces", "true"),
+            ("java.remove-redundant-modifiers", "true"),
             ("java.blank-lines-between-members", "2"),
         ],
     ),

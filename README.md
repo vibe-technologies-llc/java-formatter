@@ -22,6 +22,7 @@ It handles all of modern Java, including:
   - adding `final` to locals and parameters that are never reassigned
   - adding braces to single-statement bodies
   - JLS modifier order
+  - removing modifiers the JLS already implies, such as `public` on interface methods
   - an uppercase `L` suffix on long literals
 - **Comments.** Every comment is preserved. Javadoc is re-indented, and `// @formatter:off` / `// @formatter:on` regions are left exactly as written.
 

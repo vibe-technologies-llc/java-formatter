@@ -44,6 +44,7 @@ pub struct JavaStyle {
     pub final_parameters: bool,
     pub final_catch_parameters: bool,
     pub sort_modifiers: bool,
+    pub remove_redundant_modifiers: bool,
     pub sort_annotations: AnnotationOrder,
     pub sort_annotation_elements: bool,
     pub annotation_elements: BTreeMap<String, Vec<String>>,
@@ -66,6 +67,7 @@ impl JavaStyle {
     #[must_use]
     pub fn changes_class_files(&self) -> bool {
         self.adds_final()
+            || self.remove_redundant_modifiers
             || self.sort_annotations != AnnotationOrder::Source
             || self.sort_annotation_elements
     }
@@ -149,6 +151,7 @@ impl Style {
                 final_parameters: read.flag("java.final-parameters"),
                 final_catch_parameters: read.flag("java.final-catch-parameters"),
                 sort_modifiers: read.flag("java.sort-modifiers"),
+                remove_redundant_modifiers: read.flag("java.remove-redundant-modifiers"),
                 sort_annotations: match read.choice("java.sort-annotations") {
                     "length" => AnnotationOrder::Length,
                     "alphabetical" => AnnotationOrder::Alphabetical,

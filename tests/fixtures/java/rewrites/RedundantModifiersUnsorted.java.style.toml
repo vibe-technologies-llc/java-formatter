@@ -1,0 +1,3 @@
+[java]
+remove-redundant-modifiers = true
+sort-modifiers = false
