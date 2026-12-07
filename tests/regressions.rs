@@ -99,6 +99,9 @@ const CASES: &[&str] = &[
     "class A {\nObject a() {\nfor (int a = 0; a < a; a++) /* a */\n;\n}\n}\n",
     "class A {\nObject a() {\nif (a instanceof String text && text.isEmpty()) /* a */\nbreak; else if (a) if (!(124)) { break; } else return !1_000.5e3;\n}\n}\n",
     "class A {\n    void a() {\n        consume(items.stream().map(item -> item.trim()).filter(item -> !item.isEmpty()).collect(Collectors.toList()), other);\n    }\n}\n",
+    "class A {\n    Object f(Object s) {\n        final Object r = switch (s) {\n            case Integer i -> List.of(first(i), second(i, i, i, i), third(i, i, i, i, i, i), fourth(i, i, i, i, i, i, i, i));\n            default -> { yield null; }\n        };\n        return r;\n    }\n}\n",
+    "class A {\n    void f() {\n        a.b(x -> c.d(e).f(y -> {\n            y.g();\n        }));\n        v.h(r -> {\n            r.i();\n        }, () -> {\n            j();\n        });\n    }\n}\n",
+    "class A {\n    Object f() {\n        return c.values().stream()\n            .filter(k -> switch (k.m()) {\n                case ONLY -> true;\n                default -> false;\n            })\n            .toList();\n    }\n}\n",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {

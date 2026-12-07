@@ -22,14 +22,51 @@ enum Mode {
 struct Indentation {
     text: String,
     width: usize,
+    depth: usize,
+    parent: Option<Rc<Indentation>>,
+}
+
+impl Indentation {
+    fn nested(parent: &Rc<Self>, text: String, width: usize) -> Rc<Self> {
+        Rc::new(Self {
+            text,
+            width,
+            depth: parent.depth + 1,
+            parent: Some(Rc::clone(parent)),
+        })
+    }
+
+    fn common_ancestor(first: &Rc<Self>, second: &Rc<Self>) -> Rc<Self> {
+        let (mut first, mut second) = (first, second);
+
+        while !Rc::ptr_eq(first, second) {
+            let (deeper, shallower) = if first.depth >= second.depth {
+                (first, second)
+            } else {
+                (second, first)
+            };
+            let Some(parent) = deeper.parent.as_ref() else {
+                break;
+            };
+
+            (first, second) = (parent, shallower);
+        }
+        Rc::clone(first)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Task<'a> {
+    Doc(&'a Doc),
+    Fill(&'a [Doc]),
+    Remeasure,
 }
 
 #[derive(Clone)]
 struct Command<'a> {
     indent: Rc<Indentation>,
     mode: Mode,
-    doc: &'a Doc,
-    fill: &'a [Doc],
+    task: Task<'a>,
 }
 
 static NIL: Doc = Doc::Nil;
@@ -39,8 +76,7 @@ impl<'a> Command<'a> {
         Self {
             indent,
             mode,
-            doc,
-            fill: &[],
+            task: Task::Doc(doc),
         }
     }
 
@@ -48,22 +84,34 @@ impl<'a> Command<'a> {
         Self {
             indent,
             mode: Mode::Break,
-            doc: &NIL,
-            fill: parts,
+            task: Task::Fill(parts),
+        }
+    }
+
+    fn remeasure(indent: Rc<Indentation>) -> Self {
+        Self {
+            indent,
+            mode: Mode::Break,
+            task: Task::Remeasure,
+        }
+    }
+
+    fn doc(&self) -> &'a Doc {
+        match self.task {
+            Task::Doc(doc) => doc,
+            Task::Fill(_) | Task::Remeasure => &NIL,
         }
     }
 }
 
 pub fn print(doc: &Doc, options: &PrintOptions) -> String {
+    let root = Rc::new(Indentation::default());
     let mut printer = Printer {
         options,
         out: String::new(),
         column: 0,
-        stack: vec![Command::new(
-            Rc::new(Indentation::default()),
-            Mode::Break,
-            doc,
-        )],
+        line_start: Rc::clone(&root),
+        stack: vec![Command::new(root, Mode::Break, doc)],
         suffixes: Vec::new(),
         remeasure: false,
     };
@@ -76,6 +124,7 @@ struct Printer<'a, 'o> {
     options: &'o PrintOptions,
     out: String,
     column: usize,
+    line_start: Rc<Indentation>,
     stack: Vec<Command<'a>>,
     suffixes: Vec<Command<'a>>,
     remeasure: bool,
@@ -100,17 +149,20 @@ impl<'a> Printer<'a, '_> {
     }
 
     fn step(&mut self, command: Command<'a>) {
-        let Command {
-            indent,
-            mode,
-            doc,
-            fill,
-        } = command;
+        let Command { indent, mode, task } = command;
 
-        if !fill.is_empty() {
-            self.fill(indent, fill);
-            return;
-        }
+        let doc = match task {
+            Task::Doc(doc) => doc,
+            Task::Fill(parts) => {
+                self.fill(indent, parts);
+                return;
+            }
+            Task::Remeasure => {
+                self.remeasure = true;
+                return;
+            }
+        };
+
         match doc {
             Doc::Nil | Doc::BreakParent => {}
             Doc::FlushSuffixes => self.flush_suffixes(indent),
@@ -143,7 +195,15 @@ impl<'a> Printer<'a, '_> {
 
                 self.stack.push(Command::new(indent, mode, inner));
             }
-            Doc::Isolate(inner) => self.stack.push(Command::new(indent, mode, inner)),
+            Doc::Isolate(inner) => {
+                if mode == Mode::Flat {
+                    self.stack.push(Command::remeasure(Rc::clone(&indent)));
+                }
+
+                let indent = Indentation::common_ancestor(&indent, &self.line_start);
+
+                self.stack.push(Command::new(indent, Mode::Break, inner));
+            }
             Doc::Group { contents, broken } => {
                 let chosen = if mode == Mode::Flat && !self.remeasure {
                     if *broken { Mode::Break } else { Mode::Flat }
@@ -189,18 +249,15 @@ impl<'a> Printer<'a, '_> {
         }
     }
 
-    fn comment(&mut self, indent: &Indentation, mode: Mode, comment: &DocComment) {
+    fn comment(&mut self, indent: &Rc<Indentation>, mode: Mode, comment: &DocComment) {
         let lines = comment.lines(self.column, indent.width, self.options.max_width);
 
         for (index, line) in lines.iter().enumerate() {
-            if index == 0 {
-                self.column += line.width();
-            } else {
-                self.out.push('\n');
-                self.out.push_str(&indent.text);
-                self.column = indent.width + line.width();
+            if index > 0 {
+                self.newline(indent);
             }
             self.out.push_str(line);
+            self.column += line.width();
         }
         if lines.len() > 1 && mode == Mode::Flat {
             self.remeasure = true;
@@ -256,7 +313,7 @@ impl<'a> Printer<'a, '_> {
         if self
             .suffixes
             .iter()
-            .any(|suffix| is_line_comment(suffix.doc))
+            .any(|suffix| is_line_comment(suffix.doc()))
         {
             self.line(indent, Mode::Break, LineKind::Fresh, &FRESH_LINE);
             return;
@@ -265,7 +322,7 @@ impl<'a> Printer<'a, '_> {
         let separator = if self
             .suffixes
             .iter()
-            .any(|suffix| suffix.doc.contains_hardline_outside_suffixes())
+            .any(|suffix| suffix.doc().contains_hardline_outside_suffixes())
         {
             Command::new(indent, Mode::Break, &FRESH_LINE)
         } else {
@@ -285,7 +342,7 @@ impl<'a> Printer<'a, '_> {
             if self
                 .suffixes
                 .iter()
-                .any(|suffix| is_line_comment(suffix.doc))
+                .any(|suffix| is_line_comment(suffix.doc()))
             {
                 self.line(indent, Mode::Break, LineKind::Fresh, &FRESH_LINE);
             }
@@ -320,9 +377,14 @@ impl<'a> Printer<'a, '_> {
         }
 
         self.trim_trailing_spaces();
+        self.newline(&indent);
+    }
+
+    fn newline(&mut self, indent: &Rc<Indentation>) {
         self.out.push('\n');
         self.out.push_str(&indent.text);
         self.column = indent.width;
+        self.line_start = Rc::clone(indent);
     }
 
     fn trim_trailing_spaces(&mut self) {
@@ -336,8 +398,8 @@ impl<'a> Printer<'a, '_> {
         let pending: usize = self
             .suffixes
             .iter()
-            .filter(|suffix| !is_line_comment(suffix.doc))
-            .map(|suffix| flat_width(suffix.doc))
+            .filter(|suffix| !is_line_comment(suffix.doc()))
+            .map(|suffix| flat_width(suffix.doc()))
             .sum();
         self.options
             .max_width
@@ -357,13 +419,10 @@ impl<'a> Printer<'a, '_> {
 
         let padding = " ".repeat(self.column - indent.width);
 
-        Rc::new(Indentation {
-            text: format!("{}{padding}", indent.text),
-            width: self.column,
-        })
+        Indentation::nested(indent, format!("{}{padding}", indent.text), self.column)
     }
 
-    fn deeper(&self, indent: &Indentation, kind: IndentKind) -> Rc<Indentation> {
+    fn deeper(&self, indent: &Rc<Indentation>, kind: IndentKind) -> Rc<Indentation> {
         let columns = match kind {
             IndentKind::Block => self.options.indent_width,
             IndentKind::Continuation => self.options.continuation_width,
@@ -386,10 +445,11 @@ impl<'a> Printer<'a, '_> {
             columns
         };
 
-        Rc::new(Indentation {
-            text: format!("{}{added}", indent.text),
-            width: indent.width + width,
-        })
+        Indentation::nested(
+            indent,
+            format!("{}{added}", indent.text),
+            indent.width + width,
+        )
     }
 }
 
@@ -414,17 +474,14 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
 
             let command = &rest[rest_index];
 
-            if !command.fill.is_empty() {
-                pending.extend(
-                    command
-                        .fill
-                        .iter()
-                        .rev()
-                        .map(|part| (Mode::Break, part, true)),
-                );
-                continue;
+            match command.task {
+                Task::Doc(doc) => (command.mode, doc, true),
+                Task::Fill(parts) => {
+                    pending.extend(parts.iter().rev().map(|part| (Mode::Break, part, true)));
+                    continue;
+                }
+                Task::Remeasure => continue,
             }
-            (command.mode, command.doc, true)
         };
 
         match doc {
@@ -444,9 +501,8 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
             Doc::Concat(parts) | Doc::Fill(parts) => {
                 pending.extend(parts.iter().rev().map(|part| (mode, part, from_rest)));
             }
-            Doc::Indent(_, inner) | Doc::Align(inner) | Doc::Isolate(inner) => {
-                pending.push((mode, inner, from_rest));
-            }
+            Doc::Indent(_, inner) | Doc::Align(inner) => pending.push((mode, inner, from_rest)),
+            Doc::Isolate(inner) => pending.push((Mode::Break, inner, from_rest)),
             Doc::Group { contents, broken } => {
                 let mode = if *broken { Mode::Break } else { mode };
 
@@ -721,6 +777,80 @@ mod tests {
         assert_eq!(
             print(&doc, &options(20)),
             "call(\n        items\n                .stream()\n                .toList())"
+        );
+    }
+
+    fn block(statement: Doc) -> Doc {
+        Doc::isolate(Doc::concat([
+            Doc::text("{"),
+            Doc::indent(Doc::concat([Doc::hardline(), statement])),
+            Doc::hardline(),
+            Doc::text("}"),
+        ]))
+    }
+
+    #[test]
+    fn a_block_in_a_flat_list_indents_from_its_line() {
+        let lambda = |name: &str| {
+            Doc::concat([
+                Doc::text(format!("{name} -> ")),
+                block(Doc::text("work();")),
+            ])
+        };
+        let args = Doc::join(
+            &Doc::concat([Doc::text(","), Doc::line()]),
+            [lambda("a"), lambda("b")],
+        );
+        let doc = Doc::indent(Doc::concat([
+            Doc::hardline(),
+            Doc::group(Doc::concat([
+                Doc::text("run("),
+                Doc::continuation(Doc::concat([Doc::softline(), Doc::group(args)])),
+                Doc::text(");"),
+            ])),
+        ]));
+
+        assert_eq!(
+            print(&doc, &options(80)),
+            "\n    run(a -> {\n        work();\n    }, b -> {\n        work();\n    });"
+        );
+    }
+
+    #[test]
+    fn a_group_after_a_block_in_a_flat_list_is_measured() {
+        let lambda = Doc::concat([Doc::text("a -> "), block(Doc::text("work();"))]);
+        let args = Doc::join(
+            &Doc::concat([Doc::text(","), Doc::line()]),
+            [lambda, call("other", &["alpha"])],
+        );
+        let doc = Doc::group(Doc::concat([
+            Doc::text("run("),
+            Doc::continuation(Doc::concat([Doc::softline(), Doc::group(args)])),
+            Doc::text(");"),
+        ]));
+
+        assert_eq!(
+            print(&doc, &options(14)),
+            "run(a -> {\n    work();\n}, other(\n                alpha));"
+        );
+    }
+
+    #[test]
+    fn a_block_in_a_flat_group_measures_its_own_groups() {
+        let statement = Doc::concat([
+            Doc::group(Doc::text("y =")),
+            Doc::space(),
+            call("call", &["alpha", "beta", "gamma"]),
+        ]);
+        let doc = Doc::group(Doc::concat([
+            Doc::text("x = "),
+            block(statement),
+            Doc::text(";"),
+        ]));
+
+        assert_eq!(
+            print(&doc, &options(16)),
+            "x = {\n    y = call(\n            alpha,\n            beta,\n            gamma)\n};"
         );
     }
 
