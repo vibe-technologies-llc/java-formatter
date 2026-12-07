@@ -25,8 +25,9 @@ cargo install --locked --git https://github.com/vibe-technologies-llc/rust-forma
 | `cargo nextest run --run-ignored only` | The javac differential, which needs `javac` |
 | `cargo xtask check` | Tests, doc tests, clippy with `-D warnings`, `rust-formatter --check` and the no-comments check |
 | `cargo xtask gradle-plugin` | Builds the Gradle plugin and runs its TestKit tests; needs JDK 17 or newer |
+| `cargo xtask maven-plugin` | Builds the Maven plugin and runs its integration tests; needs JDK 17 or newer |
 
-A change must pass `cargo xtask check`. A change under `gradle-plugin/` must also pass `cargo xtask gradle-plugin`. CI runs both on every pull request.
+A change must pass `cargo xtask check`. A change under `gradle-plugin/` must also pass `cargo xtask gradle-plugin`, and one under `maven-plugin/` must pass `cargo xtask maven-plugin`. CI runs all three on every pull request.
 
 ## Code style
 

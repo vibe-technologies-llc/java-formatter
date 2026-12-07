@@ -92,6 +92,28 @@ plugins {
 
 Once applied, `compileJava` formats the Java sources and build files before compiling, and `check` fails on unformatted files. The tasks are `javaFormat` and `javaFormatCheck`. The plugin calls the installed `java-formatter` binary, and the build is configured in a `javaFormatter { }` block. [docs/gradle-plugin.md](docs/gradle-plugin.md) covers applying it, the defaults and every option.
 
+## Maven plugin
+
+`maven-plugin/` holds a Maven plugin, `java-formatter:java-formatter-maven-plugin`, that runs the formatter in a build. Install it with `./mvnw install -Dinvoker.skip` in that directory, then add it to `<build><plugins>`:
+
+```xml
+<plugin>
+    <groupId>java-formatter</groupId>
+    <artifactId>java-formatter-maven-plugin</artifactId>
+    <version>0.1.0</version>
+    <executions>
+        <execution>
+            <goals>
+                <goal>format</goal>
+                <goal>check</goal>
+            </goals>
+        </execution>
+    </executions>
+</plugin>
+```
+
+The `format` goal formats the Java sources and the POM in `process-sources`, before compiling, and `check` fails the `verify` phase on unformatted files. The plugin calls the installed `java-formatter` binary. [docs/maven-plugin.md](docs/maven-plugin.md) covers installing it, the defaults and every option.
+
 ## Configuration
 
 Settings layer from built-in defaults, through a global file, `.editorconfig` and every `java-formatter.toml` between the project root and the file, up to environment variables and `--set`. [docs/configuration.md](docs/configuration.md) describes the layers. [docs/style-options.md](docs/style-options.md) lists every option.
@@ -122,10 +144,11 @@ max-width = 140
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate the expected golden output |
 | `cargo bench` | Single-file and whole-tree benchmarks |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests; needs JDK 17+ |
+| `cargo xtask maven-plugin` | Build the Maven plugin and run its integration tests; needs JDK 17+ |
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers how to contribute.
 
-CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, `cargo xtask gradle-plugin` and an Arch package build of the commit on every push to `master` and every pull request.
+CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin` and an Arch package build of the commit on every push to `master` and every pull request.
 
 ## License
 

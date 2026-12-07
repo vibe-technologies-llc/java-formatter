@@ -5,6 +5,7 @@ mod error;
 mod fuzz;
 mod gradle_plugin;
 mod javac;
+mod maven_plugin;
 
 use std::{
     ffi::OsString,
@@ -73,6 +74,10 @@ enum Task {
         about = "Build the Gradle plugin and run its functional tests against a fresh debug binary"
     )]
     GradlePlugin,
+    #[command(
+        about = "Build the Maven plugin and run its integration tests against a fresh debug binary"
+    )]
+    MavenPlugin,
 }
 
 fn main() -> ExitCode {
@@ -91,6 +96,7 @@ fn main() -> ExitCode {
         } => corpus_task(&dirs, &profile, &out, javac, classpath),
         Task::Fuzz { seconds, target } => fuzz::run(&root, seconds, target.as_deref()),
         Task::GradlePlugin => gradle_plugin::run(&root),
+        Task::MavenPlugin => maven_plugin::run(&root),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,

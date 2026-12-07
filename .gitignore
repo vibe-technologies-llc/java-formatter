@@ -8,3 +8,5 @@
 /gradle-plugin/.kotlin
 /packaging/arch/*
 !/packaging/arch/PKGBUILD
+/maven-plugin/target
+/maven-plugin/.mvn/wrapper/maven-wrapper.jar

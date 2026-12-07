@@ -1,8 +1,8 @@
 # java-formatter
 
-A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build, and `packaging/arch/PKGBUILD`, a `java-formatter-git` package that installs the binary and its shell completions.
+A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build, `maven-plugin/`, a Maven build for the `java-formatter-maven-plugin` that does the same from a Maven build, and `packaging/arch/PKGBUILD`, a `java-formatter-git` package that installs the binary and its shell completions.
 
-CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites.
+CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites.
 
 ## Pipeline
 
@@ -31,6 +31,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `UPDATE_EXPECT=1 cargo nextest run --test golden` | Regenerate `tests/expected` |
 | `JAVA_FORMATTER_PROPTEST_CASES=N cargo nextest run --test properties` | Longer property runs |
 | `cargo xtask gradle-plugin` | Build the Gradle plugin and run its TestKit tests (needs JDK 17+) |
+| `cargo xtask maven-plugin` | Build the Maven plugin and run its invoker integration tests (needs JDK 17+) |
 
 ## Rules
 
@@ -48,7 +49,8 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | `.claude/rules/cli-runner.md` | CLI flags, the parallel runner and output |
 | `.claude/rules/testing.md` | Goldens, properties, fuzzing, corpus sweeps and benches |
 | `.claude/rules/gradle-plugin.md` | The Gradle plugin: tasks, wiring, binary lookup and its tests |
+| `.claude/rules/maven-plugin.md` | The Maven plugin: goals, default sources, binary lookup and its tests |
 
-User-facing documentation is in `README.md`, `docs/configuration.md`, `docs/style-options.md` and `docs/gradle-plugin.md`.
+User-facing documentation is in `README.md`, `docs/configuration.md`, `docs/style-options.md`, `docs/gradle-plugin.md` and `docs/maven-plugin.md`.
 
 Open work is in `docs/ROADMAP.md`, which indexes `docs/FEATURES.md`, `docs/TESTING.md` and `docs/BUGS.md`. Read it before starting new work. A change that implements an entry deletes it.

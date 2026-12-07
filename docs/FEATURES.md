@@ -16,10 +16,7 @@
 
 ## Build tool integration
 
-- [L] **A Maven plugin.** It is the counterpart of `gradle-plugin/`: `format` and `check` goals that run the installed binary with the same binary lookup (a path, then `PATH`, then `$CARGO_HOME/bin` and `~/.cargo/bin`) and the same exit-code handling. Wire `check` to the `verify` phase and an optional `format` to `process-sources`.
-  - It is a standalone Maven build under `maven-plugin/`, outside the Cargo workspace, with its own `cargo xtask maven-plugin` task and a CI step, as the Gradle plugin has.
-  - The default sources are `src/main/java`, `src/test/java` and the project's `pom.xml`, without anything under `target/`.
-  - Document it in `docs/maven-plugin.md` and a new `.claude/rules/maven-plugin.md`.
+- [S] **`--changed` and `--since` in the Maven plugin.** The Gradle plugin passes them through as `changedOnly` and `since` (`javaFormatter.changedOnly`, `javaFormatter.since`), with `since` winning. Give the Maven goals the same two parameters, overridable as `-Djava-formatter.changedOnly` and `-Djava-formatter.since`, with an invoker test that initialises a git repository, and document them in `docs/maven-plugin.md`.
 
 ## Comments
 
