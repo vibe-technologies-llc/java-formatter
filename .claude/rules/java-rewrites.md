@@ -21,7 +21,7 @@ Each rewrite is planned from the CST before printing, toggled by its own `java.*
     - The own-line comments of removed imports join that header.
     - Every other comment travels with its import.
   - All of this keeps removal idempotent whichever import sorts first.
-  - `in_place` mode applies when the imports are not one contiguous run of declarations, when anything other than a `package` declaration comes before them, or when any of them touches a formatter-off region, including a marker in a same-line trailing comment. In that mode:
+  - `in_place` mode applies when the imports are not one contiguous run of declarations, when anything other than a `package` declaration comes before them, or when any of them touches a formatter-off region, including a marker in the last import's trailing comment. That comment is classified as for `commented`: a block comment that runs into the next token belongs to that token, so its marker does not count, because the first pass moves it onto the next declaration's line and the second pass would no longer see it. In that mode:
     - nothing is sorted, removed or moved
     - each import prints where it stands, as an ordinary item
     - gathering them into one block would carry imports across the other declarations or into and out of verbatim text

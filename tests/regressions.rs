@@ -55,6 +55,7 @@ const CASES: &[&str] = &[
     "interface I {\n    static /* c */ public int X = 1;\n    /* d */ public void m();\n}\n",
     "interface I {\n    abstract public @Deprecated void m();\n    @A\n    abstract @B public void n();\n}\n",
     "final class A {\n    final\n    /* c */\n    public void m() {}\n    static\n    // d\n    final void n() {}\n}\n",
+    "import s;/* java-formatter:off */ class A {}\n",
 ];
 
 fn styles() -> Vec<(&'static str, Style)> {

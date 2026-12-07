@@ -159,25 +159,29 @@ fn entry(lexed: &Lexed<'_>, node: &Node) -> Entry {
 }
 
 fn has_trailing_comment(lexed: &Lexed<'_>, token: usize) -> bool {
+    trailing_comments_end(lexed, token).is_some()
+}
+
+fn trailing_comments_end(lexed: &Lexed<'_>, token: usize) -> Option<u32> {
     let next = token + 1;
 
     if next >= lexed.tokens.len() {
-        return false;
+        return None;
     }
 
-    let mut pending_block = false;
+    let mut pending_block = None;
 
     for trivia in lexed.leading_trivia(next) {
         match trivia.kind {
-            TriviaKind::LineComment => return true,
-            TriviaKind::BlockComment => pending_block = true,
+            TriviaKind::LineComment => return Some(trivia.end),
+            TriviaKind::BlockComment => pending_block = Some(trivia.end),
             TriviaKind::Whitespace if lexed.trivia_text(trivia).contains('\n') => {
                 return pending_block;
             }
             TriviaKind::Whitespace => {}
         }
     }
-    pending_block && next == lexed.eof()
+    pending_block.filter(|_| next == lexed.eof())
 }
 
 fn touches_off_region(lexed: &Lexed<'_>, imports: &[&Node]) -> bool {
@@ -192,14 +196,7 @@ fn touches_off_region(lexed: &Lexed<'_>, imports: &[&Node]) -> bool {
         .leading_trivia(first)
         .first()
         .map_or(lexed.tokens[first].start, |trivia| trivia.start);
-    let end = lexed
-        .leading_trivia(last + 1)
-        .iter()
-        .take_while(|trivia| {
-            trivia.kind != TriviaKind::Whitespace || !lexed.trivia_text(trivia).contains('\n')
-        })
-        .last()
-        .map_or(lexed.tokens[last].end, |trivia| trivia.end);
+    let end = trailing_comments_end(lexed, last).unwrap_or(lexed.tokens[last].end);
 
     regions
         .iter()
@@ -456,6 +453,14 @@ mod tests {
         );
 
         assert_eq!(sections, vec![vec!["import z . Gone", "import a . B"]]);
+    }
+
+    #[test]
+    fn a_marker_running_into_the_next_declaration_does_not_leave_imports_in_place() {
+        let java = Style::default().java;
+        let sections = plan("import a.Gone;/* java-formatter:off */ class A {}", &java);
+
+        assert_eq!(sections, Vec::<Vec<String>>::new());
     }
 
     #[test]
