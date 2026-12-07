@@ -4,6 +4,8 @@ A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version cat
 
 CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites.
 
+`.cargo/config.toml` builds everything with `-C target-cpu=native`, so `cargo build`, `cargo test` and `cargo install --path` tune the binary to the machine that compiles it. An exported `RUSTFLAGS` replaces that setting, so the PKGBUILD appends the flag to the one `makepkg` exports, and `cargo install --git`, which never reads a package's own config, needs `RUSTFLAGS="-C target-cpu=native"` as the README shows. `RUSTFLAGS=""` builds a portable binary.
+
 ## Pipeline
 
 - **Java:** `java::lexer` → `java::parser` (a lossless CST) → `java::rewrite` (import plan, `final` plan, paragraphs) → `java::format` (CST to `doc::Doc`) → `doc::printer` (fits the width) → `java::verify` (safety check).

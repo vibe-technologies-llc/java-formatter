@@ -42,7 +42,15 @@ After a Java file is formatted, the output must parse again. It must also contai
 cargo install --path .
 ```
 
-On Arch Linux, `packaging/arch/PKGBUILD` builds a `java-formatter-git` package from `master` that also installs the bash, fish and zsh completions:
+Builds are tuned for the CPU that compiles them: `.cargo/config.toml` passes `-C target-cpu=native`, which `cargo build`, `cargo test` and `cargo install --path .` pick up from a checkout. `cargo install --git` does not read a package's own configuration, so pass the flag yourself there:
+
+```sh
+RUSTFLAGS="-C target-cpu=native" cargo install --locked --git https://github.com/vibe-technologies-llc/java-formatter java-formatter
+```
+
+A binary built this way may not run on an older CPU. For one to copy to other machines, build with `RUSTFLAGS=""`, which replaces the configured flags.
+
+On Arch Linux, `packaging/arch/PKGBUILD` builds a `java-formatter-git` package from `master` that also installs the bash, fish and zsh completions. It adds `-C target-cpu=native` to the `RUSTFLAGS` that `makepkg` exports, since those would otherwise replace the configured flags:
 
 ```sh
 cd packaging/arch && makepkg -si

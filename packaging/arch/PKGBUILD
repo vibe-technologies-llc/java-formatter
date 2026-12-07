@@ -30,6 +30,7 @@ build() {
   cd "$_name"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
+  export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=native"
   cargo build --frozen --release --bin "$_name"
 
   mkdir -p target/completions
@@ -42,6 +43,7 @@ check() {
   cd "$_name"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
+  export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C target-cpu=native"
   cargo test --frozen --release --package "$_name"
 }
 
