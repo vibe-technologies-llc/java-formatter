@@ -53,6 +53,8 @@ cd packaging/arch && makepkg -si
 | `java-formatter src build.gradle.kts` | Format these paths |
 | `java-formatter --check` | List the files that would change; exit 1 if any |
 | `java-formatter --diff` | Print a unified diff instead of writing |
+| `java-formatter --changed` | Format only the files that differ from `HEAD` in the working tree or index, plus untracked files |
+| `java-formatter --since origin/master` | Format only the files changed since the merge base of `origin/master` and `HEAD`, including uncommitted and untracked files |
 | `java-formatter --stdin --stdin-filepath src/App.java` | Format standard input for an editor; the path picks the language and configuration |
 | `java-formatter --preset google --set java.final-locals=true` | Override settings for this run |
 | `java-formatter --print-config src/App.java` | Show every effective setting and where it came from |
@@ -60,6 +62,8 @@ cd packaging/arch && makepkg -si
 | `java-formatter --completions fish` | Print the completion script for bash, elvish, fish, powershell or zsh |
 
 Directories are walked and formatted in parallel. The walk honours `.gitignore` and `.java-formatter-ignore`. `--jobs N` limits the number of worker threads.
+
+`--changed` and `--since REV` narrow the file list with `git`, so a large codebase can adopt the formatter one touched file at a time. They look at the repository that contains the current directory, never fall back to a full run, and exit 2 outside a repository, without `git` or for an unknown revision. They combine with `--check`, `--diff` and named paths, and conflict with each other and with `--stdin`.
 
 A Java file with a syntax error is left untouched and reported, unless `--allow-errors` is given.
 

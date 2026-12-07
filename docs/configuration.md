@@ -61,4 +61,4 @@ paragraphs = false
 
 ## Ignoring files
 
-Directories are walked in parallel. The walk skips whatever `.gitignore`, `.ignore`, the global Git excludes and `.java-formatter-ignore` exclude; the last uses `.gitignore` syntax. `--no-ignore` turns all of these off. A file named directly on the command line is always formatted.
+Directories are walked in parallel. The walk skips whatever `.gitignore`, `.ignore`, the global Git excludes and `.java-formatter-ignore` exclude; the last uses `.gitignore` syntax. `--no-ignore` turns all of these off. A file named directly on the command line is always formatted, unless `--changed` or `--since` is given and the file is not among the changed ones.

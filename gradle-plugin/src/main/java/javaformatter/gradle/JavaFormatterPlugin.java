@@ -25,6 +25,8 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
 
     private static final String FORMATTING_GROUP = "formatting";
     private static final String EXECUTABLE_PROPERTY = "javaFormatter.executable";
+    private static final String CHANGED_ONLY_PROPERTY = "javaFormatter.changedOnly";
+    private static final String SINCE_PROPERTY = "javaFormatter.since";
     private static final String FORMAT_BEFORE_COMPILE_PROPERTY = "javaFormatter.formatBeforeCompile";
     private static final String VERIFY_ON_CHECK_PROPERTY = "javaFormatter.verifyOnCheck";
     private static final List<String> PROJECT_BUILD_FILES = List.of(
@@ -72,13 +74,15 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
         extension
                 .getExecutable()
                 .convention(providers.gradleProperty(EXECUTABLE_PROPERTY).orElse(ExecutableLocator.DEFAULT_NAME));
-        extension.getFormatBeforeCompile().convention(flag(providers, FORMAT_BEFORE_COMPILE_PROPERTY));
-        extension.getVerifyOnCheck().convention(flag(providers, VERIFY_ON_CHECK_PROPERTY));
+        extension.getChangedOnly().convention(flag(providers, CHANGED_ONLY_PROPERTY, false));
+        extension.getSince().convention(providers.gradleProperty(SINCE_PROPERTY));
+        extension.getFormatBeforeCompile().convention(flag(providers, FORMAT_BEFORE_COMPILE_PROPERTY, true));
+        extension.getVerifyOnCheck().convention(flag(providers, VERIFY_ON_CHECK_PROPERTY, true));
         extension.getSource().from(buildFiles(project));
     }
 
-    private static Provider<Boolean> flag(ProviderFactory providers, String name) {
-        return providers.gradleProperty(name).map(Boolean::parseBoolean).orElse(true);
+    private static Provider<Boolean> flag(ProviderFactory providers, String name, boolean fallback) {
+        return providers.gradleProperty(name).map(Boolean::parseBoolean).orElse(fallback);
     }
 
     private static FileCollection buildFiles(Project project) {
@@ -99,6 +103,8 @@ public final class JavaFormatterPlugin implements Plugin<Project> {
         task.getPreset().set(extension.getPreset());
         task.getSettings().set(extension.getSettings());
         task.getConfigFile().set(extension.getConfigFile());
+        task.getChangedOnly().set(extension.getChangedOnly());
+        task.getSince().set(extension.getSince());
         task.getJobs().set(extension.getJobs());
         task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
     }

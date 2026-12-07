@@ -2,10 +2,6 @@
 
 ## Incremental adoption
 
-- [S] **`--changed` and `--since <rev>`.** Format only the files that differ from a git revision: `--changed` takes the working tree and index against `HEAD`, and `--since` takes everything changed since a revision such as `origin/master`. This lets a large codebase adopt the formatter one file at a time instead of in one huge reformat commit.
-  - It filters the file list in `runner::collect`. Named paths and the ignore files still apply, and deleted files are skipped.
-  - Ask `git` for the list, or use a pure-Rust crate such as `gix` (look up the latest version when adding it). Outside a repository it is a new `Error` variant with its own `code()`, never a silent full run.
-  - It works together with `--check`, `--diff` and the Gradle plugin, which could expose it as a `javaFormatter { }` option.
 - [M] **`--lines START:END` and `--git-diff`.** Format only the members and statements that overlap the given line ranges, and copy everything else verbatim. `--lines` may be given more than once, and it takes the original file's line numbers. `--git-diff` takes the ranges from the hunks of the same git lookup as `--changed`. Editors need this for "format selection", and teams need it to reformat only the code they touch in existing files.
   - Reuse the verbatim path that formatter-off regions and `--allow-errors` already take (`verbatim_span`, whole items). An item that touches a range is formatted whole, and an item outside every range keeps its source text and the blank lines around it.
   - Rewrites that act on the whole file, such as import sorting and removal, run only when the import block overlaps a range.

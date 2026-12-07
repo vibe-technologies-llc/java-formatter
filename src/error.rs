@@ -132,6 +132,21 @@ pub enum Error {
         source: TomlParseError,
     },
 
+    #[error("running git: {0}")]
+    GitUnavailable(io::Error),
+
+    #[error("{path}: not inside a git repository; --changed and --since need one")]
+    NotAGitRepository { path: PathBuf },
+
+    #[error("unknown git revision `{rev}`")]
+    GitRevisionUnknown { rev: String },
+
+    #[error("`{rev}` shares no history with HEAD, so there is no merge base to compare against")]
+    GitNoMergeBase { rev: String },
+
+    #[error("`git {command}` failed: {stderr}")]
+    GitFailed { command: String, stderr: String },
+
     #[error(transparent)]
     Walk(#[from] ignore::Error),
 
@@ -167,6 +182,11 @@ impl Error {
             Self::UnterminatedLiteral { .. } => "unterminated-literal",
             Self::NestingTooDeep { .. } => "nesting-too-deep",
             Self::TomlSyntax { .. } => "toml-syntax",
+            Self::GitUnavailable(_) => "git-unavailable",
+            Self::NotAGitRepository { .. } => "not-a-git-repository",
+            Self::GitRevisionUnknown { .. } => "git-revision-unknown",
+            Self::GitNoMergeBase { .. } => "git-no-merge-base",
+            Self::GitFailed { .. } => "git-failed",
             Self::Walk(_) => "walk",
             Self::ThreadPool(_) => "thread-pool",
         }

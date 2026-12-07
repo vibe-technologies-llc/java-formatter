@@ -3,6 +3,7 @@ pub mod config;
 pub mod dependencies;
 pub mod doc;
 pub mod error;
+pub mod git;
 pub mod gradle;
 pub mod java;
 pub mod maven;

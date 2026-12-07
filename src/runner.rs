@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap},
-    fs,
+    env, fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
 };
@@ -17,6 +17,7 @@ use crate::{
     dependencies::{Library, Repositories, project_dir},
     error::{Error, Result},
     format_file_with,
+    git::{ChangedFiles, Repository},
     java::index::{AnnotationIndex, source_root},
 };
 
@@ -182,7 +183,13 @@ fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32>
         return stdin(cli, &resolver, mode, out);
     }
 
-    let files = collect(&cli.paths, cli.no_ignore)?;
+    let changed = changed_files(cli)?;
+    let mut files = collect(&cli.paths, cli.no_ignore)?;
+
+    if let Some(changed) = &changed {
+        changed.retain(&mut files);
+    }
+
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(cli.jobs.unwrap_or(0))
         .stack_size(STACK_SIZE)
@@ -223,6 +230,17 @@ fn execute(cli: &Cli, out: &mut impl Write, err: &mut impl Write) -> Result<i32>
         }
     }
     Ok(summary.exit_code(mode != Mode::Write))
+}
+
+fn changed_files(cli: &Cli) -> Result<Option<ChangedFiles>> {
+    let Some(baseline) = cli.baseline() else {
+        return Ok(None);
+    };
+    let dir = env::current_dir().map_err(|source| Error::io(".", source))?;
+
+    Repository::discover(&dir)?
+        .changed_files(&baseline)
+        .map(Some)
 }
 
 fn options(cli: &Cli) -> Result<Options> {

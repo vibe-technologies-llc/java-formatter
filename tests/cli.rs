@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{fs, path::Path, process};
 
 use assert_cmd::Command;
 use predicates::prelude::*;
@@ -56,6 +56,50 @@ impl Sandbox {
             .env("XDG_CONFIG_HOME", home.join(".config"))
             .arg("--color")
             .arg("never");
+        command
+    }
+}
+
+impl Sandbox {
+    fn git(&self, args: &[&str]) -> &Self {
+        let status = process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(args)
+            .current_dir(self.dir.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .stdout(process::Stdio::null())
+            .status()
+            .expect("git is installed");
+
+        assert!(status.success(), "git {args:?} failed");
+        self
+    }
+
+    fn commit_all(&self, message: &str) -> &Self {
+        self.git(&["add", "-A"]).git(&["commit", "-m", message])
+    }
+
+    fn repository(&self) -> &Self {
+        self.git(&["init"])
+    }
+
+    fn git_command(&self) -> Command {
+        let mut command = self.command();
+
+        command
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
         command
     }
 }
@@ -637,4 +681,345 @@ fn completions_refuse_other_arguments() {
         .stdout(predicate::str::is_empty());
 
     assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}
+
+fn tracked_pair(sandbox: &Sandbox) {
+    sandbox
+        .write("A.java", UNFORMATTED)
+        .write("B.java", UNFORMATTED)
+        .repository()
+        .commit_all("initial");
+}
+
+#[test]
+fn changed_formats_modified_tracked_files_only() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.write("A.java", "class A {\n  void other() { int y=2; }\n}\n");
+
+    sandbox
+        .git_command()
+        .arg("--changed")
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("A.java").and(predicate::str::contains("B.java").not()));
+
+    assert_eq!(
+        sandbox.read("A.java"),
+        "class A {\n    void other() {\n        int y = 2;\n    }\n}\n"
+    );
+    assert_eq!(sandbox.read("B.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_includes_staged_files() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox
+        .write("B.java", "class B {\n  int x=1;\n}\n")
+        .git(&["add", "B.java"]);
+
+    sandbox
+        .git_command()
+        .args(["--changed", "--check"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("B.java").and(predicate::str::contains("A.java").not()));
+
+    assert_eq!(sandbox.read("B.java"), "class B {\n  int x=1;\n}\n");
+}
+
+#[test]
+fn changed_includes_untracked_files_but_not_ignored_ones() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write(".gitignore", "generated/\n")
+        .write("A.java", UNFORMATTED)
+        .repository()
+        .commit_all("initial");
+    sandbox
+        .write("New.java", UNFORMATTED)
+        .write("generated/Gen.java", UNFORMATTED);
+
+    sandbox.git_command().arg("--changed").assert().code(0);
+
+    assert_eq!(sandbox.read("New.java"), FORMATTED);
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+    assert_eq!(sandbox.read("generated/Gen.java"), UNFORMATTED);
+
+    sandbox
+        .git_command()
+        .args(["--changed", "generated/Gen.java"])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("generated/Gen.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_skips_deleted_files() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    fs::remove_file(sandbox.path("A.java")).expect("the file exists");
+
+    sandbox
+        .git_command()
+        .args(["--changed", "--check"])
+        .assert()
+        .code(0)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::is_empty());
+
+    assert_eq!(sandbox.read("B.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_with_nothing_changed_formats_nothing() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+
+    sandbox
+        .git_command()
+        .arg("--changed")
+        .assert()
+        .code(0)
+        .stdout(predicate::str::is_empty());
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+    assert_eq!(sandbox.read("B.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_works_from_a_subdirectory_and_with_named_paths() {
+    let sandbox = Sandbox::new();
+
+    sandbox
+        .write("app/A.java", UNFORMATTED)
+        .write("lib/B.java", UNFORMATTED)
+        .repository()
+        .commit_all("initial");
+    sandbox
+        .write("app/A.java", "class A {\n  int x=1;\n}\n")
+        .write("lib/B.java", "class B {\n  int y=1;\n}\n");
+
+    sandbox
+        .git_command()
+        .current_dir(sandbox.path("app"))
+        .arg("--changed")
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("app/A.java"), "class A {\n    int x = 1;\n}\n");
+    assert_eq!(sandbox.read("lib/B.java"), "class B {\n  int y=1;\n}\n");
+
+    sandbox
+        .git_command()
+        .args(["--changed", "app"])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("lib/B.java"), "class B {\n  int y=1;\n}\n");
+}
+
+#[test]
+fn since_covers_commits_after_the_merge_base_and_uncommitted_work() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.git(&["branch", "base"]);
+    sandbox
+        .write("A.java", "class A {\n  int a=1;\n}\n")
+        .commit_all("change A");
+    sandbox.write("C.java", UNFORMATTED).commit_all("add C");
+    sandbox.write("D.java", UNFORMATTED);
+
+    sandbox
+        .git_command()
+        .args(["--since", "base", "--check", "--message-format", "json"])
+        .assert()
+        .code(1)
+        .stdout(
+            predicate::str::contains("A.java")
+                .and(predicate::str::contains("C.java"))
+                .and(predicate::str::contains("D.java"))
+                .and(predicate::str::contains("B.java").not()),
+        );
+
+    sandbox
+        .git_command()
+        .args(["--since", "base"])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("A.java"), "class A {\n    int a = 1;\n}\n");
+    assert_eq!(sandbox.read("C.java"), FORMATTED);
+    assert_eq!(sandbox.read("D.java"), FORMATTED);
+    assert_eq!(sandbox.read("B.java"), UNFORMATTED);
+}
+
+#[test]
+fn since_compares_against_the_merge_base_not_the_tip_of_the_revision() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.git(&["checkout", "-b", "feature"]);
+    sandbox
+        .write("Feature.java", UNFORMATTED)
+        .commit_all("feature work");
+    sandbox.git(&["checkout", "main"]);
+    sandbox
+        .write("Trunk.java", UNFORMATTED)
+        .commit_all("trunk work");
+    sandbox.git(&["checkout", "feature"]);
+
+    sandbox
+        .git_command()
+        .args(["--since", "main"])
+        .assert()
+        .code(0);
+
+    assert_eq!(sandbox.read("Feature.java"), FORMATTED);
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+    assert!(!sandbox.path("Trunk.java").exists());
+}
+
+#[test]
+fn since_works_with_diff() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.git(&["branch", "base"]);
+    sandbox.write("C.java", UNFORMATTED);
+
+    sandbox
+        .git_command()
+        .args(["--since", "base", "--diff"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("C.java").and(predicate::str::contains("B.java").not()));
+
+    assert_eq!(sandbox.read("C.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_outside_a_repository_is_an_error_and_touches_nothing() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", UNFORMATTED);
+
+    let parent = sandbox
+        .path("")
+        .parent()
+        .expect("the sandbox has a parent")
+        .to_path_buf();
+
+    sandbox
+        .git_command()
+        .env("GIT_CEILING_DIRECTORIES", parent)
+        .args(["--changed", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("not-a-git-repository"));
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}
+
+#[test]
+fn an_unknown_revision_is_an_error_and_touches_nothing() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.write("C.java", UNFORMATTED);
+
+    sandbox
+        .git_command()
+        .args(["--since", "no-such-branch", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("git-revision-unknown"));
+
+    sandbox
+        .git_command()
+        .args(["--since=--output=x", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("git-revision-unknown"));
+
+    assert_eq!(sandbox.read("C.java"), UNFORMATTED);
+}
+
+#[test]
+fn a_repository_without_commits_has_no_head_to_compare_against() {
+    let sandbox = Sandbox::new();
+
+    sandbox.write("A.java", UNFORMATTED).repository();
+
+    sandbox
+        .git_command()
+        .args(["--changed", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("git-revision-unknown"));
+
+    assert_eq!(sandbox.read("A.java"), UNFORMATTED);
+}
+
+#[test]
+fn unrelated_histories_have_no_merge_base() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.git(&["checkout", "--orphan", "other"]);
+    sandbox
+        .write("Other.java", UNFORMATTED)
+        .commit_all("orphan");
+    sandbox.git(&["checkout", "main"]);
+
+    sandbox
+        .git_command()
+        .args(["--since", "other", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("git-no-merge-base"));
+}
+
+#[test]
+fn a_missing_git_binary_is_an_error_and_touches_nothing() {
+    let sandbox = Sandbox::new();
+
+    tracked_pair(&sandbox);
+    sandbox.write("C.java", UNFORMATTED);
+
+    sandbox
+        .git_command()
+        .env("PATH", sandbox.path("no-such-bin"))
+        .args(["--changed", "--message-format", "json"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("git-unavailable"));
+
+    assert_eq!(sandbox.read("C.java"), UNFORMATTED);
+}
+
+#[test]
+fn changed_and_since_conflict_with_each_other_and_with_stdin() {
+    let sandbox = Sandbox::new();
+
+    for arguments in [
+        vec!["--changed", "--since", "main"],
+        vec!["--changed", "--stdin"],
+        vec!["--since", "main", "--stdin"],
+    ] {
+        sandbox
+            .command()
+            .args(arguments)
+            .assert()
+            .code(2)
+            .stdout(predicate::str::is_empty());
+    }
 }

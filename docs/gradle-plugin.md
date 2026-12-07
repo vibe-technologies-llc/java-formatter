@@ -85,16 +85,24 @@ javaFormatter {
 | `settings` | empty | `--set key=value`, one per entry |
 | `configFile` | unset | `--config-file` |
 | `jobs` | unset | `--jobs` |
+| `changedOnly` | `false` | `--changed`: format only the files that differ from `HEAD` or are untracked |
+| `since` | unset | `--since REV`: format only the files changed since the merge base of `REV` and `HEAD`; takes precedence over `changedOnly` |
 | `formatBeforeCompile` | `true` | Make every `JavaCompile` task depend on `javaFormat` |
 | `verifyOnCheck` | `true` | Make `check` depend on `javaFormatCheck` |
 
-Three Gradle properties set the defaults without editing the build:
+`changedOnly` and `since` need `git` on the `PATH` and a project inside a repository, and the task fails otherwise, never formatting everything instead. Both are described in the README's usage section.
+
+Five Gradle properties set the defaults without editing the build:
 
 | Property | Option |
 | --- | --- |
 | `javaFormatter.executable` | `executable` |
+| `javaFormatter.changedOnly` | `changedOnly` |
+| `javaFormatter.since` | `since` |
 | `javaFormatter.formatBeforeCompile` | `formatBeforeCompile` |
 | `javaFormatter.verifyOnCheck` | `verifyOnCheck` |
+
+For example, `./gradlew javaFormat -PjavaFormatter.since=origin/master` formats only what the current branch touched.
 
 On CI, `./gradlew check -PjavaFormatter.formatBeforeCompile=false` makes the build fail on unformatted files instead of fixing them.
 

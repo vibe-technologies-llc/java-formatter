@@ -278,6 +278,90 @@ class JavaFormatterPluginTest {
         assertEquals(broken, read(APP));
     }
 
+    @Test
+    void changedOnlyFormatsTheFilesThatDifferFromHead() throws IOException, InterruptedException {
+        String other = "src/main/java/demo/Other.java";
+
+        write("build.gradle", JAVA_BUILD);
+        write(APP, UNFORMATTED);
+        write(other, UNFORMATTED.replace("App", "Other"));
+        git("init");
+        git("add", "-A");
+        git("commit", "-m", "initial");
+        write(APP, UNFORMATTED.replace("int x=1", "int x=2"));
+
+        build("javaFormat", "-PjavaFormatter.changedOnly=true");
+
+        assertEquals(FORMATTED.replace("int x = 1", "int x = 2"), read(APP));
+        assertEquals(UNFORMATTED.replace("App", "Other"), read(other));
+    }
+
+    @Test
+    void sinceFormatsTheFilesChangedAfterTheRevision() throws IOException, InterruptedException {
+        String other = "src/main/java/demo/Other.java";
+
+        write("build.gradle", JAVA_BUILD + """
+
+            javaFormatter {
+                since = 'base'
+            }
+            """);
+        write(APP, UNFORMATTED);
+        git("init");
+        git("add", "-A");
+        git("commit", "-m", "initial");
+        git("branch", "base");
+        write(other, UNFORMATTED.replace("App", "Other"));
+        git("add", "-A");
+        git("commit", "-m", "add other");
+
+        build("javaFormat");
+
+        assertEquals(FORMATTED.replace("App", "Other"), read(other));
+        assertEquals(UNFORMATTED, read(APP));
+    }
+
+    @Test
+    void changedOnlyOutsideARepositoryFailsTheBuild() throws IOException {
+        write("build.gradle", JAVA_BUILD);
+        write(APP, UNFORMATTED);
+
+        BuildResult result = runner(
+                Map.of("GIT_CEILING_DIRECTORIES", project.getParent().toString()),
+                "javaFormat",
+                "-PjavaFormatter.changedOnly=true",
+                "-PjavaFormatter.executable=" + EXECUTABLE).buildAndFail();
+
+        assertTrue(result.getOutput().contains("not inside a git repository"), result.getOutput());
+        assertEquals(UNFORMATTED, read(APP));
+    }
+
+    private void git(String... arguments) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(
+                List.of(
+                        "git",
+                        "-c",
+                        "user.name=Test",
+                        "-c",
+                        "user.email=test@example.invalid",
+                        "-c",
+                        "commit.gpgsign=false",
+                        "-c",
+                        "init.defaultBranch=main"));
+
+        command.addAll(List.of(arguments));
+
+        ProcessBuilder builder = new ProcessBuilder(command);
+
+        builder.directory(project.toFile());
+        builder.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+        builder.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+        builder.redirectErrorStream(true);
+        builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+
+        assertEquals(0, builder.start().waitFor(), "git " + List.of(arguments) + " failed");
+    }
+
     private BuildResult build(String... arguments) {
         return runner(Map.of(), withExecutable(arguments)).build();
     }

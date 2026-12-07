@@ -3,6 +3,8 @@ use std::{io::Write, path::PathBuf};
 use clap::{CommandFactory, Parser, ValueEnum};
 pub use clap_complete::Shell;
 
+use crate::git::Baseline;
+
 const BIN_NAME: &str = "java-formatter";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -41,6 +43,21 @@ pub struct Cli {
         help = "Print a unified diff of what would change and exit 1, without writing"
     )]
     pub diff: bool,
+
+    #[arg(
+        long,
+        conflicts_with_all = ["since", "stdin"],
+        help = "Format only files that differ from HEAD in the working tree or index, plus untracked files"
+    )]
+    pub changed: bool,
+
+    #[arg(
+        long,
+        value_name = "REV",
+        conflicts_with = "stdin",
+        help = "Format only files changed since the merge base of REV and HEAD, including uncommitted and untracked files"
+    )]
+    pub since: Option<String>,
 
     #[arg(
         long,
@@ -130,6 +147,14 @@ pub struct Cli {
 }
 
 impl Cli {
+    pub fn baseline(&self) -> Option<Baseline> {
+        match (&self.since, self.changed) {
+            (Some(rev), _) => Some(Baseline::Since(rev.clone())),
+            (None, true) => Some(Baseline::Head),
+            (None, false) => None,
+        }
+    }
+
     pub fn write_completions(shell: Shell, out: &mut impl Write) {
         clap_complete::generate(shell, &mut Self::command(), BIN_NAME, out);
     }

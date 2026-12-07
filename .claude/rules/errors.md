@@ -7,5 +7,6 @@
   - `UnbalancedDelimiter`, `UnterminatedLiteral`, `NestingTooDeep`
 
   Output that fails the safety check yields `UnsafeFormat` with an `UnsafeReason`.
+- A git lookup that cannot answer is its own error and never a full run: `GitUnavailable`, `NotAGitRepository`, `GitRevisionUnknown`, `GitNoMergeBase`, `GitFailed`. `GitFailed` carries the git arguments and its stderr.
 - Exit codes: `0` when everything is fine, `1` when `--check` or `--diff` found files to change, `2` on any error. A run that hits errors still formats every other file.
 - The library never panics on any input. The fuzz targets assert this. A panic in a dependency is guarded against before the call, as with `parse_toml_document`.

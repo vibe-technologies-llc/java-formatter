@@ -58,6 +58,13 @@ public abstract class JavaFormatterTask extends DefaultTask {
     @Optional
     public abstract Property<Integer> getJobs();
 
+    @Input
+    public abstract Property<Boolean> getChangedOnly();
+
+    @Input
+    @Optional
+    public abstract Property<String> getSince();
+
     @Internal
     public abstract DirectoryProperty getProjectDirectory();
 
@@ -111,6 +118,12 @@ public abstract class JavaFormatterTask extends DefaultTask {
         if (getConfigFile().isPresent()) {
             arguments.add("--config-file");
             arguments.add(getConfigFile().get().getAsFile().getAbsolutePath());
+        }
+        if (getSince().isPresent()) {
+            arguments.add("--since");
+            arguments.add(getSince().get());
+        } else if (getChangedOnly().get()) {
+            arguments.add("--changed");
         }
         if (getJobs().isPresent()) {
             arguments.add("--jobs");
