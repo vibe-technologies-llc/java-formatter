@@ -18,7 +18,6 @@ skipped org.eclipse.jdt.core.formatter.wrap_prefer_two_fragments = "false": java
 skipped org.eclipse.jdt.core.formatter.insert_space_between_empty_parens_in_annotation_type_member_declaration = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_new_line_before_else_in_if_statement = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_after_prefix_operator = "do not insert": java-formatter has no matching setting
-skipped org.eclipse.jdt.core.formatter.keep_else_statement_on_same_line = "false": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_after_ellipsis = "insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.comment.insert_new_line_for_parameter = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.wrap_comment_inline_tags = "false": java-formatter has no matching setting
@@ -60,7 +59,6 @@ skipped org.eclipse.jdt.core.formatter.insert_space_after_opening_paren_in_const
 skipped org.eclipse.jdt.core.formatter.comment.format_line_comments = "true": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_after_closing_angle_bracket_in_type_arguments = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_after_comma_in_enum_declarations = "insert": java-formatter has no matching setting
-skipped org.eclipse.jdt.core.formatter.join_wrapped_lines = "true": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_before_opening_brace_in_block = "insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.wrap_non_simple_local_variable_annotation = "true": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_before_comma_in_method_invocation_arguments = "do not insert": java-formatter has no matching setting
@@ -281,7 +279,6 @@ skipped org.eclipse.jdt.core.formatter.alignment_for_annotations_on_method.count
 skipped org.eclipse.jdt.core.formatter.insert_space_after_opening_paren_in_method_invocation = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_before_colon_in_assert = "insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.brace_position_for_type_declaration = "end_of_line": java-formatter has no matching setting
-skipped org.eclipse.jdt.core.formatter.insert_space_before_opening_brace_in_array_initializer = "insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_between_empty_braces_in_array_initializer = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.alignment_for_binary_expression.count_dependent = "16|-1|16": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.wrap_non_simple_member_annotation = "true": java-formatter has no matching setting
@@ -308,4 +305,3 @@ skipped org.eclipse.jdt.core.formatter.insert_space_before_semicolon_in_try_reso
 skipped org.eclipse.jdt.core.formatter.alignment_for_for_statement = "16": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.insert_space_before_opening_angle_bracket_in_type_arguments = "do not insert": java-formatter has no matching setting
 skipped org.eclipse.jdt.core.formatter.never_indent_block_comments_on_first_column = "false": java-formatter has no matching setting
-skipped org.eclipse.jdt.core.formatter.keep_then_statement_on_same_line = "false": java-formatter has no matching setting

@@ -9,8 +9,15 @@ max-blank-lines = 1
 [java]
 blank-lines-between-members = 1
 blank-lines-after-class-header = 1
+blank-lines-after-anonymous-class-header = 0
 blank-lines-before-class-end = 0
 binary-operator-position = "start"
+empty-body = "split"
+unbraced-body = "same-line"
+align-parameters = false
+keep-chain-breaks = true
+space-before-array-initializer = false
+javadoc-align-tags = true
 final-locals = true
 final-parameters = true
 import-layout = ["*", "", "javax.*", "java.*", "", "static *"]

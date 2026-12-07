@@ -87,6 +87,9 @@ pub enum Reason {
     MixedIndentation,
     UnusedIndentationSize,
     Braces,
+    EmptyBodiesDisagree,
+    UnbracedBodiesDisagree,
+    PreservesLayout,
     OperatorsDisagree,
     SupersededByOperators,
     NeverWraps,
@@ -135,6 +138,15 @@ impl fmt::Display for Reason {
             ),
             Self::Braces => f.write_str(
                 "`java.add-braces` either always braces if, else, for, while and do bodies, or never does",
+            ),
+            Self::EmptyBodiesDisagree => f.write_str(
+                "`java.empty-body` either splits every empty body over two lines or joins every one",
+            ),
+            Self::UnbracedBodiesDisagree => f.write_str(
+                "`java.unbraced-body` places the bodies of if, else, for and while the same way",
+            ),
+            Self::PreservesLayout => f.write_str(
+                "java-formatter lays out an empty body the same way whatever the source had",
             ),
             Self::OperatorsDisagree => f.write_str(
                 "`java.binary-operator-position` is one position for every binary operator",
@@ -556,6 +568,27 @@ impl<'a> Mapping<'a> {
             && value != expected
         {
             self.skip(entry, reason);
+        }
+    }
+
+    fn put_agreed(
+        &mut self,
+        key: &'static str,
+        options: Vec<(Value, Option<Entry<'a>>)>,
+        reason: &Reason,
+    ) {
+        let Some((first, _)) = options.first() else {
+            return;
+        };
+
+        if options.iter().all(|(value, _)| value == first) {
+            let value = first.clone();
+
+            self.set(key, value);
+            return;
+        }
+        for entry in options.into_iter().filter_map(|(_, entry)| entry) {
+            self.skip(entry, reason.clone());
         }
     }
 

@@ -3,5 +3,4 @@ skipped NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND = "99": java-formatter never merges 
 skipped IMPORT_LAYOUT_TABLE <package module="true">: java-formatter always puts module imports first, in a group of their own
 skipped <XML>: it holds the settings of another language or tool
 skipped KEEP_BLANK_LINES_BEFORE_RBRACE = "0": java-formatter has no matching setting
-skipped ALIGN_MULTILINE_PARAMETERS = "false": java-formatter has no matching setting
 skipped <codeStyleSettings language="kotlin">: it applies to kotlin, not Java

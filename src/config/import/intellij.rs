@@ -17,6 +17,12 @@ const BRACE_FORCES: [&str; 4] = [
     "DOWHILE_BRACE_FORCE",
 ];
 const CLASS_COUNT_ON_DEMAND: i64 = 5;
+const SIMPLE_BODIES: [&str; 4] = [
+    "KEEP_SIMPLE_BLOCKS_IN_ONE_LINE",
+    "KEEP_SIMPLE_METHODS_IN_ONE_LINE",
+    "KEEP_SIMPLE_LAMBDAS_IN_ONE_LINE",
+    "KEEP_SIMPLE_CLASSES_IN_ONE_LINE",
+];
 const OTHER_FILE_TYPES: &str = "file types without settings of their own";
 const DO_NOT_WRAP: i64 = 0;
 const WRAP_AS_NEEDED: i64 = 1;
@@ -52,6 +58,7 @@ pub(super) fn import(reader: &Reader<'_>, scheme: &Element) -> Result<Imported> 
     map_layout(&mut mapping);
     map_blank_lines(&mut mapping);
     map_java(&mut mapping);
+    map_kept_layout(&mut mapping);
     map_wrapping(&mut mapping);
     map_imports(reader, &mut mapping)?;
     Ok(mapping.finish(Origin::IntellijScheme { name }, Vec::new()))
@@ -196,6 +203,74 @@ fn map_blank_lines(mapping: &mut Mapping<'_>) {
     let (end, entry) = mapping.int("BLANK_LINES_BEFORE_CLASS_END", 0);
 
     mapping.put_int("java.blank-lines-before-class-end", end, entry);
+
+    let (anonymous, entry) = mapping.int("BLANK_LINES_AFTER_ANONYMOUS_CLASS_HEADER", 0);
+
+    mapping.put_int(
+        "java.blank-lines-after-anonymous-class-header",
+        anonymous,
+        entry,
+    );
+}
+
+fn map_kept_layout(mapping: &mut Mapping<'_>) {
+    let bodies = SIMPLE_BODIES
+        .iter()
+        .map(|name| {
+            let (joined, entry) = mapping.bool(name, false);
+
+            (Value::Choice(if joined { "join" } else { "split" }), entry)
+        })
+        .collect();
+
+    mapping.put_agreed("java.empty-body", bodies, &Reason::EmptyBodiesDisagree);
+
+    let (same_line, _) = mapping.bool("KEEP_CONTROL_STATEMENT_IN_ONE_LINE", true);
+
+    mapping.set(
+        "java.unbraced-body",
+        Value::Choice(if same_line { "same-line" } else { "next-line" }),
+    );
+
+    let (aligned, _) = mapping.bool("ALIGN_MULTILINE_PARAMETERS", true);
+
+    mapping.set("java.align-parameters", Value::Bool(aligned));
+
+    let (records, entry) = mapping.bool("ALIGN_MULTILINE_RECORDS", true);
+
+    mapping.covered_if(
+        entry,
+        i64::from(records),
+        i64::from(aligned),
+        Reason::Shared {
+            key: "java.align-parameters",
+            source: "ALIGN_MULTILINE_PARAMETERS".to_owned(),
+        },
+    );
+
+    let (kept, _) = mapping.bool("KEEP_LINE_BREAKS", true);
+
+    mapping.set("java.keep-chain-breaks", Value::Bool(kept));
+
+    let (spaced, _) = mapping.bool("SPACE_BEFORE_ARRAY_INITIALIZER_LBRACE", false);
+
+    mapping.set("java.space-before-array-initializer", Value::Bool(spaced));
+
+    let (params, _) = mapping.bool("JD_ALIGN_PARAM_COMMENTS", true);
+
+    mapping.set("java.javadoc-align-tags", Value::Bool(params));
+
+    let (exceptions, entry) = mapping.bool("JD_ALIGN_EXCEPTION_COMMENTS", true);
+
+    mapping.covered_if(
+        entry,
+        i64::from(exceptions),
+        i64::from(params),
+        Reason::Shared {
+            key: "java.javadoc-align-tags",
+            source: "JD_ALIGN_PARAM_COMMENTS".to_owned(),
+        },
+    );
 }
 
 fn map_java<'a>(mapping: &mut Mapping<'a>) {

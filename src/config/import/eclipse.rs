@@ -38,6 +38,36 @@ const WRAPPED_LISTS: [&str; 14] = [
     "alignment_for_permitted_types_in_type_declaration",
 ];
 
+const ONE_LINE_BODIES: [&str; 11] = [
+    "keep_annotation_declaration_on_one_line",
+    "keep_anonymous_type_declaration_on_one_line",
+    "keep_code_block_on_one_line",
+    "keep_enum_declaration_on_one_line",
+    "keep_if_then_body_block_on_one_line",
+    "keep_lambda_body_block_on_one_line",
+    "keep_loop_body_block_on_one_line",
+    "keep_method_body_on_one_line",
+    "keep_record_constructor_on_one_line",
+    "keep_record_declaration_on_one_line",
+    "keep_type_declaration_on_one_line",
+];
+const SAME_LINE_BODIES: [&str; 5] = [
+    "keep_then_statement_on_same_line",
+    "keep_else_statement_on_same_line",
+    "keep_simple_if_on_one_line",
+    "keep_simple_for_body_on_same_line",
+    "keep_simple_while_body_on_same_line",
+];
+const ONE_LINE_NEVER: &str = "one_line_never";
+const ONE_LINE_PRESERVE: &str = "one_line_preserve";
+const ONE_LINE_JOINS: [&str; 3] = [
+    "one_line_if_empty",
+    "one_line_if_single_item",
+    "one_line_always",
+];
+const INSERT: &str = "insert";
+const DO_NOT_INSERT: &str = "do not insert";
+
 fn id(name: &str) -> String {
     format!("{PREFIX}{name}")
 }
@@ -90,6 +120,7 @@ pub(super) fn import(reader: &Reader<'_>, profiles: &Element) -> Result<Imported
     map_blank_lines(&mut mapping);
     map_operators(&mut mapping);
     map_wrapping(&mut mapping);
+    map_kept_layout(&mut mapping);
 
     let (indent_cases, _) = mapping.bool(&id("indent_switchstatements_compare_to_switch"), false);
 
@@ -195,6 +226,75 @@ fn map_blank_lines(mapping: &mut Mapping<'_>) {
     let (end, entry) = mapping.int(&id("blank_lines_after_last_class_body_declaration"), 0);
 
     mapping.put_int("java.blank-lines-before-class-end", end, entry);
+}
+
+fn map_kept_layout(mapping: &mut Mapping<'_>) {
+    let mut bodies = Vec::new();
+
+    for name in ONE_LINE_BODIES {
+        let Some(entry) = mapping.take(&id(name)) else {
+            bodies.push((Value::Choice("split"), None));
+            continue;
+        };
+        let text = entry.text().trim();
+
+        if text == ONE_LINE_NEVER {
+            bodies.push((Value::Choice("split"), Some(entry)));
+        } else if ONE_LINE_JOINS.contains(&text) {
+            bodies.push((Value::Choice("join"), Some(entry)));
+        } else if text == ONE_LINE_PRESERVE {
+            mapping.skip(entry, Reason::PreservesLayout);
+        } else {
+            mapping.skip(
+                entry,
+                Reason::Invalid {
+                    expected: "one_line_never, one_line_if_empty, one_line_if_single_item, one_line_always or one_line_preserve",
+                },
+            );
+        }
+    }
+    mapping.put_agreed("java.empty-body", bodies, &Reason::EmptyBodiesDisagree);
+
+    let unbraced = SAME_LINE_BODIES
+        .iter()
+        .map(|name| {
+            let (same_line, entry) = mapping.bool(&id(name), false);
+
+            (
+                Value::Choice(if same_line { "same-line" } else { "next-line" }),
+                entry,
+            )
+        })
+        .collect();
+
+    mapping.put_agreed(
+        "java.unbraced-body",
+        unbraced,
+        &Reason::UnbracedBodiesDisagree,
+    );
+
+    let (joined, _) = mapping.bool(&id("join_wrapped_lines"), true);
+
+    mapping.set("java.keep-chain-breaks", Value::Bool(!joined));
+
+    if let Some(entry) = mapping.take(&id(
+        "insert_space_before_opening_brace_in_array_initializer",
+    )) {
+        match entry.text().trim() {
+            INSERT => mapping.set("java.space-before-array-initializer", Value::Bool(true)),
+            DO_NOT_INSERT => {
+                mapping.set("java.space-before-array-initializer", Value::Bool(false));
+            }
+            _ => mapping.skip(
+                entry,
+                Reason::Invalid {
+                    expected: "insert or do not insert",
+                },
+            ),
+        }
+    } else {
+        mapping.set("java.space-before-array-initializer", Value::Bool(true));
+    }
 }
 
 fn map_operators(mapping: &mut Mapping<'_>) {

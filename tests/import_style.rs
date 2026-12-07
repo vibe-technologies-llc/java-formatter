@@ -483,6 +483,151 @@ fn eclipse_continuation_outside_the_range_is_skipped() {
 }
 
 #[test]
+fn intellij_kept_layout_options_map_to_their_keys() {
+    let imported = import(&intellij(
+        "<option name=\"KEEP_SIMPLE_METHODS_IN_ONE_LINE\" value=\"true\" />\n<option name=\"KEEP_SIMPLE_CLASSES_IN_ONE_LINE\" value=\"true\" />\n<option name=\"KEEP_SIMPLE_BLOCKS_IN_ONE_LINE\" value=\"true\" />\n<option name=\"KEEP_SIMPLE_LAMBDAS_IN_ONE_LINE\" value=\"true\" />\n<option name=\"KEEP_CONTROL_STATEMENT_IN_ONE_LINE\" value=\"false\" />\n<option name=\"ALIGN_MULTILINE_PARAMETERS\" value=\"false\" />\n<option name=\"ALIGN_MULTILINE_RECORDS\" value=\"true\" />\n<option name=\"KEEP_LINE_BREAKS\" value=\"false\" />\n<option name=\"SPACE_BEFORE_ARRAY_INITIALIZER_LBRACE\" value=\"true\" />\n<option name=\"BLANK_LINES_AFTER_ANONYMOUS_CLASS_HEADER\" value=\"1\" />",
+    ));
+    let defaults = import(&intellij(""));
+    let disagreeing = import(&intellij(
+        "<option name=\"KEEP_SIMPLE_METHODS_IN_ONE_LINE\" value=\"true\" />",
+    ));
+
+    assert_eq!(
+        value(&imported, "java.empty-body"),
+        Some(&Value::Choice("join"))
+    );
+    assert_eq!(
+        value(&imported, "java.unbraced-body"),
+        Some(&Value::Choice("next-line"))
+    );
+    assert_eq!(
+        value(&imported, "java.align-parameters"),
+        Some(&Value::Bool(false))
+    );
+    assert!(matches!(
+        skipped(&imported, "ALIGN_MULTILINE_RECORDS").map(|skipped| &skipped.reason),
+        Some(Reason::Shared {
+            key: "java.align-parameters",
+            ..
+        })
+    ));
+    assert_eq!(
+        value(&imported, "java.keep-chain-breaks"),
+        Some(&Value::Bool(false))
+    );
+    assert_eq!(
+        value(&imported, "java.space-before-array-initializer"),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(
+        value(&imported, "java.blank-lines-after-anonymous-class-header"),
+        Some(&Value::Int(1))
+    );
+
+    assert_eq!(
+        value(&defaults, "java.empty-body"),
+        Some(&Value::Choice("split"))
+    );
+    assert_eq!(
+        value(&defaults, "java.unbraced-body"),
+        Some(&Value::Choice("same-line"))
+    );
+    assert_eq!(
+        value(&defaults, "java.javadoc-align-tags"),
+        Some(&Value::Bool(true))
+    );
+
+    assert_eq!(value(&disagreeing, "java.empty-body"), None);
+    assert_eq!(
+        skipped(&disagreeing, "KEEP_SIMPLE_METHODS_IN_ONE_LINE").map(|skipped| &skipped.reason),
+        Some(&Reason::EmptyBodiesDisagree)
+    );
+}
+
+#[test]
+fn eclipse_kept_layout_options_must_agree() {
+    let agreeing = import(&eclipse(&[
+        ("keep_method_body_on_one_line", "one_line_if_empty"),
+        ("keep_type_declaration_on_one_line", "one_line_always"),
+        ("keep_code_block_on_one_line", "one_line_if_empty"),
+        ("keep_lambda_body_block_on_one_line", "one_line_if_empty"),
+        (
+            "keep_anonymous_type_declaration_on_one_line",
+            "one_line_if_empty",
+        ),
+        ("keep_enum_declaration_on_one_line", "one_line_if_empty"),
+        (
+            "keep_annotation_declaration_on_one_line",
+            "one_line_if_empty",
+        ),
+        ("keep_if_then_body_block_on_one_line", "one_line_if_empty"),
+        ("keep_loop_body_block_on_one_line", "one_line_if_empty"),
+        ("keep_record_constructor_on_one_line", "one_line_if_empty"),
+        (
+            "keep_record_declaration_on_one_line",
+            "one_line_if_single_item",
+        ),
+        ("keep_then_statement_on_same_line", "true"),
+        ("keep_else_statement_on_same_line", "true"),
+        ("keep_simple_if_on_one_line", "true"),
+        ("keep_simple_for_body_on_same_line", "true"),
+        ("keep_simple_while_body_on_same_line", "true"),
+        ("join_wrapped_lines", "false"),
+        (
+            "insert_space_before_opening_brace_in_array_initializer",
+            "do not insert",
+        ),
+    ]));
+    let disagreeing = import(&eclipse(&[
+        ("keep_method_body_on_one_line", "one_line_if_empty"),
+        ("keep_code_block_on_one_line", "one_line_preserve"),
+        ("keep_then_statement_on_same_line", "true"),
+    ]));
+
+    assert_eq!(
+        value(&agreeing, "java.empty-body"),
+        Some(&Value::Choice("join"))
+    );
+    assert_eq!(
+        value(&agreeing, "java.unbraced-body"),
+        Some(&Value::Choice("same-line"))
+    );
+    assert_eq!(
+        value(&agreeing, "java.keep-chain-breaks"),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(
+        value(&agreeing, "java.space-before-array-initializer"),
+        Some(&Value::Bool(false))
+    );
+    assert_eq!(agreeing.skipped, Vec::new());
+
+    assert_eq!(value(&disagreeing, "java.empty-body"), None);
+    assert_eq!(value(&disagreeing, "java.unbraced-body"), None);
+    assert_eq!(
+        disagreeing
+            .skipped
+            .iter()
+            .map(|skipped| (skipped.name.as_str(), &skipped.reason))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                "org.eclipse.jdt.core.formatter.keep_method_body_on_one_line",
+                &Reason::EmptyBodiesDisagree
+            ),
+            (
+                "org.eclipse.jdt.core.formatter.keep_code_block_on_one_line",
+                &Reason::PreservesLayout
+            ),
+            (
+                "org.eclipse.jdt.core.formatter.keep_then_statement_on_same_line",
+                &Reason::UnbracedBodiesDisagree
+            ),
+        ]
+    );
+}
+
+#[test]
 fn eclipse_operator_positions_must_agree() {
     let agreeing = import(&eclipse(&[
         ("wrap_before_binary_operator", "true"),
