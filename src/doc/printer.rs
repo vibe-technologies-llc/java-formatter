@@ -257,9 +257,18 @@ impl<'a> Printer<'a, '_> {
             return;
         }
 
+        let separator = if self
+            .suffixes
+            .iter()
+            .any(|suffix| suffix.doc.contains_hardline_outside_suffixes())
+        {
+            Command::new(indent, Mode::Break, &FRESH_LINE)
+        } else {
+            Command::new(indent, Mode::Flat, &SPACE_LINE)
+        };
+
         self.trim_trailing_spaces();
-        self.stack
-            .push(Command::new(indent, Mode::Flat, &SPACE_LINE));
+        self.stack.push(separator);
 
         let pending: Vec<_> = self.suffixes.drain(..).rev().collect();
 
@@ -615,6 +624,24 @@ mod tests {
         ]);
 
         assert_eq!(print(&doc, &options(80)), "a; // note\nb;");
+    }
+
+    #[test]
+    fn a_flushed_suffix_that_spans_lines_ends_its_line() {
+        let suffix =
+            |text: &str| Doc::line_suffix(Doc::concat([Doc::space(), Doc::verbatim(text)]));
+        let comment = Doc::concat([Doc::FlushSuffixes, Doc::text("/* b */")]);
+
+        let single = Doc::concat([
+            Doc::text("a"),
+            suffix("/* a */"),
+            Doc::space(),
+            comment.clone(),
+        ]);
+        let spanning = Doc::concat([Doc::text("a"), suffix("/*\n*/"), Doc::space(), comment]);
+
+        assert_eq!(print(&single, &options(80)), "a /* a */ /* b */");
+        assert_eq!(print(&spanning, &options(80)), "a /*\n*/\n/* b */");
     }
 
     #[test]

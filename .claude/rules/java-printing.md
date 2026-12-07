@@ -18,7 +18,7 @@ The IR is Wadler/Prettier style, in `src/doc/mod.rs`. Printing follows Prettier'
 - `LineSuffix` defers text, such as trailing comments, to the end of the line.
   - Block-comment suffixes count toward the width, by their first line only. Line-comment suffixes do not count.
   - A suffix never forces its enclosing group to break, because it prints after the group. A trailing `//` comment adds its own `BreakParent` beside the suffix.
-  - A multi-line block comment starts with `FlushSuffixes`, which prints pending block-comment suffixes in front of it, so a deferred `/**/` can never land inside the comment's first line. A pending `//` suffix breaks the line there instead.
+  - A multi-line block comment starts with `FlushSuffixes`, which prints pending block-comment suffixes in front of it, so a deferred `/**/` can never land inside the comment's first line. A pending `//` suffix breaks the line there instead, and so does a suffix that spans lines, after it: a trailing comment was followed by a line break in the source, and joining the next comment to its last line would make the next pass read both as one inline run and re-indent the one that printed verbatim.
   - A trailing block comment that spans several lines prints verbatim. Re-indenting it would tie its later lines to the indent of whichever group it happened to trail, and that changes between passes.
 - `Choice { preferred, fallback }` hugs the last block-like argument (a block lambda or an anonymous class) when the head of the call fits.
 - `Fill` packs items as many per line as fit: simple array initialisers (literals and names, with no comments), and the lists `java.argument-wrapping = "fill"` covers.
