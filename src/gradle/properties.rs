@@ -43,10 +43,12 @@ fn render(entries: &[Entry], max_blank_lines: usize) -> String {
     for entry in entries {
         match entry {
             Entry::Blank => pending += 1,
+
             Entry::Text(text) => {
                 if !out.is_empty() {
                     out.push_str(&"\n".repeat(pending.min(max_blank_lines)));
                 }
+
                 pending = 0;
                 out.push_str(text);
                 out.push('\n');
@@ -72,6 +74,7 @@ fn key_length(content: &str) -> Option<usize> {
             '\\' => {
                 chars.next();
             }
+
             '=' | ':' | ' ' | '\t' | '\x0c' => return Some(index),
             _ => {}
         }

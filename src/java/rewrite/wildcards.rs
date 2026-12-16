@@ -99,15 +99,19 @@ impl Imports {
         for import in list {
             match (import.is_module, import.is_static, import.on_demand()) {
                 (true, _, _) => imports.modules = true,
+
                 (false, true, Some(owner)) => {
                     imports.static_on_demand.insert(owner.to_owned());
                 }
+
                 (false, true, None) => {
                     imports.static_singles.insert(import.simple().to_owned());
                 }
+
                 (false, false, Some(package)) => {
                     imports.on_demand.insert(package.to_owned());
                 }
+
                 (false, false, None) => {
                     imports
                         .singles
@@ -170,9 +174,11 @@ impl<'a> Scope<'a> {
         if self.declared.contains(name) {
             return Binding::Declared;
         }
+
         if imports.static_singles.contains(name) {
             return Binding::Unknown;
         }
+
         if let Some(singles) = imports.singles.get(name) {
             return match singles.iter().next() {
                 Some(only) if singles.len() == 1 => Binding::Type(only.clone()),
@@ -189,6 +195,7 @@ impl<'a> Scope<'a> {
             Some(_) => return Binding::Type(Self::qualify(&self.package, name)),
             None => {}
         }
+
         if imports.modules || (!self.statics && !imports.static_on_demand.is_empty()) {
             return Binding::Unknown;
         }
@@ -202,9 +209,11 @@ impl<'a> Scope<'a> {
 
             match types.get(name) {
                 Some(MemberType::Uncertain) => return Binding::Unknown,
+
                 Some(member) => {
                     suppliers.extend(member.imported_into(&self.package).map(str::to_owned));
                 }
+
                 None => {}
             }
         }
@@ -224,6 +233,7 @@ impl<'a> Scope<'a> {
                 Some(Access::Public) => {
                     suppliers.insert(Self::qualify(package, name));
                 }
+
                 Some(Access::Uncertain) => return Binding::Unknown,
                 Some(Access::Package) | None => {}
             }
@@ -267,13 +277,17 @@ impl<'a> Scope<'a> {
                 return Err(import.name.clone());
             }
         }
+
         for import in old.difference(&new) {
             match (import.is_type(), import.on_demand()) {
                 (false, Some(_)) => return Err(import.name.clone()),
+
                 (false, None) if import.is_module || used.contains(import.simple()) => {
                     return Err(import.name.clone());
                 }
+
                 (false, None) => {}
+
                 (true, Some(package)) => {
                     let members = self
                         .packages
@@ -282,6 +296,7 @@ impl<'a> Scope<'a> {
 
                     affected.extend(members.keys().cloned());
                 }
+
                 (true, None) => {
                     affected.insert(import.simple().to_owned());
                 }
@@ -300,6 +315,7 @@ impl<'a> Scope<'a> {
                 return Err(name.clone());
             }
         }
+
         for import in added_singles {
             if self.resolve(import.simple(), &after) != Binding::Type(import.name.clone()) {
                 return Err(import.name.clone());
@@ -390,14 +406,17 @@ fn expand(
 
             match scope.resolve(name, &imports) {
                 Binding::Unknown => unknown = true,
+
                 Binding::Type(bound)
                     if bound == qualified && !imports.singles.contains_key(name) =>
                 {
                     names.push(Import::single(qualified));
                 }
+
                 _ => {}
             }
         }
+
         if unknown {
             continue;
         }
@@ -534,6 +553,7 @@ pub fn used_names(lexed: &Lexed<'_>, tree: &Node) -> BTreeSet<String> {
         if trivia.kind == TriviaKind::BlockComment && text.starts_with("/**") {
             used.extend(tag_references(text));
         }
+
         if trivia.kind == TriviaKind::LineComment && text.starts_with("///") {
             used.extend(tag_references(text));
             used.extend(link_references(text));
@@ -723,6 +743,7 @@ pub mod tests {
             rewrite(inner, WildcardImports::Expand, 5, &library),
             "java.util.Date java.util.List lib.Holder.*"
         );
+
         for source in [declared, inherited] {
             assert_eq!(
                 rewrite(source, WildcardImports::Expand, 5, &library),

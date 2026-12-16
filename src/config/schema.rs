@@ -15,10 +15,12 @@ pub enum Value {
 
 fn write_strings(f: &mut fmt::Formatter<'_>, items: &[String]) -> fmt::Result {
     f.write_str("[")?;
+
     for (index, item) in items.iter().enumerate() {
         if index > 0 {
             f.write_str(", ")?;
         }
+
         write!(f, "\"{item}\"")?;
     }
     f.write_str("]")
@@ -31,8 +33,10 @@ impl fmt::Display for Value {
             Self::Int(value) => write!(f, "{value}"),
             Self::Choice(value) => write!(f, "\"{value}\""),
             Self::List(items) => write_strings(f, items),
+
             Self::Table(entries) => {
                 f.write_str("{")?;
+
                 for (index, (key, items)) in entries.iter().enumerate() {
                     f.write_str(if index > 0 { ", " } else { " " })?;
                     write!(f, "\"{key}\" = ")?;
@@ -60,6 +64,7 @@ impl Kind {
             Self::Int(range) => format!("an integer in {}..={}", range.start(), range.end()),
             Self::Choice(choices) => format!("one of {}", choices.join(", ")),
             Self::List => "a list of strings".to_owned(),
+
             Self::ElementTable => {
                 "a table of qualified annotation names to lists of distinct element names"
                     .to_owned()
@@ -130,6 +135,7 @@ pub fn element_table(item: &Item) -> Option<Value> {
         {
             return None;
         }
+
         entries.insert(key.to_owned(), elements);
     }
     Some(Value::Table(entries))
@@ -433,6 +439,7 @@ fn distance(left: &str, right: &str) -> usize {
                 .min(previous[column + 1] + 1)
                 .min(current[column] + 1);
         }
+
         previous = current;
     }
     previous[right.len()]

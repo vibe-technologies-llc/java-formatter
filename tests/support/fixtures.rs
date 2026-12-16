@@ -29,6 +29,7 @@ pub fn style_for(fixture: &Path) -> Style {
     if let Ok(text) = fs::read_to_string(&path) {
         let config = ConfigFile::parse(&path, &text)
             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+
         for layer in config.layers_for(fixture) {
             resolved.apply(layer);
         }

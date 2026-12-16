@@ -33,6 +33,7 @@ impl EditorConfig {
             if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
                 continue;
             }
+
             if let Some(header) = line
                 .strip_prefix('[')
                 .and_then(|rest| rest.strip_suffix(']'))
@@ -61,6 +62,7 @@ impl EditorConfig {
                 None => {}
             }
         }
+
         sections.extend(current);
 
         Self {
@@ -72,6 +74,7 @@ impl EditorConfig {
 
     pub fn values_for(&self, file: &Path, into: &mut Vec<(&'static str, Value)>) {
         let relative = file.strip_prefix(&self.dir).unwrap_or(file);
+
         for section in &self.sections {
             if !section.matcher.is_match(relative) {
                 continue;
@@ -82,6 +85,7 @@ impl EditorConfig {
                 .iter()
                 .find(|(key, _)| key == "tab_width")
                 .and_then(|(_, value)| value.parse::<i64>().ok());
+
             for (key, value) in &section.pairs {
                 translate(key, value, tab_width, into);
             }
@@ -101,17 +105,20 @@ fn translate(
             "space" => into.push(("use-tabs", Value::Bool(false))),
             _ => {}
         },
+
         "indent_size" => {
             let size = if value == "tab" {
                 tab_width
             } else {
                 value.parse().ok()
             };
+
             if let Some(size) = size.filter(|size| (1..=16).contains(size)) {
                 into.push(("indent-width", Value::Int(size)));
                 into.push(("continuation-width", Value::Int(size)));
             }
         }
+
         "max_line_length" => {
             if let Some(width) = value
                 .parse::<i64>()
@@ -121,6 +128,7 @@ fn translate(
                 into.push(("max-width", Value::Int(width)));
             }
         }
+
         "end_of_line" => match value {
             "lf" => into.push(("line-ending", Value::Choice("lf"))),
             "crlf" => into.push(("line-ending", Value::Choice("crlf"))),

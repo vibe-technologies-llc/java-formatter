@@ -18,6 +18,7 @@ fn large_source() -> String {
             "    // Method number {index}.\n    public List<String> method{index}(List<String> input, int limit) {{\n        int a = {index}; int b = limit * 2; int total = a + b;\n        if (total > 10 && input.size() < limit || input.isEmpty()) {{ return input.stream().filter(value -> value.length() > 3).map(String::toUpperCase).sorted().collect(Collectors.toList()); }}\n        for (int i = 0; i < total; i++) {{ input.add(String.valueOf(i)); }}\n        return switch (a % 3) {{ case 0 -> input; case 1 -> {{ yield List.of(\"one\", \"two\", \"three\"); }} default -> new ArrayList<>(input); }};\n    }}\n\n"
         );
     }
+
     source.push_str("}\n");
     source
 }
@@ -55,9 +56,11 @@ fn tree(c: &mut Criterion) {
         let copy_dir = dir.path().join(format!("copy{copy}"));
 
         fs::create_dir_all(&copy_dir).expect("the tree is writable");
+
         for (name, text) in &sources {
             fs::write(copy_dir.join(name), text).expect("the tree is writable");
         }
+
         fs::write(copy_dir.join("Large.java"), &large).expect("the tree is writable");
     }
 
@@ -65,6 +68,7 @@ fn tree(c: &mut Criterion) {
     let mut group = c.benchmark_group("check a tree");
 
     group.sample_size(10);
+
     for jobs in ["1", "0"] {
         let cli = Cli::parse_from([
             "java-formatter",
@@ -83,6 +87,7 @@ fn tree(c: &mut Criterion) {
 
         group.bench_function(label, |b| b.iter(|| runner::run(&cli)));
     }
+
     group.finish();
 }
 

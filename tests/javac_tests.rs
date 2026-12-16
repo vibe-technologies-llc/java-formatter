@@ -89,6 +89,7 @@ fn formatted_java_fixtures_compile_to_the_same_class_files() {
             ));
             continue;
         }
+
         if let Err(error) = compile(&after_src.join(name), &after) {
             failures.push(format!(
                 "{}: the formatted output does not compile:\n{error}",
@@ -98,6 +99,7 @@ fn formatted_java_fixtures_compile_to_the_same_class_files() {
         }
 
         let changes_class_files = style.java.changes_class_files();
+
         if !changes_class_files && class_files(&before) != class_files(&after) {
             failures.push(format!(
                 "{}: formatting changed the compiled class files",

@@ -71,6 +71,7 @@ pub fn check_with(
 
         return Err(UnsafeReason::TokensChanged { line });
     }
+
     if !after.imports.is_subset(&before.imports) {
         let Some(packages) = packages else {
             return Err(UnsafeReason::TokensChanged { line: 1 });
@@ -84,6 +85,7 @@ pub fn check_with(
             )
             .map_err(|name| UnsafeReason::ImportResolutionChanged { name })?;
     }
+
     if comments(input, java) != comments(&formatted, java) {
         return Err(UnsafeReason::CommentsChanged);
     }
@@ -221,12 +223,15 @@ impl Canonical {
         if let Some(open) = separators.next() {
             self.push(lexed, open);
         }
+
         for pair in canonical {
             self.tokens.extend(pair);
+
             if let Some(separator) = separators.next() {
                 self.push(lexed, separator);
             }
         }
+
         for rest in separators {
             self.push(lexed, rest);
         }
@@ -248,6 +253,7 @@ impl Canonical {
                 self.declared_imports.push(Import::of(lexed, node));
                 return;
             }
+
             NodeKind::Modifiers => {
                 let mut keywords = Vec::new();
                 let mut leading = Vec::new();
@@ -261,7 +267,9 @@ impl Canonical {
                         {
                             leading.push(Self::isolated(lexed, annotation, rules));
                         }
+
                         Child::Node(annotation) => self.walk(lexed, annotation, rules),
+
                         Child::Token(token) => {
                             let text = lexed.text(*token);
 
@@ -269,18 +277,21 @@ impl Canonical {
 
                             let dropped = (text == "final" && java.adds_final())
                                 || rules.redundant.contains(token);
+
                             if !dropped {
                                 keywords.push((text.to_owned(), *token));
                             }
                         }
                     }
                 }
+
                 sort_by_text(&mut leading);
                 keywords.sort();
                 self.tokens.extend(leading.into_iter().flatten());
                 self.tokens.extend(keywords);
                 return;
             }
+
             _ => {}
         }
 
@@ -292,9 +303,11 @@ impl Canonical {
         }
 
         let owner = java.add_braces && BODY_OWNERS.contains(&node.kind);
+
         for child in &node.children {
             match child {
                 Child::Token(token) => self.push(lexed, *token),
+
                 Child::Node(inner)
                     if owner && inner.kind == NodeKind::Block && inner.nodes().count() == 1 =>
                 {
@@ -302,6 +315,7 @@ impl Canonical {
                         self.walk(lexed, statement, rules);
                     }
                 }
+
                 Child::Node(inner) => self.walk(lexed, inner, rules),
             }
         }

@@ -497,6 +497,7 @@ fn parallel_and_serial_runs_produce_the_same_files() {
                 .strip_prefix(&corpus)
                 .expect("inside the corpus");
             let text = fs::read_to_string(entry.path()).expect("fixtures are readable");
+
             for copy in 0..8 {
                 let name = format!("copy{copy}/{}", relative.display());
 
@@ -505,8 +506,10 @@ fn parallel_and_serial_runs_produce_the_same_files() {
             }
         }
     }
+
     for sandbox in [&serial, &parallel] {
         sandbox.write("java-formatter.toml", SORT_ELEMENTS);
+
         for copy in 0..8 {
             sandbox
                 .write(&format!("copy{copy}/src/lib/Column.java"), COLUMN)
@@ -743,7 +746,9 @@ fn wildcard_project(sandbox: &Sandbox, with_jar: bool) {
             sandbox.write(&relative.to_string_lossy(), &text);
         }
     }
+
     sandbox.write("home/.m2/repository/org/lib/lib/1.0/lib-1.0.pom", LIB_POM);
+
     if with_jar {
         classes::write_jar(
             &sandbox.path("home/.m2/repository/org/lib/lib/1.0/lib-1.0.jar"),
@@ -854,6 +859,7 @@ fn wildcard_imports_expand_and_collapse_against_the_jdk_the_jars_and_the_tree() 
                     .expect("the expected tree is writable");
                 fs::write(&expected_path, &actual).expect("the expected tree is writable");
             }
+
             if fs::read_to_string(&expected_path).ok().as_deref() != Some(actual.as_str()) {
                 failures.push(format!("{mode}: {}\n{actual}", relative.display()));
             }
@@ -879,6 +885,7 @@ fn wildcard_imports_stay_without_a_jdk_or_with_a_missing_jar() {
         if with_jdk {
             command.env("JAVA_HOME", &jdk);
         }
+
         command
             .args(["--check", "--set", "java.wildcard-imports=expand", "src"])
             .assert()

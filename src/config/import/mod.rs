@@ -126,13 +126,17 @@ impl fmt::Display for Reason {
                 value,
                 expected,
             } => write!(f, "`{key}` would be {value}, but it takes {expected}"),
+
             Self::Shared { key, source } => {
                 write!(f, "`{key}` is a single setting, taken from {source}")
             }
+
             Self::TabWidth => f.write_str("java-formatter counts a tab as `indent-width` columns"),
+
             Self::MixedIndentation => {
                 f.write_str("java-formatter indents with tabs only or with spaces only")
             }
+
             Self::UnusedIndentationSize => f.write_str(
                 "Eclipse reads the indent from tabulation.size unless tabulation.char is mixed",
             ),
@@ -166,14 +170,18 @@ impl fmt::Display for Reason {
             Self::WrappingDisagrees => f.write_str(
                 "`java.argument-wrapping` is one style for argument, parameter and type lists, and the file wraps them differently",
             ),
+
             Self::SupersededByOperators => {
                 f.write_str("the per-operator settings in the profile replace it")
             }
+
             Self::OverriddenByJava => f.write_str("the Java section of the scheme sets it again"),
             Self::Repeated => f.write_str("the file sets it again further on"),
+
             Self::StaticImportOnDemand => {
                 f.write_str("java-formatter never merges static imports into a wildcard")
             }
+
             Self::PackagesOnDemand => f.write_str(
                 "java-formatter has no list of packages that always take a wildcard; `java.wildcard-threshold` applies to every package",
             ),
@@ -188,6 +196,7 @@ impl fmt::Display for Reason {
                 "`java.import-layout` patterns always take subpackages, so `{package}` alone cannot be expressed"
             ),
             Self::NotAPackage { name } => write!(f, "`{name}` is not a package name"),
+
             Self::UnknownLayoutEntry { element } => {
                 write!(f, "<{element}> is not an import layout entry")
             }
@@ -270,8 +279,10 @@ impl Imported {
         for (key, value) in ordered.iter().filter(|(key, _)| !key.contains('.')) {
             let _ = writeln!(out, "{key} = {value}");
         }
+
         if !java.is_empty() {
             out.push_str("\n[java]\n");
+
             for (key, value) in java {
                 let _ = writeln!(out, "{key} = {value}");
             }
@@ -285,6 +296,7 @@ impl Imported {
         for note in &self.notes {
             let _ = writeln!(out, "note: {note}");
         }
+
         for skipped in &self.skipped {
             let _ = writeln!(out, "skipped {skipped}");
         }
@@ -469,6 +481,7 @@ impl<'a> Mapping<'a> {
 
             self.skip(earlier, reason);
         }
+
         self.entries.push(entry);
     }
 
@@ -532,6 +545,7 @@ impl<'a> Mapping<'a> {
         match entry.text().trim() {
             "true" => (true, Some(entry)),
             "false" => (false, Some(entry)),
+
             _ => {
                 self.skip(
                     entry,
@@ -587,6 +601,7 @@ impl<'a> Mapping<'a> {
             self.set(key, value);
             return;
         }
+
         for entry in options.into_iter().filter_map(|(_, entry)| entry) {
             self.skip(entry, reason.clone());
         }
@@ -622,6 +637,7 @@ impl<'a> Mapping<'a> {
         for entry in std::mem::take(&mut self.entries) {
             self.skip(entry, Reason::NoSetting);
         }
+
         self.skipped.sort_by_key(|(position, _)| *position);
 
         Imported {

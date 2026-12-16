@@ -86,14 +86,17 @@ fn first_header_position(table: &Table) -> Option<isize> {
                 if !child.is_implicit() {
                     consider(child.position());
                 }
+
                 consider(first_header_position(child));
             }
+
             Item::ArrayOfTables(array) => {
                 for child in array {
                     consider(child.position());
                     consider(first_header_position(child));
                 }
             }
+
             _ => {}
         }
     }
@@ -176,10 +179,12 @@ impl Normaliser<'_> {
                     self.assignment_value(value);
                     first = false;
                 }
+
                 Item::Table(child) if child.is_dotted() => {
                     self.dotted(child);
                     first = false;
                 }
+
                 Item::Table(child) => self.table(child),
                 Item::ArrayOfTables(array) => self.array_of_tables(array),
                 Item::None => {}
@@ -198,6 +203,7 @@ impl Normaliser<'_> {
                     key.leaf_decor_mut().set_suffix(" ");
                     self.assignment_value(value);
                 }
+
                 Item::Table(child) if child.is_dotted() => self.dotted(child),
                 _ => {}
             }
@@ -217,6 +223,7 @@ impl Normaliser<'_> {
             table.decor_mut().set_prefix(self.lines(&prefix, leading));
             table.decor_mut().set_suffix(trailing_comment(&suffix));
         }
+
         self.table_body(table);
     }
 
@@ -239,12 +246,15 @@ impl Normaliser<'_> {
             Value::InlineTable(table) if single_line(&table.to_string()) => {
                 inline_table(table);
             }
+
             Value::Array(array) if single_line(&array.to_string()) => {
                 array.fmt();
+
                 for element in array.iter_mut() {
                     self.value_contents(element, depth + 1);
                 }
             }
+
             Value::Array(array) => self.multi_line_array(array, depth),
             _ => {}
         }
@@ -308,6 +318,7 @@ impl Normaliser<'_> {
             out.push(' ');
             out.push_str(comment);
         }
+
         out.push('\n');
 
         let lines = self.lines(rest, leading);
@@ -320,6 +331,7 @@ impl Normaliser<'_> {
                 out.push_str(line);
             }
         }
+
         out.push_str(final_indent);
         Some(out)
     }
@@ -332,6 +344,7 @@ fn single_line(rendered: &str) -> bool {
 fn inline_table(table: &mut InlineTable) {
     table.fmt();
     table.set_trailing_comma(false);
+
     if table
         .trailing()
         .as_str()
@@ -347,14 +360,17 @@ fn inline_table(table: &mut InlineTable) {
         match value {
             Value::InlineTable(child) if child.is_dotted() => dotted_inline(child),
             Value::InlineTable(child) => inline_table(child),
+
             Value::Array(array) => {
                 array.fmt();
+
                 for element in array.iter_mut() {
                     if let Value::InlineTable(child) = element {
                         inline_table(child);
                     }
                 }
             }
+
             _ => {}
         }
     }

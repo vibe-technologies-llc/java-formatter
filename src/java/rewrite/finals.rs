@@ -79,14 +79,18 @@ impl Planner<'_> {
         if !self.locals {
             return;
         }
+
         unit.walk(&mut |node| match node.kind {
             NodeKind::ForInit => {}
+
             NodeKind::ForEachStmt => {
                 if let Some(token) = self.final_candidate(node, &assigned) {
                     targets.insert(token);
                 }
+
                 self.locals_in(node, &assigned, targets);
             }
+
             _ => self.locals_in(node, &assigned, targets),
         });
     }
@@ -151,12 +155,15 @@ impl Planner<'_> {
         for child in &node.children {
             match child {
                 Child::Node(inner) if std::ptr::eq(inner, ty) => after_type = true,
+
                 Child::Token(token) if after_type && name.is_none() => {
                     let text = self.lexed.text(*token);
+
                     if text != "..." {
                         name = Some(text);
                     }
                 }
+
                 _ => {}
             }
         }
@@ -183,14 +190,17 @@ impl Planner<'_> {
         unit.walk(&mut |node| {
             let target = match node.kind {
                 NodeKind::Assign => node.nodes().next(),
+
                 NodeKind::Prefix | NodeKind::Postfix => {
                     let updates = node
                         .direct_tokens()
                         .any(|token| UPDATE_OPERATORS.contains(&self.lexed.text(token)));
                     if updates { node.nodes().next() } else { None }
                 }
+
                 _ => None,
             };
+
             if let Some(name) = target.and_then(|target| self.target_name(target)) {
                 names.insert(name);
             }

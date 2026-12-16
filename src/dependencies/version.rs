@@ -19,11 +19,13 @@ fn parts(version: &str) -> Vec<Part<'_>> {
         if !boundary {
             continue;
         }
+
         if index > start {
             let text = &version[start..index];
 
             out.push(text.parse().map_or(Part::Qualifier(text), Part::Number));
         }
+
         start = if index < bytes.len() && !bytes[index].is_ascii_alphanumeric() {
             index + 1
         } else {
@@ -59,9 +61,11 @@ pub fn compare(left: &str, right: &str) -> Ordering {
             (None, Some(Part::Number(b))) => 0.cmp(b),
             (Some(Part::Number(_)) | None, Some(Part::Qualifier(_))) => Ordering::Greater,
             (Some(Part::Qualifier(_)), Some(Part::Number(_)) | None) => Ordering::Less,
+
             (Some(Part::Qualifier(a)), Some(Part::Qualifier(b))) => {
                 qualifier_rank(a).cmp(&qualifier_rank(b))
             }
+
             (None, None) => Ordering::Equal,
         };
 

@@ -112,6 +112,7 @@ impl Repository {
     fn base_commit(&self, baseline: &Baseline) -> Result<String> {
         match baseline {
             Baseline::Head => self.resolve("HEAD"),
+
             Baseline::Since(rev) => {
                 let commit = self.resolve(rev)?;
                 let args = ["merge-base", &commit, "HEAD"];
@@ -120,6 +121,7 @@ impl Repository {
                 if output.status.code() == Some(1) {
                     return Err(Error::GitNoMergeBase { rev: rev.clone() });
                 }
+
                 if !output.status.success() {
                     return Err(failure(&self.root, &args, &output));
                 }
@@ -179,6 +181,7 @@ impl Repository {
                 if !line.starts_with(b"\\") {
                     remaining -= 1;
                 }
+
                 continue;
             }
             if let Some(name) = line.strip_prefix(FILE_PREFIX) {
@@ -193,6 +196,7 @@ impl Repository {
                 })?;
 
                 remaining = hunk.removed + hunk.added;
+
                 if let Some(path) = &current {
                     hunks
                         .entry(path.clone())
@@ -266,6 +270,7 @@ fn unquote(name: &[u8]) -> Vec<u8> {
             b'v' => 0x0b,
             b'f' => 0x0c,
             b'r' => b'\r',
+
             b'0'..=b'7' => {
                 let mut value = u32::from(escaped - b'0');
 
@@ -276,6 +281,7 @@ fn unquote(name: &[u8]) -> Vec<u8> {
                 }
                 u8::try_from(value).unwrap_or(u8::MAX)
             }
+
             other => other,
         };
 

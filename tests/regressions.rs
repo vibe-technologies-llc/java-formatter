@@ -232,10 +232,12 @@ fn ranges_then_the_whole_file_match_the_whole_file() {
 
         check_ranges("sidecar", &fixtures::style_for(path), source, &origin);
     }
+
     for (name, style) in styles() {
         for case in CASES {
             check_ranges(name, &style, case, &format!("{case:?}"));
         }
+
         for (path, source) in &fixture_sources {
             check_ranges(name, &style, source, &path.display().to_string());
         }
@@ -289,6 +291,7 @@ fn fuzz_findings_for_java_format_stay_fixed() {
         for (name, style) in &styles {
             check_stable(name, style, source, &origin);
         }
+
         check_stable_with(wildcards, &wildcard_style, source, &origin, Some(&universe));
     }
 }

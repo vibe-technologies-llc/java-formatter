@@ -153,10 +153,12 @@ impl<'a> Printer<'a, '_> {
 
         let doc = match task {
             Task::Doc(doc) => doc,
+
             Task::Fill(parts) => {
                 self.fill(indent, parts);
                 return;
             }
+
             Task::Remeasure => {
                 self.remeasure = true;
                 return;
@@ -166,35 +168,42 @@ impl<'a> Printer<'a, '_> {
         match doc {
             Doc::Nil | Doc::BreakParent => {}
             Doc::FlushSuffixes => self.flush_suffixes(indent),
+
             Doc::Text(text) => {
                 self.out.push_str(text);
                 self.column += text.width();
             }
+
             Doc::Verbatim(text) => {
                 self.out.push_str(text);
                 self.column = match text.rfind('\n') {
                     Some(index) => text[index + 1..].width(),
                     None => self.column + text.width(),
                 };
+
                 if text.contains('\n') {
                     self.remeasure = true;
                 }
             }
+
             Doc::Concat(parts) => {
                 for part in parts.iter().rev() {
                     self.stack.push(Command::new(indent.clone(), mode, part));
                 }
             }
+
             Doc::Indent(kind, inner) => {
                 let indent = self.deeper(&indent, *kind);
 
                 self.stack.push(Command::new(indent, mode, inner));
             }
+
             Doc::Align(inner) => {
                 let indent = self.aligned(&indent);
 
                 self.stack.push(Command::new(indent, mode, inner));
             }
+
             Doc::Isolate(inner) => {
                 if mode == Mode::Flat {
                     self.stack.push(Command::remeasure(Rc::clone(&indent)));
@@ -204,6 +213,7 @@ impl<'a> Printer<'a, '_> {
 
                 self.stack.push(Command::new(indent, Mode::Break, inner));
             }
+
             Doc::Group { contents, broken } => {
                 let chosen = if mode == Mode::Flat && !self.remeasure {
                     if *broken { Mode::Break } else { Mode::Flat }
@@ -217,6 +227,7 @@ impl<'a> Printer<'a, '_> {
 
                 self.stack.push(Command::new(indent, chosen, contents));
             }
+
             Doc::Choice {
                 preferred,
                 fallback,
@@ -231,18 +242,21 @@ impl<'a> Printer<'a, '_> {
 
                 self.stack.push(Command::new(indent, Mode::Break, doc));
             }
+
             Doc::IfBreak { broken, flat } => self.stack.push(Command::new(
                 indent,
                 mode,
                 if mode == Mode::Break { broken } else { flat },
             )),
             Doc::LineSuffix(inner) => self.suffixes.push(Command::new(indent, mode, inner)),
+
             Doc::Fill(parts) if mode == Mode::Flat => {
                 for part in parts.iter().rev() {
                     self.stack
                         .push(Command::new(indent.clone(), Mode::Flat, part));
                 }
             }
+
             Doc::Fill(parts) => self.fill(indent, parts),
             Doc::Line(kind) => self.line(indent, mode, *kind, doc),
             Doc::Comment(comment) => self.comment(&indent, mode, comment),
@@ -256,9 +270,11 @@ impl<'a> Printer<'a, '_> {
             if index > 0 {
                 self.newline(indent);
             }
+
             self.out.push_str(line);
             self.column += line.width();
         }
+
         if lines.len() > 1 && mode == Mode::Flat {
             self.remeasure = true;
         }
@@ -292,10 +308,12 @@ impl<'a> Printer<'a, '_> {
                     !next.forces_break()
                         && fits(Mode::Flat, &[content, separator, next], &self.stack, width)
                 }
+
                 [next, ..] => {
                     !next.forces_break()
                         && flat_width(content) + flat_width(separator) + flat_width(next) <= width
                 }
+
                 [] => false,
             };
         let separator_mode = if next_fits { Mode::Flat } else { Mode::Break };
@@ -310,6 +328,7 @@ impl<'a> Printer<'a, '_> {
         if self.suffixes.is_empty() {
             return;
         }
+
         if self
             .suffixes
             .iter()
@@ -346,16 +365,20 @@ impl<'a> Printer<'a, '_> {
             {
                 self.line(indent, Mode::Break, LineKind::Fresh, &FRESH_LINE);
             }
+
             return;
         }
+
         if mode == Mode::Flat {
             match kind {
                 LineKind::Soft => return,
+
                 LineKind::Space => {
                     self.out.push(' ');
                     self.column += 1;
                     return;
                 }
+
                 LineKind::Hard | LineKind::Fresh | LineKind::AfterLineComment | LineKind::Kept => {
                     self.remeasure = true;
                 }
@@ -430,6 +453,7 @@ impl<'a> Printer<'a, '_> {
         let added = if self.options.use_tabs {
             let tabs = match kind {
                 IndentKind::Block => 1,
+
                 IndentKind::Continuation => {
                     (columns / self.options.indent_width.max(1)).max(usize::from(columns > 0))
                 }
@@ -470,16 +494,19 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
             if rest_index == 0 {
                 return true;
             }
+
             rest_index -= 1;
 
             let command = &rest[rest_index];
 
             match command.task {
                 Task::Doc(doc) => (command.mode, doc, true),
+
                 Task::Fill(parts) => {
                     pending.extend(parts.iter().rev().map(|part| (Mode::Break, part, true)));
                     continue;
                 }
+
                 Task::Remeasure => continue,
             }
         };
@@ -498,26 +525,32 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
                 Some(line) => remaining -= signed(line.width()),
                 None => return remaining - signed(comment_head_width()) >= 0,
             },
+
             Doc::Concat(parts) | Doc::Fill(parts) => {
                 pending.extend(parts.iter().rev().map(|part| (mode, part, from_rest)));
             }
+
             Doc::Indent(_, inner) | Doc::Align(inner) => pending.push((mode, inner, from_rest)),
             Doc::Isolate(inner) => pending.push((Mode::Break, inner, from_rest)),
+
             Doc::Group { contents, broken } => {
                 let mode = if *broken { Mode::Break } else { mode };
 
                 pending.push((mode, contents, from_rest));
             }
+
             Doc::IfBreak { broken, flat } => {
                 let chosen = if mode == Mode::Break { broken } else { flat };
 
                 pending.push((mode, chosen, from_rest));
             }
+
             Doc::LineSuffix(inner) => {
                 if !from_rest || !is_line_comment(inner) {
                     remaining -= signed(flat_width(inner));
                 }
             }
+
             Doc::Choice {
                 preferred,
                 fallback,
@@ -530,10 +563,12 @@ fn fits(mode: Mode, docs: &[&Doc], rest: &[Command<'_>], width: usize) -> bool {
 
                 pending.push((mode, chosen, from_rest));
             }
+
             Doc::Line(kind) => {
                 if mode == Mode::Break || matches!(kind, LineKind::Hard | LineKind::Fresh) {
                     return true;
                 }
+
                 if *kind == LineKind::Space {
                     remaining -= 1;
                 }

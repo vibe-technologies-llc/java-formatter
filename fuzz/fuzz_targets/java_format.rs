@@ -46,9 +46,11 @@ fn check(name: &str, source: &str, style: &Style, context: &Context<'_>) {
     let path = Path::new("Fuzz.java");
     let once = match java::format_with(source, style, path, context) {
         Ok(once) => once,
+
         Err(error @ Error::UnsafeFormat { .. }) => {
             panic!("{name}, allow-errors {}: {error}", context.allow_errors)
         }
+
         Err(_) => return,
     };
 

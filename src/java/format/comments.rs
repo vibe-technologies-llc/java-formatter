@@ -53,13 +53,16 @@ impl Formatter<'_> {
                         newlines += count;
                     }
                 }
+
                 TriviaKind::LineComment if same_line => {
                     pending.push(*item);
                     out.extend(pending.drain(..).map(trailing_previous));
                     same_line = false;
                     newlines = 0;
                 }
+
                 TriviaKind::BlockComment if same_line => pending.push(*item),
+
                 TriviaKind::LineComment | TriviaKind::BlockComment => {
                     joined.push(newlines == 0 && !out.is_empty());
                     out.push(Classified {
@@ -85,9 +88,11 @@ impl Formatter<'_> {
                 }
             }
         }));
+
         if newlines == 0 {
             let own_line = joined.len();
             let start = out.len() - own_line;
+
             for index in (start..out.len()).rev() {
                 let comment = &mut out[index];
 
@@ -96,7 +101,9 @@ impl Formatter<'_> {
                 {
                     break;
                 }
+
                 comment.placement = Placement::InlineBefore;
+
                 if !joined[index - start] {
                     break;
                 }
@@ -125,6 +132,7 @@ impl Formatter<'_> {
             if item.kind != TriviaKind::Whitespace {
                 break;
             }
+
             newlines += self.lexed.trivia_text(item).matches('\n').count();
         }
         newlines.saturating_sub(1)
@@ -169,10 +177,12 @@ impl Formatter<'_> {
         for (index, comment) in comments.iter().enumerate() {
             if index > 0 {
                 parts.push(Doc::hardline());
+
                 for _ in 0..comment.blank_lines_before.min(self.style.max_blank_lines) {
                     parts.push(Doc::hardline());
                 }
             }
+
             parts.push(self.own_line_comment_doc(&comment.trivia));
         }
         Some(Doc::concat(parts))
@@ -245,10 +255,12 @@ impl Formatter<'_> {
             parts.push(Doc::hardline());
 
             let after = self.blank_lines_after_own_line(token, &own);
+
             for _ in 0..after.min(self.style.max_blank_lines) {
                 parts.push(Doc::hardline());
             }
         }
+
         for comment in self
             .classify(token)
             .iter()
@@ -286,6 +298,7 @@ impl Formatter<'_> {
         if !self.inline_leading(close).is_nil() {
             return Doc::concat([self.tok(open), Doc::space(), self.closing(close)]);
         }
+
         if self.style.java.empty_body == EmptyBody::Split {
             return Doc::isolate(Doc::concat([
                 self.tok(open),
@@ -343,6 +356,7 @@ impl Formatter<'_> {
             };
 
             parts.push(Doc::line_suffix(Doc::concat([Doc::space(), doc])));
+
             if comment.trivia.kind == TriviaKind::LineComment {
                 parts.push(Doc::BreakParent);
             }
@@ -369,6 +383,7 @@ impl Formatter<'_> {
         if trivia.kind == TriviaKind::LineComment {
             return Doc::text(text.trim_end());
         }
+
         if !text.contains('\n') {
             return Doc::text(text);
         }

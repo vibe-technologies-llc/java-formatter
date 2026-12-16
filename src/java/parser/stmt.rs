@@ -43,17 +43,21 @@ impl Parser<'_, '_> {
 
         match self.text_at(0) {
             "{" if self.at("{") => return self.block(),
+
             ";" if self.at(";") => {
                 self.bump(&mut children);
                 return Node::new(NodeKind::EmptyStmt, children);
             }
+
             "if" if self.at("if") => return self.if_stmt(),
+
             "while" if self.at("while") => {
                 self.bump(&mut children);
                 self.paren_expr(&mut children);
                 children.push(Child::Node(self.statement()));
                 return Node::new(NodeKind::WhileStmt, children);
             }
+
             "do" if self.at("do") => {
                 self.bump(&mut children);
                 children.push(Child::Node(self.statement()));
@@ -62,22 +66,28 @@ impl Parser<'_, '_> {
                 self.expect(";", &mut children);
                 return Node::new(NodeKind::DoStmt, children);
             }
+
             "for" if self.at("for") => return self.for_stmt(),
             "try" if self.at("try") => return self.try_stmt(),
+
             "switch" if self.at("switch") => {
                 self.bump(&mut children);
                 self.paren_expr(&mut children);
                 children.push(Child::Node(self.switch_body()));
                 return Node::new(NodeKind::SwitchStmt, children);
             }
+
             "return" if self.at("return") => {
                 self.bump(&mut children);
+
                 if !self.at(";") {
                     children.push(Child::Node(self.expr()));
                 }
+
                 self.expect(";", &mut children);
                 return Node::new(NodeKind::ReturnStmt, children);
             }
+
             "break" | "continue" if self.at("break") || self.at("continue") => {
                 let kind = if self.at("break") {
                     NodeKind::BreakStmt
@@ -86,33 +96,41 @@ impl Parser<'_, '_> {
                 };
 
                 self.bump(&mut children);
+
                 if self.at_ident() {
                     self.bump(&mut children);
                 }
+
                 self.expect(";", &mut children);
                 return Node::new(kind, children);
             }
+
             "throw" if self.at("throw") => {
                 self.bump(&mut children);
                 children.push(Child::Node(self.expr()));
                 self.expect(";", &mut children);
                 return Node::new(NodeKind::ThrowStmt, children);
             }
+
             "synchronized" if self.at("synchronized") && self.nth(1, "(") => {
                 self.bump(&mut children);
                 self.paren_expr(&mut children);
                 children.push(Child::Node(self.block()));
                 return Node::new(NodeKind::SyncStmt, children);
             }
+
             "assert" if self.at("assert") => {
                 self.bump(&mut children);
                 children.push(Child::Node(self.expr()));
+
                 if self.eat(":", &mut children) {
                     children.push(Child::Node(self.expr()));
                 }
+
                 self.expect(";", &mut children);
                 return Node::new(NodeKind::AssertStmt, children);
             }
+
             _ => {}
         }
 
@@ -142,6 +160,7 @@ impl Parser<'_, '_> {
 
                 return Node::new(NodeKind::LocalClass, vec![Child::Node(decl)]);
             }
+
             self.restrict_modifiers(&modifiers, LOCAL_VAR_MODIFIERS, LOCAL_VAR_MODIFIER);
             return self.local_var(modifiers, true);
         }
@@ -189,6 +208,7 @@ impl Parser<'_, '_> {
 
         children.push(Child::Node(self.expect_type()));
         self.declarators(&mut children);
+
         if terminated {
             self.expect(";", &mut children);
         }
@@ -211,6 +231,7 @@ impl Parser<'_, '_> {
         self.bump(&mut children);
         self.paren_expr(&mut children);
         children.push(Child::Node(self.statement()));
+
         if self.eat("else", &mut children) {
             children.push(Child::Node(self.statement()));
         }
@@ -256,19 +277,25 @@ impl Parser<'_, '_> {
             } else {
                 self.expr_list(&mut init);
             }
+
             children.push(Child::Node(Node::new(NodeKind::ForInit, init)));
         }
+
         self.expect(";", &mut children);
+
         if !self.at(";") {
             children.push(Child::Node(self.expr()));
         }
+
         self.expect(";", &mut children);
+
         if !self.at(")") {
             let mut update = Vec::new();
 
             self.expr_list(&mut update);
             children.push(Child::Node(Node::new(NodeKind::ForUpdate, update)));
         }
+
         self.expect(")", &mut children);
         children.push(Child::Node(self.statement()));
         Node::new(NodeKind::ForStmt, children)
@@ -277,6 +304,7 @@ impl Parser<'_, '_> {
     fn expr_list(&mut self, children: &mut Children) {
         loop {
             children.push(Child::Node(self.expr()));
+
             if !self.ok() || !self.eat(",", children) {
                 break;
             }
@@ -292,15 +320,19 @@ impl Parser<'_, '_> {
             let mut resources = Vec::new();
 
             self.bump(&mut resources);
+
             while self.ok() && !self.at(")") && !self.at_eof() {
                 let before = self.pos;
 
                 resources.push(Child::Node(self.resource()));
+
                 if !self.eat(";", &mut resources) {
                     break;
                 }
+
                 self.progress_guard(before, "a resource");
             }
+
             self.expect(")", &mut resources);
             children.push(Child::Node(Node::new(NodeKind::Resources, resources)));
         }
@@ -318,10 +350,12 @@ impl Parser<'_, '_> {
 
             loop {
                 types.push(Child::Node(self.expect_type()));
+
                 if !self.ok() || !self.eat("|", &mut types) {
                     break;
                 }
             }
+
             catch.push(Child::Node(Node::new(NodeKind::CatchType, types)));
             self.expect_ident(&mut catch);
             self.expect(")", &mut catch);
@@ -368,12 +402,14 @@ impl Parser<'_, '_> {
         let mut children = Vec::new();
 
         self.expect("{", &mut children);
+
         while self.ok() && !self.at("}") && !self.at_eof() {
             let before = self.pos;
 
             children.push(Child::Node(self.switch_entry()));
             self.progress_guard(before, "a switch label");
         }
+
         self.expect("}", &mut children);
         Node::new(NodeKind::SwitchBody, children)
     }
@@ -401,12 +437,14 @@ impl Parser<'_, '_> {
                 self.expect(";", &mut stmt);
                 children.push(Child::Node(Node::new(NodeKind::ExprStmt, stmt)));
             }
+
             return Node::new(NodeKind::SwitchRule, children);
         }
 
         while self.ok() && self.at_switch_label() {
             children.push(Child::Node(self.switch_label()));
         }
+
         while self.ok() && !self.at("}") && !self.at_switch_label() && !self.at_eof() {
             self.item_or_error(&mut children, "a statement", Self::statement);
         }
@@ -427,10 +465,12 @@ impl Parser<'_, '_> {
                 } else {
                     children.push(Child::Node(self.case_item()));
                 }
+
                 if !self.ok() || !self.eat(",", &mut children) {
                     break;
                 }
             }
+
             if self.at_contextual("when") {
                 let mut guard = Vec::new();
 
@@ -438,8 +478,10 @@ impl Parser<'_, '_> {
                 guard.push(Child::Node(self.expr()));
                 children.push(Child::Node(Node::new(NodeKind::Guard, guard)));
             }
+
             self.no_lambda = saved;
         }
+
         if !self.eat("->", &mut children) {
             self.expect(":", &mut children);
         }

@@ -16,10 +16,13 @@ impl std::fmt::Display for UnsafeReason {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::OutputDoesNotParse => f.write_str("the formatted output no longer parses"),
+
             Self::TokensChanged { line } => {
                 write!(f, "the formatted output changes the code near line {line}")
             }
+
             Self::CommentsChanged => f.write_str("the formatted output changes a comment"),
+
             Self::ImportResolutionChanged { name } => {
                 write!(f, "the formatted imports change what `{name}` refers to")
             }

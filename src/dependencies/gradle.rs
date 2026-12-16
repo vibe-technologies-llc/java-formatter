@@ -128,6 +128,7 @@ pub fn catalog(text: &str) -> Option<Catalog> {
             }
         }
     }
+
     if let Some(bundles) = document.get("bundles").and_then(Item::as_table_like) {
         for (name, item) in bundles.iter() {
             let members = item.as_array().map_or_default(|array| {
@@ -166,6 +167,7 @@ fn library(item: &Item, versions: &BTreeMap<String, String>) -> Option<Dependenc
             let (group, artifact) = module.split_once(':')?;
             (group.to_owned(), artifact.to_owned())
         }
+
         None => (
             table.get("group")?.as_str()?.to_owned(),
             table.get("name")?.as_str()?.to_owned(),
@@ -244,12 +246,14 @@ fn script_dependencies(
                     found.push(dependency);
                 }
             }
+
             TokenKind::Identifier
                 if OPAQUE_CALLS.contains(&text(index)) && text(index + 1) == "("
                     || text(index) == PROJECT_ACCESSORS && text(index + 1) == "." =>
             {
                 declared.opaque = true;
             }
+
             TokenKind::Identifier
                 if text(index) == "group" && matches!(text(index + 1), ":" | "=") =>
             {
@@ -263,6 +267,7 @@ fn script_dependencies(
                     found.push(Dependency::new(group, name, value("version")));
                 }
             }
+
             TokenKind::Identifier
                 if catalogs.contains_key(text(index))
                     && text(index - usize::from(index > 0)) != "." =>
@@ -288,6 +293,7 @@ fn script_dependencies(
                     );
                 found.extend(resolved);
             }
+
             _ => {}
         }
     }

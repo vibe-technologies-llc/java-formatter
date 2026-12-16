@@ -134,6 +134,7 @@ pub fn run(
                 Outcome::JavacSkipped => "javac-skipped".to_owned(),
                 Outcome::JavacIdentical => "javac-identical".to_owned(),
                 Outcome::JavacCompiles => "javac-compiles".to_owned(),
+
                 Outcome::Failed { code, output } => {
                     failures += 1;
                     save(out, name, code, file.path, output.as_deref())?;
@@ -181,11 +182,13 @@ fn collect(dirs: &[PathBuf]) -> Result<Vec<(PathBuf, FileKind)>, Error> {
             if !entry.file_type().is_file() {
                 continue;
             }
+
             if let Some(kind) = FileKind::detect(entry.path()) {
                 files.push((entry.into_path(), kind));
             }
         }
     }
+
     files.sort_by(|left, right| left.0.cmp(&right.0));
     Ok(files)
 }
@@ -218,6 +221,7 @@ fn sweep<'f>(
                         let (outcome, staged) = stage(work, path, formatted);
                         (swept(outcome), staged)
                     }
+
                     _ => (swept(checked.outcome.clone()), None),
                 }
             })
@@ -292,6 +296,7 @@ fn check(path: &Path, kind: FileKind, profile: &Profile, context: &Context<'_>) 
     };
     let once = match format_file_with(kind, &source, style, path, context) {
         Ok(once) => once,
+
         Err(error) => {
             let code = error.code();
             let outcome = if REJECTED_INPUT.contains(&code) {
@@ -319,6 +324,7 @@ fn check(path: &Path, kind: FileKind, profile: &Profile, context: &Context<'_>) 
                 by_overrides,
             }
         }
+
         Ok(_) => failed(Outcome::Failed {
             code: "not-idempotent".to_owned(),
             output: Some(once),
@@ -350,6 +356,7 @@ fn save(
     let input = dir.join(&flat);
 
     fs::copy(path, &input).map_err(|source| Error::io(&input, source))?;
+
     if let Some(output) = output {
         let first = dir.join(format!("{flat}.formatted"));
 

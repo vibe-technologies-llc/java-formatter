@@ -131,6 +131,7 @@ impl<'r> Resolver<'r> {
         if let Some(cached) = self.remote.get(&key) {
             return cached.clone();
         }
+
         self.remote.insert(key.clone(), None);
 
         let model = self
@@ -150,6 +151,7 @@ impl<'r> Resolver<'r> {
         if let Some(cached) = self.local.get(&path) {
             return cached.clone();
         }
+
         self.local.insert(path.clone(), None);
 
         let raw = read_raw(&path)?;
@@ -206,11 +208,13 @@ impl<'r> Resolver<'r> {
             .map_or_default(|parent| parent.properties.clone());
 
         properties.extend(raw.properties.iter().cloned());
+
         for prefix in ["project.", "pom.", ""] {
             properties.insert(format!("{prefix}groupId"), group.clone());
             properties.insert(format!("{prefix}artifactId"), raw.artifact.clone());
             properties.insert(format!("{prefix}version"), version.clone());
         }
+
         if let Some(parent) = &raw.parent {
             properties.insert("project.parent.groupId".to_owned(), parent.group.clone());
             properties.insert("project.parent.version".to_owned(), parent.version.clone());
@@ -237,6 +241,7 @@ impl<'r> Resolver<'r> {
                 model.managed.insert(managed.key(), managed);
             }
         }
+
         for import in imports {
             let Some(version) = import.version.as_deref().filter(|v| version::is_exact(v)) else {
                 continue;
@@ -264,16 +269,19 @@ impl<'r> Resolver<'r> {
             dependencies.retain(|existing| existing.key() != declared.key());
             dependencies.push(declared);
         }
+
         for dependency in &mut dependencies {
             if let Some(managed) = model.managed.get(&dependency.key()) {
                 if dependency.version.is_none() {
                     dependency.version.clone_from(&managed.version);
                 }
+
                 if dependency.scope.is_none() {
                     dependency.scope.clone_from(&managed.scope);
                 }
             }
         }
+
         model.dependencies = dependencies;
         Some(model)
     }
@@ -436,9 +444,11 @@ pub fn closure(
             jars.complete = false;
             continue;
         }
+
         if direct && scope == SYSTEM_SCOPE {
             jars.complete = false;
         }
+
         if (!direct && dependency.optional)
             || !scopes.contains(&scope)
             || dependency.is_import()
@@ -490,6 +500,7 @@ pub fn closure(
                     queue.push_back((transitive.clone(), false));
                 }
             }
+
             None => jars.complete = false,
         }
     }
@@ -546,6 +557,7 @@ pub mod tests {
             "1",
             "<project><groupId>org.bom</groupId><artifactId>bom</artifactId><version>1</version><packaging>pom</packaging><dependencyManagement><dependencies><dependency><groupId>org.api</groupId><artifactId>api</artifactId><version>5</version></dependency></dependencies></dependencyManagement></project>",
         );
+
         for (group, artifact, version, pom) in [
             (
                 "org.lib",
@@ -588,6 +600,7 @@ pub mod tests {
 
             fs::write(jar, b"").unwrap();
         }
+
         fs::write(
             project.join("pom.xml"),
             "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><parent><groupId>org.corp</groupId><artifactId>corp-parent</artifactId><version>3</version></parent><artifactId>app</artifactId><dependencyManagement><dependencies><dependency><groupId>org.bom</groupId><artifactId>bom</artifactId><version>1</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement><dependencies><dependency><groupId>org.lib</groupId><artifactId>lib</artifactId><version>${lib.version}</version></dependency><dependency><groupId>org.test</groupId><artifactId>junit</artifactId><scope>test</scope></dependency><dependency><groupId>org.sys</groupId><artifactId>sys</artifactId><version>1</version><scope>system</scope></dependency></dependencies></project>",

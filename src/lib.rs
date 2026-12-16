@@ -40,6 +40,7 @@ impl FileKind {
         if name == "gradle.properties" {
             return Some(Self::GradleProperties);
         }
+
         if name == "pom.xml" {
             return Some(Self::MavenPom);
         }
@@ -101,12 +102,15 @@ pub fn format_file_with(
 
     let formatted = match kind {
         FileKind::Java => java::format_with(&decoded.body, style, path, context)?,
+
         FileKind::GradleGroovy => {
             gradle::format_script(&decoded.body, gradle::Dialect::Groovy, style, path)?
         }
+
         FileKind::GradleKotlin => {
             gradle::format_script(&decoded.body, gradle::Dialect::Kotlin, style, path)?
         }
+
         FileKind::GradleProperties => gradle::format_properties(&decoded.body, style, path)?,
         FileKind::VersionCatalog => gradle::format_catalog(&decoded.body, style, path)?,
         FileKind::MavenPom => maven::format_pom(&decoded.body, style, path)?,

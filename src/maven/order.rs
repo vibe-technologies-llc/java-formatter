@@ -102,6 +102,7 @@ impl Split {
                     element,
                     trailing: Vec::new(),
                 }),
+
                 Node::Comment(_) if on_same_line => {
                     if let Some(last) = units.last_mut() {
                         last.trailing.append(&mut pending);
@@ -113,6 +114,7 @@ impl Split {
                         pending.push(node);
                     }
                 }
+
                 other => pending.push(other),
             }
         }
@@ -132,6 +134,7 @@ impl Split {
             out.push(Node::Element(unit.element));
             out.extend(unit.trailing);
         }
+
         out.extend(self.tail);
         out
     }
@@ -152,6 +155,7 @@ pub fn apply(document: &mut Document, style: &Style) {
     if style.maven.canonical_order {
         reorder(root, &PROJECT_ORDER);
     }
+
     walk(root, style);
 }
 
@@ -174,6 +178,7 @@ fn walk(element: &mut Element, style: &Style) {
                 _ => {}
             }
         }
+
         walk(child, style);
     }
 
@@ -199,6 +204,7 @@ fn reorder(element: &mut Element, order: &[&str]) {
                 .sort_by_key(|unit| rank(&unit.element.name, order));
             split.join()
         }
+
         Err(children) => children,
     };
 }
@@ -225,6 +231,7 @@ fn sort_dependencies(element: &mut Element, max_blank_lines: usize) {
     let children = mem::take(&mut element.children);
     let mut split = match Split::new(children) {
         Ok(split) => split,
+
         Err(children) => {
             element.children = children;
             return;
@@ -268,6 +275,7 @@ fn concatenate_trivia(mut first: Vec<Node>, second: Vec<Node>) -> Vec<Node> {
             *previous = format!("{}{indent}", "\n".repeat(newlines));
             continue;
         }
+
         first.push(node);
     }
     first

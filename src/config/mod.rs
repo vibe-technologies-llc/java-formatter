@@ -112,6 +112,7 @@ impl Resolver {
             for config in self.editor_chain(dir).iter() {
                 config.values_for(&file, &mut editor.values);
             }
+
             resolved.apply(&editor);
 
             for project in self.project_chain(dir)?.iter() {
@@ -126,6 +127,7 @@ impl Resolver {
                 resolved.apply(layer);
             }
         }
+
         resolved.apply(&self.options.env);
         resolved.apply(&self.options.cli);
         Ok(resolved)

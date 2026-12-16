@@ -111,6 +111,7 @@ fn fixtures_match_their_expected_output() {
     for relative in FIXTURES {
         let imported = match import_file(&fixture(relative)) {
             Ok(imported) => imported,
+
             Err(error) => {
                 failures.push(format!("{relative}: {error}"));
                 continue;
@@ -148,6 +149,7 @@ fn imported_toml_loads_back_with_the_same_values() {
             "{relative}"
         );
         assert!(config.overrides.is_empty(), "{relative}");
+
         for (key, value) in &imported.values {
             assert_eq!(&resolved.values[key], value, "{relative}: {key}");
         }

@@ -30,6 +30,7 @@ pub fn run(root: &Path, paths: &[PathBuf]) -> Result<(), Error> {
             !(entry.file_type().is_dir()
                 && SKIPPED_DIRS.iter().any(|dir| entry.file_name() == *dir))
         });
+
         for entry in walker {
             let entry = entry?;
 
@@ -41,6 +42,7 @@ pub fn run(root: &Path, paths: &[PathBuf]) -> Result<(), Error> {
 
             let text = fs::read_to_string(entry.path())
                 .map_err(|source| Error::io(entry.path(), source))?;
+
             for line in comment_lines(&text) {
                 eprintln!("{}:{line}: comment", entry.path().display());
                 found += 1;
@@ -71,16 +73,20 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                 line += 1;
                 index += 1;
             }
+
             '/' if next == Some('/') => {
                 lines.push(line);
+
                 while index < chars.len() && chars[index] != '\n' {
                     index += 1;
                 }
             }
+
             '/' if next == Some('*') => {
                 lines.push(line);
 
                 let mut depth = 0;
+
                 while index < chars.len() {
                     if chars[index] == '/' && chars.get(index + 1) == Some(&'*') {
                         depth += 1;
@@ -88,6 +94,7 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                     } else if chars[index] == '*' && chars.get(index + 1) == Some(&'/') {
                         depth -= 1;
                         index += 2;
+
                         if depth == 0 {
                             break;
                         }
@@ -95,23 +102,30 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                         if chars[index] == '\n' {
                             line += 1;
                         }
+
                         index += 1;
                     }
                 }
             }
+
             '"' => {
                 index += 1;
+
                 while index < chars.len() && chars[index] != '"' {
                     if chars[index] == '\\' {
                         index += 1;
                     }
+
                     if chars.get(index) == Some(&'\n') {
                         line += 1;
                     }
+
                     index += 1;
                 }
+
                 index += 1;
             }
+
             'r' if raw_string_start(&chars, index, is_ident) => {
                 index += 1;
 
@@ -121,7 +135,9 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                     hashes += 1;
                     index += 1;
                 }
+
                 index += 1;
+
                 while index < chars.len() {
                     if chars[index] == '"'
                         && (1..=hashes).all(|offset| chars.get(index + offset) == Some(&'#'))
@@ -129,18 +145,23 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                         index += 1 + hashes;
                         break;
                     }
+
                     if chars[index] == '\n' {
                         line += 1;
                     }
+
                     index += 1;
                 }
             }
+
             '\'' => {
                 if next == Some('\\') {
                     index += 2;
+
                     while index < chars.len() && chars[index] != '\'' {
                         index += 1;
                     }
+
                     index += 1;
                 } else if chars.get(index + 2) == Some(&'\'') {
                     index += 3;
@@ -148,14 +169,17 @@ pub fn comment_lines(text: &str) -> Vec<usize> {
                     index += 1;
                 }
             }
+
             _ if is_ident(ch) => {
                 while index < chars.len() && is_ident(chars[index]) {
                     if chars[index] == 'r' && raw_string_start(&chars, index, is_ident) {
                         break;
                     }
+
                     index += 1;
                 }
             }
+
             _ => index += 1,
         }
     }

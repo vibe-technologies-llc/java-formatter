@@ -151,6 +151,7 @@ impl Selection<'_, '_> {
             });
             return;
         }
+
         for child in children {
             self.visit(child);
         }
@@ -186,9 +187,11 @@ impl Selection<'_, '_> {
                 skipped.next();
                 continue;
             }
+
             if self.touches(tokens[token].start as usize, tokens[token].end as usize) {
                 return true;
             }
+
             token += 1;
         }
         false
@@ -220,16 +223,20 @@ impl Selection<'_, '_> {
                 if at_line_start && rest.starts_with('\n') {
                     cursor = source.len() - rest.len() + 1;
                 }
+
                 continue;
             }
+
             if edit.blank_before {
                 out.truncate(out.trim_end_matches(JAVA_WHITESPACE).len());
+
                 if !out.is_empty() {
                     out.push_str("\n\n");
                 }
             } else if !at_line_start {
                 out.push('\n');
             }
+
             out.push_str(&text);
 
             let rest = &source[cursor..];
@@ -250,6 +257,7 @@ impl Selection<'_, '_> {
                 cursor = next;
             }
         }
+
         out.push_str(&source[cursor..]);
         out
     }
@@ -319,6 +327,7 @@ fn collect_openable<'n>(
                 push(out, members, inner, Part::Declaration);
             }
         }
+
         NodeKind::MethodDecl
         | NodeKind::ConstructorDecl
         | NodeKind::CompactConstructor
@@ -332,42 +341,53 @@ fn collect_openable<'n>(
                 push(out, block.nodes(), inner, Part::Statement);
             }
         }
+
         NodeKind::Block => push(out, node.nodes(), inner, Part::Statement),
+
         NodeKind::IfStmt => {
             let mut after_else = false;
 
             for child in &node.children {
                 match child {
                     Child::Token(token) => after_else = formatter.text(*token) == "else",
+
                     Child::Node(block) if block.kind == NodeKind::Block => {
                         push(out, block.nodes(), inner, Part::Statement);
                     }
+
                     Child::Node(chained) if after_else && chained.kind == NodeKind::IfStmt => {
                         collect_openable(formatter, chained, depth, out);
                     }
+
                     Child::Node(_) => {}
                 }
             }
         }
+
         NodeKind::TryStmt => {
             for child in node.nodes() {
                 match child.kind {
                     NodeKind::Block => push(out, child.nodes(), inner, Part::Statement),
+
                     NodeKind::CatchClause | NodeKind::FinallyClause => {
                         for block in child.children_of(NodeKind::Block) {
                             push(out, block.nodes(), inner, Part::Statement);
                         }
                     }
+
                     _ => {}
                 }
             }
         }
+
         NodeKind::LocalClass => {
             for declaration in node.nodes() {
                 collect_openable(formatter, declaration, depth, out);
             }
         }
+
         NodeKind::LabeledStmt => push(out, node.nodes(), depth, Part::Statement),
+
         NodeKind::SwitchStmt => {
             let entries = depth + usize::from(formatter.style.java.indent_switch_cases);
 
@@ -375,6 +395,7 @@ fn collect_openable<'n>(
                 push(out, body.nodes(), entries, Part::SwitchEntry);
             }
         }
+
         _ => {}
     }
 }

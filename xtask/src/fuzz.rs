@@ -102,6 +102,7 @@ fn copy_tree(
     if !source_dir.is_dir() {
         return Ok(());
     }
+
     for entry in WalkDir::new(source_dir) {
         let entry = entry?;
 

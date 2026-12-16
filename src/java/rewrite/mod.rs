@@ -24,13 +24,16 @@ pub fn off_regions(lexed: &Lexed<'_>) -> Vec<(u32, u32)> {
             None if OFF_MARKERS.iter().any(|marker| text.contains(marker)) => {
                 open = Some(trivia.start);
             }
+
             Some(start) if ON_MARKERS.iter().any(|marker| text.contains(marker)) => {
                 regions.push((start, trivia.end));
                 open = None;
             }
+
             _ => {}
         }
     }
+
     if let Some(start) = open {
         regions.push((start, u32::MAX));
     }

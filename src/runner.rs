@@ -62,6 +62,7 @@ pub fn run(cli: &Cli) -> i32 {
 
     match execute(cli, &mut out, &mut err) {
         Ok(code) => code,
+
         Err(error) => {
             report_error(&mut err, cli.message_format, &error);
             2
@@ -112,6 +113,7 @@ fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) ->
     if cli.stdin {
         return stdin(cli, &resolver, mode, explicit.as_ref(), out);
     }
+
     if explicit.is_some() && (cli.paths.len() != 1 || cli.paths[0].is_dir()) {
         return Err(Error::LinesNeedOneFile {
             paths: cli.paths.clone(),
@@ -153,6 +155,7 @@ fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) ->
     for (path, outcome) in outcomes {
         match outcome {
             Ok(Change::Unchanged) => report_status(out, cli, &path, "unchanged")?,
+
             Ok(Change::Changed {
                 original,
                 formatted,
@@ -164,6 +167,7 @@ fn execute(cli: &Cli, out: &mut AutoStream<io::Stdout>, err: &mut impl Write) ->
                     Mode::Write => report_status(out, cli, &path, "reformatted")?,
                 }
             }
+
             Err(error) => {
                 summary.errors += 1;
                 report_error(err, cli.message_format, &error);
@@ -193,6 +197,7 @@ fn options(cli: &Cli) -> Result<Options> {
     if let Some(preset) = &cli.preset {
         layer.set("preset", preset)?;
     }
+
     for argument in &cli.settings {
         let (key, value) = argument
             .split_once('=')
@@ -264,6 +269,7 @@ fn stdin(
         Some(pool) if wildcards => {
             pool.install(|| build_packages(BTreeSet::from([&key]), &libraries))
         }
+
         _ => HashMap::new(),
     };
 
@@ -294,6 +300,7 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
             if FileKind::detect(path).is_none() {
                 return Err(Error::UnsupportedFile { path: path.clone() });
             }
+
             explicit.push(path.clone());
         } else if path.is_dir() {
             roots.push(path.clone());
@@ -314,9 +321,11 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
         for root in rest {
             builder.add(root);
         }
+
         if !no_ignore {
             builder.add_custom_ignore_filename(IGNORE_FILE);
         }
+
         builder
             .git_ignore(!no_ignore)
             .git_global(!no_ignore)
@@ -328,10 +337,12 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
                 match entry {
                     Ok(entry) => {
                         let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
+
                         if is_file && FileKind::detect(entry.path()).is_some() {
                             found.lock().push(entry.into_path());
                         }
                     }
+
                     Err(error) => {
                         failure.lock().get_or_insert(error);
                     }
@@ -340,6 +351,7 @@ pub fn collect(paths: &[PathBuf], no_ignore: bool) -> Result<Vec<PathBuf>> {
             })
         });
     }
+
     if let Some(error) = failure.into_inner() {
         return Err(error.into());
     }
@@ -367,6 +379,7 @@ fn process(path: &Path, resolver: &Resolver, mode: Mode, context: &Context<'_>) 
     if formatted == original {
         return Ok(Change::Unchanged);
     }
+
     if mode == Mode::Write {
         write_atomically(path, &formatted)?;
     }
@@ -401,6 +414,7 @@ fn report_status(out: &mut impl Write, cli: &Cli, path: &Path, status: &str) -> 
         writeln!(out, "{line}").map_err(Error::Stdout)?;
         return Ok(());
     }
+
     if cli.quiet || status == "unchanged" {
         return Ok(());
     }

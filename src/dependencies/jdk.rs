@@ -71,6 +71,7 @@ impl Jdk {
                     .or_default()
                     .insert(class.to_owned(), Access::Public);
             }
+
             classes.insert(
                 binary_name(package, class),
                 ClassSource::Entry(name.to_string()),
@@ -117,6 +118,7 @@ impl Jdk {
     pub fn class_info(&self, binary: &str) -> Option<ClassInfo> {
         match self.classes.get(binary)? {
             ClassSource::Bytes(bytes) => classfile::class_info(bytes),
+
             ClassSource::Entry(entry) => {
                 let bytes = read_member(self.archive.lock().as_mut()?, entry)?;
 
@@ -233,6 +235,7 @@ pub mod tests {
                 .unwrap();
             writer.write_all(bytes).unwrap();
         }
+
         writer.finish().unwrap();
         home
     }

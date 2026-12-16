@@ -81,6 +81,7 @@ impl Library {
         if dir.join(POM).is_file() {
             take(maven::project_jars(&mut resolver, &dir.join(POM)));
         }
+
         if gradle::is_project(dir) {
             let declared = gradle::dependencies(dir);
             let mut managed = BTreeMap::new();
@@ -91,10 +92,12 @@ impl Library {
                     complete: false,
                 });
             }
+
             for bom in &declared.dependencies {
                 let Some(version) = bom.version.as_deref().filter(|v| version::is_exact(v)) else {
                     continue;
                 };
+
                 if let Some(model) = resolver.remote_model(&bom.group, &bom.artifact, version)
                     && model.packaging == "pom"
                 {
@@ -103,6 +106,7 @@ impl Library {
                     }
                 }
             }
+
             take(maven::closure(
                 &mut resolver,
                 &declared.dependencies,
@@ -156,6 +160,7 @@ impl Library {
                     packages.entry(package).or_default().push(class.to_owned());
                 }
             }
+
             for classes in packages.values_mut() {
                 classes.sort();
             }
@@ -365,6 +370,7 @@ pub(crate) mod tests {
                 .unwrap();
             writer.write_all(bytes).unwrap();
         }
+
         writer.finish().unwrap();
     }
 

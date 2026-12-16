@@ -88,14 +88,17 @@ impl ConfigFile {
                         .as_bool()
                         .ok_or_else(|| invalid(&origin, "root", &Kind::Bool, &render(item)))?;
                 }
+
                 "overrides" => {
                     let tables = item
                         .as_array_of_tables()
                         .ok_or_else(|| invalid(&origin, "overrides", &Kind::List, &render(item)))?;
+
                     for (index, table) in tables.iter().enumerate() {
                         overrides.push(parse_override(&origin, index, table)?);
                     }
                 }
+
                 _ => read_entry(&mut base, "", key, item)?,
             }
         }
@@ -189,6 +192,7 @@ fn read_entry(layer: &mut Layer, section: &str, key: &str, item: &Item) -> Resul
         for (inner, value) in table.iter() {
             read_entry(layer, key, inner, value)?;
         }
+
         return Ok(());
     }
 
@@ -282,8 +286,10 @@ pub fn env_layer(lookup: impl Fn(&str) -> Option<String>) -> Result<Layer> {
     if let Some(name) = lookup("JAVA_FORMATTER_PRESET") {
         layer.preset = Some(parse_preset("JAVA_FORMATTER_PRESET", &name)?);
     }
+
     for setting in SETTINGS {
         let var = env_var(setting.key);
+
         if let Some(raw) = lookup(&var) {
             let value = setting
                 .kind
@@ -319,11 +325,13 @@ impl Resolved {
     pub fn apply(&mut self, layer: &Layer) {
         if let Some(preset) = layer.preset {
             let origin = format!("preset {} ({})", preset.name(), layer.origin);
+
             for (key, value) in preset.values() {
                 self.values.insert(key, value);
                 self.origins.insert(key, origin.clone());
             }
         }
+
         for (key, value) in &layer.values {
             self.values.insert(key, value.clone());
             self.origins.insert(key, layer.origin.clone());

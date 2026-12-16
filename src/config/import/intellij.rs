@@ -42,14 +42,17 @@ pub(super) fn import(reader: &Reader<'_>, scheme: &Element) -> Result<Imported> 
     for option in options(scheme) {
         push(reader, &mut mapping, option, true)?;
     }
+
     for child in elements(scheme) {
         match child.name.as_str() {
             "option" => {}
+
             "JavaCodeStyleSettings" => {
                 for option in options(child) {
                     push(reader, &mut mapping, option, false)?;
                 }
             }
+
             "codeStyleSettings" => language_section(reader, &mut mapping, child)?,
             other => mapping.skip_section(child, format!("<{other}>"), Reason::OtherSection),
         }
@@ -108,11 +111,13 @@ fn language_section<'a>(
     for child in elements(section) {
         match child.name.as_str() {
             "option" => push(reader, mapping, child, false)?,
+
             "indentOptions" => {
                 for option in options(child) {
                     push(reader, mapping, option, false)?;
                 }
             }
+
             other => mapping.skip_section(child, format!("<{other}>"), Reason::NoSetting),
         }
     }
@@ -342,9 +347,11 @@ fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
         mapping.int("CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND", CLASS_COUNT_ON_DEMAND);
 
     mapping.put_int("java.wildcard-threshold", threshold, entry);
+
     if let Some(entry) = mapping.take("NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND") {
         mapping.skip(entry, Reason::StaticImportOnDemand);
     }
+
     if let Some(entry) = mapping.take("PACKAGES_TO_USE_IMPORT_ON_DEMAND")
         && entry.shown() != Shown::Entries(0)
     {
@@ -369,6 +376,7 @@ fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
     for item in elements(table) {
         match item.name.as_str() {
             "emptyLine" => layout.push(String::new()),
+
             "package" => {
                 let package = reader.attribute(item, "name")?.unwrap_or_default();
 
@@ -376,10 +384,12 @@ fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
                     modules.push(item);
                     continue;
                 }
+
                 if !reader.flag(item, "withSubpackages")? {
                     mapping.skip(entry, Reason::WithoutSubpackages { package });
                     return Ok(());
                 }
+
                 if !package.is_empty() && !package.split('.').all(is_identifier) {
                     mapping.skip(entry, Reason::NotAPackage { name: package });
                     return Ok(());
@@ -397,6 +407,7 @@ fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
                     pattern
                 });
             }
+
             other => {
                 mapping.skip(
                     entry,
@@ -416,6 +427,7 @@ fn map_imports(reader: &Reader<'_>, mapping: &mut Mapping<'_>) -> Result<()> {
             Reason::ModuleImports,
         );
     }
+
     mapping.set("java.import-layout", Value::List(layout));
     Ok(())
 }

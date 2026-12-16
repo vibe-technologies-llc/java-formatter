@@ -201,6 +201,7 @@ impl Lexer<'_> {
                 start: offset(start),
                 end: offset(self.pos),
             });
+
             if kind == TokenKind::Eof {
                 break;
             }
@@ -225,12 +226,14 @@ impl Lexer<'_> {
                     }
                     TriviaKind::Whitespace
                 }
+
                 (b'/', b'/') => {
                     while self.pos < self.bytes.len() && self.peek(0) != b'\n' {
                         self.pos += 1;
                     }
                     TriviaKind::LineComment
                 }
+
                 (b'/', b'*') => {
                     if let Some(end) = self.rest()[2..].find("*/") {
                         self.pos += end + 4;
@@ -240,6 +243,7 @@ impl Lexer<'_> {
                     }
                     TriviaKind::BlockComment
                 }
+
                 _ => return,
             };
 
@@ -261,17 +265,21 @@ impl Lexer<'_> {
                 self.quoted(b'"', TokenKind::StringLit)
             };
         }
+
         if first == b'\'' {
             return self.quoted(b'\'', TokenKind::CharLit);
         }
+
         if first.is_ascii_digit() || (first == b'.' && self.peek(1).is_ascii_digit()) {
             return self.number();
         }
+
         if let Some(ch) = self.rest().chars().next()
             && (is_ident_start(ch) || self.rest().starts_with("\\u"))
         {
             return self.identifier();
         }
+
         for operator in OPERATORS {
             if self.rest().starts_with(operator) {
                 self.pos += operator.len();
@@ -291,6 +299,7 @@ impl Lexer<'_> {
         loop {
             if self.rest().starts_with("\\u") {
                 self.pos += 2;
+
                 while self.peek(0) == b'u' {
                     self.pos += 1;
                 }
@@ -321,18 +330,22 @@ impl Lexer<'_> {
         let start = self.pos;
 
         self.pos += 1;
+
         loop {
             match self.peek(0) {
                 0 if self.pos >= self.bytes.len() => break,
                 b'\n' => break,
                 b'\\' => self.skip_escape(),
+
                 byte if byte == quote => {
                     self.pos += 1;
                     return kind;
                 }
+
                 _ => self.pos += 1,
             }
         }
+
         self.pos = self.pos.min(self.bytes.len());
         self.unterminated.get_or_insert(offset(start));
         TokenKind::Unknown
@@ -353,17 +366,22 @@ impl Lexer<'_> {
                 self.unterminated.get_or_insert(offset(start));
                 return TokenKind::Unknown;
             }
+
             if self.peek(0) == b'\\' {
                 self.skip_escape();
                 continue;
             }
+
             if self.rest().starts_with("\"\"\"") {
                 self.pos += 3;
+
                 while self.peek(0) == b'"' {
                     self.pos += 1;
                 }
+
                 return TokenKind::TextBlock;
             }
+
             self.pos += self.rest().chars().next().map_or(1, char::len_utf8);
         }
     }
@@ -375,11 +393,13 @@ impl Lexer<'_> {
         if hex {
             self.pos += 2;
             self.digits(true);
+
             if self.peek(0) == b'.' {
                 float = true;
                 self.pos += 1;
                 self.digits(true);
             }
+
             if matches!(self.peek(0), b'p' | b'P') {
                 float = true;
                 self.exponent();
@@ -389,11 +409,13 @@ impl Lexer<'_> {
             self.digits(false);
         } else {
             self.digits(false);
+
             if self.peek(0) == b'.' && self.fraction_follows() {
                 float = true;
                 self.pos += 1;
                 self.digits(false);
             }
+
             if matches!(self.peek(0), b'e' | b'E') {
                 float = true;
                 self.exponent();
@@ -405,10 +427,12 @@ impl Lexer<'_> {
                 self.pos += 1;
                 TokenKind::IntLit
             }
+
             b'f' | b'F' | b'd' | b'D' if !hex || float => {
                 self.pos += 1;
                 TokenKind::FloatLit
             }
+
             _ if float => TokenKind::FloatLit,
             _ => TokenKind::IntLit,
         }
@@ -425,9 +449,11 @@ impl Lexer<'_> {
 
     fn exponent(&mut self) {
         self.pos += 1;
+
         if matches!(self.peek(0), b'+' | b'-') {
             self.pos += 1;
         }
+
         self.digits(false);
     }
 
@@ -571,6 +597,7 @@ mod tests {
             for trivia in lexed.leading_trivia(index) {
                 rebuilt.push_str(lexed.trivia_text(trivia));
             }
+
             rebuilt.push_str(lexed.text(index));
         }
 

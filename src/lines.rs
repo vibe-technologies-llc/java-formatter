@@ -25,6 +25,7 @@ impl LineRange {
         if start == 0 || end == 0 {
             return Err(LineRangeError::Zero);
         }
+
         if end < start {
             return Err(LineRangeError::Reversed { start, end });
         }
@@ -83,6 +84,7 @@ impl LineSet {
                 Some(last) if range.start <= last.end.saturating_add(1) => {
                     last.end = last.end.max(range.end);
                 }
+
                 _ => ranges.push(range),
             }
         }

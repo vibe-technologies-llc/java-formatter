@@ -85,6 +85,7 @@ pub fn canonical(text: &str) -> Option<Vec<Piece>> {
                         pieces.push(Piece::Word(tag.to_owned()));
                         pieces.push(Piece::Word(rest.to_owned()));
                     }
+
                     None => pieces.push(Piece::Word(word.to_owned())),
                 }
             }
@@ -123,10 +124,12 @@ pub fn layout(text: &str, one_line: bool, align_tags: bool) -> Option<DocComment
         .collect();
 
     align(&mut tags, align_tags);
+
     for (index, (_, tag_parts)) in tags.into_iter().enumerate() {
         if index == 0 && !blocks.is_empty() {
             blocks.push(Block::Blank);
         }
+
         push_parts(&mut blocks, tag_parts, TAG_HANG);
     }
     Some(DocComment { blocks, one_line })
@@ -180,6 +183,7 @@ impl Scanner {
                     marked = true;
                 }
             }
+
             index += 1;
         }
         inside || marked || self.code > 0 || self.html > 0
@@ -238,12 +242,14 @@ fn words(content: &str) -> Vec<String> {
             depth = 1;
             continue;
         }
+
         if depth > 0 {
             match ch {
                 '{' => depth += 1,
                 '}' => depth -= 1,
                 _ => {}
             }
+
             current.push(ch);
         } else if ch.is_ascii_whitespace() {
             if !current.is_empty() {
@@ -252,8 +258,10 @@ fn words(content: &str) -> Vec<String> {
         } else {
             current.push(ch);
         }
+
         rest = &rest[ch.len_utf8()..];
     }
+
     if !current.is_empty() {
         words.push(current);
     }
@@ -344,10 +352,12 @@ fn parts(items: &[Item<'_>]) -> Vec<Part> {
     for item in items {
         match item {
             Item::Prose(content) => run.extend(words(content)),
+
             Item::Blank => {
                 flush(&mut parts, &mut run, &mut blank);
                 blank = true;
             }
+
             Item::Verbatim(content) => {
                 flush(&mut parts, &mut run, &mut blank);
                 parts.push(Part::Verbatim {
@@ -357,6 +367,7 @@ fn parts(items: &[Item<'_>]) -> Vec<Part> {
             }
         }
     }
+
     flush(&mut parts, &mut run, &mut blank);
     parts
 }
@@ -373,9 +384,11 @@ fn flush(parts: &mut Vec<Part>, run: &mut Vec<String>, blank: &mut bool) {
             Some(paragraph) if unit.glued || !starts_paragraph(&unit.text) => {
                 paragraph.push(unit);
             }
+
             _ => paragraphs.push(vec![unit]),
         }
     }
+
     for mut units in paragraphs {
         attach_paragraph_tag(&mut units);
         parts.push(Part::Paragraph {
@@ -412,6 +425,7 @@ fn glue(words: Vec<String>) -> Vec<Unit> {
         if continues {
             parens = parens.saturating_add_signed(balance(&text));
         }
+
         reference = opens_inline_tag(&text);
         units.push(Unit { text, glued });
     }
@@ -447,6 +461,7 @@ fn align(tags: &mut [(Option<usize>, Vec<Part>)], align_tags: bool) {
     for part in tags.iter_mut().filter_map(|(_, parts)| parts.first_mut()) {
         lead_from_units(part);
     }
+
     if !align_tags {
         return;
     }
@@ -461,8 +476,10 @@ fn align(tags: &mut [(Option<usize>, Vec<Part>)], align_tags: bool) {
             while end < tags.len() && tags[end].0 == group {
                 end += 1;
             }
+
             pad_leads(&mut tags[start..end]);
         }
+
         start = end;
     }
 }
@@ -503,11 +520,13 @@ fn lead_from_units(part: &mut Part) {
     let named = tag_name(&tag.text).is_some_and(|name| NAMED_TAGS.contains(&name));
 
     *lead = tag.text;
+
     if named && let Some(name) = rest.next() {
         let mut parens = balance(&name.text);
 
         lead.push(' ');
         lead.push_str(&name.text);
+
         while parens > 0
             && let Some(next) = rest.next()
         {
@@ -516,6 +535,7 @@ fn lead_from_units(part: &mut Part) {
             lead.push_str(&next.text);
         }
     }
+
     *units = rest.collect();
 }
 
@@ -530,6 +550,7 @@ fn push_parts(blocks: &mut Vec<Block>, parts: Vec<Part>, hang: usize) {
         {
             blocks.push(Block::Blank);
         }
+
         previous_paragraph = Some(paragraph);
 
         match part {

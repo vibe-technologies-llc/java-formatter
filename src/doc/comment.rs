@@ -71,6 +71,7 @@ impl DocComment {
                 ),
             }
         }
+
         lines.push(CLOSE.to_owned());
         lines
     }
@@ -109,6 +110,7 @@ impl Paragraph {
                     last.text.push(' ');
                     last.text.push_str(&unit.text);
                 }
+
                 _ => chunks.push(Chunk {
                     text: unit.text.clone(),
                     forced: unit.glued,
@@ -133,6 +135,7 @@ impl Paragraph {
                     line.push(' ');
                     width += 1;
                 }
+
                 line.push_str(&chunk.text);
                 width += chunk_width;
                 filled = true;
@@ -142,6 +145,7 @@ impl Paragraph {
                 width = self.hang + chunk_width;
             }
         }
+
         lines.push(line.trim_end_matches(' ').to_owned());
         lines
     }

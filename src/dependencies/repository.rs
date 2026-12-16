@@ -94,6 +94,7 @@ impl Repositories {
             Some(classifier) if is_segment(classifier) => {
                 format!("{artifact}-{version}-{classifier}.{extension}")
             }
+
             Some(_) => return None,
             None => format!("{artifact}-{version}.{extension}"),
         };
@@ -141,6 +142,7 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, b"").unwrap();
         }
+
         fs::create_dir_all(maven.join("org/example/lib/2.0.0")).unwrap();
 
         let repositories = Repositories::new(Some(maven), Some(gradle));

@@ -23,6 +23,7 @@ pub fn annotation_class(binary_name: &str, elements: &[&str]) -> Vec<u8> {
     utf8(&mut pool, "java/lang/Object");
     pool.extend_from_slice(&[7, 0, 3]);
     utf8(&mut pool, "()I");
+
     for element in elements {
         utf8(&mut pool, element);
     }
@@ -39,6 +40,7 @@ pub fn annotation_class(binary_name: &str, elements: &[&str]) -> Vec<u8> {
             .expect("few elements")
             .to_be_bytes(),
     );
+
     for index in 0..elements.len() {
         let name = u16::try_from(6 + index).expect("few elements");
 
@@ -46,6 +48,7 @@ pub fn annotation_class(binary_name: &str, elements: &[&str]) -> Vec<u8> {
         out.extend_from_slice(&name.to_be_bytes());
         out.extend_from_slice(&[0, 5, 0, 0]);
     }
+
     out.extend_from_slice(&[0, 0]);
     out
 }
@@ -126,6 +129,7 @@ pub fn class_with_members(
     out.extend_from_slice(&attribute.to_be_bytes());
     out.extend_from_slice(&length.to_be_bytes());
     out.extend_from_slice(&count.to_be_bytes());
+
     for entry in entries {
         for value in entry {
             out.extend_from_slice(&value.to_be_bytes());
@@ -145,5 +149,6 @@ pub fn write_jar(path: &Path, classes: &[(&str, Vec<u8>)]) {
             .expect("writable");
         writer.write_all(bytes).expect("writable");
     }
+
     writer.finish().expect("writable");
 }

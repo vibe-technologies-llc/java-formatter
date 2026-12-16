@@ -50,6 +50,7 @@ impl<'a> Paragraphs<'a> {
         let current = self.place(statement, verbatim);
         let separate = match self.previous.take() {
             None => false,
+
             Some(above) => {
                 if above.kind == StatementKind::Binding {
                     self.group.extend(above.bound.iter().cloned());
@@ -95,6 +96,7 @@ impl<'a> Paragraphs<'a> {
             if let Some(name) = tokens.next() {
                 placed.bound.push(self.lexed.text(name).to_owned());
             }
+
             for init in declarator
                 .nodes()
                 .filter(|node| node.kind != NodeKind::Dims)
@@ -102,6 +104,7 @@ impl<'a> Paragraphs<'a> {
                 self.collect_reads(init, &mut placed.reads, &mut placed.receivers);
             }
         }
+
         if let [only] = declarators.as_slice()
             && only.nodes().any(|init| init.kind == NodeKind::NewObject)
         {
@@ -122,6 +125,7 @@ impl<'a> Paragraphs<'a> {
             {
                 reads.insert(self.lexed.text(token).to_owned());
             }
+
             if inner.kind == NodeKind::MethodCall
                 && let Some(Child::Node(receiver)) = inner.children.first()
                 && receiver.kind == NodeKind::Name
@@ -137,6 +141,7 @@ impl<'a> Paragraphs<'a> {
             NodeKind::LocalVar => StatementKind::Binding,
             NodeKind::LocalClass => StatementKind::Item,
             NodeKind::AssertStmt => StatementKind::Assertion,
+
             NodeKind::ExprStmt => {
                 let assertion = statement
                     .nodes()
@@ -154,6 +159,7 @@ impl<'a> Paragraphs<'a> {
                     StatementKind::Other
                 }
             }
+
             _ => StatementKind::Other,
         }
     }
@@ -179,6 +185,7 @@ impl<'a> Paragraphs<'a> {
                         _ => break,
                     }
                 }
+
                 NodeKind::FieldAccess => match current.children.first() {
                     Some(Child::Node(receiver)) => current = receiver,
                     _ => break,
@@ -200,6 +207,7 @@ fn separates(above: &Placed, below: &Placed, group: &BTreeSet<String>) -> bool {
             let combined = below.reads.intersection(group).count() >= 2;
             subject || combined
         }
+
         (left, right) => left != right,
     }
 }

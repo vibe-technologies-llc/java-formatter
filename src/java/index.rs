@@ -102,6 +102,7 @@ impl AnnotationIndex {
         for (name, declared) in other.types {
             match declared {
                 Declared::Elements(elements) => self.insert(name, elements),
+
                 Declared::Conflicting => {
                     self.types.insert(name, Declared::Conflicting);
                 }
@@ -151,6 +152,7 @@ pub fn source_root(path: &Path, source: &str) -> PathBuf {
         if root.file_name().and_then(|name| name.to_str()) != Some(segment.as_str()) {
             return directory;
         }
+
         root.pop();
     }
     if root.as_os_str().is_empty() {
@@ -204,6 +206,7 @@ pub fn declared_types(lexed: &Lexed<'_>, tree: &Node, package: &[String]) -> Vec
     for decl in tree.nodes().filter(|node| is_type_decl(node.kind)) {
         pending.push((prefix.clone(), decl));
     }
+
     while let Some((outer, decl)) = pending.pop() {
         let Some(name) = type_name(lexed, decl) else {
             continue;
@@ -217,8 +220,10 @@ pub fn declared_types(lexed: &Lexed<'_>, tree: &Node, package: &[String]) -> Vec
         for member in member_types(decl) {
             pending.push((qualified.clone(), member));
         }
+
         out.push((name, qualified));
     }
+
     out.sort();
     out
 }
@@ -235,6 +240,7 @@ fn annotation_types(
     for decl in tree.nodes().filter(|node| is_type_decl(node.kind)) {
         pending.push((prefix.clone(), decl));
     }
+
     while let Some((outer, decl)) = pending.pop() {
         let Some(name) = type_name(lexed, decl) else {
             continue;
@@ -248,6 +254,7 @@ fn annotation_types(
         if decl.kind == NodeKind::AnnotationDecl {
             out.push((qualified.clone(), element_names(lexed, decl)));
         }
+
         for member in member_types(decl) {
             pending.push((qualified.clone(), member));
         }

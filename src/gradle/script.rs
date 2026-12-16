@@ -179,12 +179,14 @@ impl Layout {
                     off = false;
                     false
                 }
+
                 Some(Toggle::Off) => {
                     let verbatim = off;
 
                     off = true;
                     verbatim
                 }
+
                 None => off,
             })
             .collect();
@@ -267,9 +269,11 @@ fn collapse_blank_lines(lines: Vec<Line>, max_blank_lines: usize) -> Vec<Line> {
         if !out.is_empty() && !after_open && !line.closes_brace() {
             out.extend((0..pending.min(max_blank_lines)).map(|_| Line::blank()));
         }
+
         pending = 0;
         out.push(line);
     }
+
     while out.last().is_some_and(|line| line.text.trim().is_empty()) {
         out.pop();
     }
@@ -360,6 +364,7 @@ impl Formatter<'_> {
             Some((old, new)) if raw.starts_with(old.as_str()) => {
                 format!("{new}{}", &raw[old.len()..]).trim_end().to_owned()
             }
+
             _ => raw.trim_end().to_owned(),
         }
     }
@@ -367,9 +372,11 @@ impl Formatter<'_> {
     fn base(&self) -> (usize, bool) {
         match self.stack.last() {
             None => (0, false),
+
             Some(open) if open.bracket == Bracket::Brace || open.hanging => {
                 (open.indent + self.style.indent_width, false)
             }
+
             Some(open) => (open.indent + self.style.continuation_width, true),
         }
     }
@@ -485,6 +492,7 @@ impl Formatter<'_> {
             if let Some(closed) = self.consume(token, opener_indent, hanging, line, previous)? {
                 opener_indent = opener_indent.min(closed);
             }
+
             shallowest = shallowest.min(self.stack.len());
         }
         Ok(shallowest)
@@ -519,8 +527,10 @@ impl Formatter<'_> {
                 });
                 None
             }
+
             TokenKind::Close(bracket) => match self.stack.pop() {
                 Some(open) if open.bracket == bracket => Some(open.indent),
+
                 _ => {
                     return Err(Error::UnbalancedDelimiter {
                         path: self.path.to_path_buf(),
@@ -545,6 +555,7 @@ impl Formatter<'_> {
 
                 text.push_str(self.gap(previous, token, original));
             }
+
             text.push_str(&self.source[token.start..token.end.min(line_end)]);
         }
         text

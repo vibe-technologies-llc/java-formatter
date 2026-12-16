@@ -80,6 +80,7 @@ impl ClassInfo {
             names.push(nested.name.as_str());
             current = &nested.outer;
         }
+
         names.push(current);
         names.reverse();
         names.join(".").replace('/', ".")
@@ -155,6 +156,7 @@ pub fn annotation_elements(bytes: &[u8]) -> Option<Vec<String>> {
     if reader.u32()? != MAGIC {
         return None;
     }
+
     reader.take(4)?;
 
     let pool = constant_pool(&mut reader)?;
@@ -163,6 +165,7 @@ pub fn annotation_elements(bytes: &[u8]) -> Option<Vec<String>> {
     if access & ACC_ANNOTATION == 0 {
         return None;
     }
+
     reader.take(4)?;
 
     let interfaces = usize::from(reader.u16()?);
@@ -178,6 +181,7 @@ pub fn annotation_elements(bytes: &[u8]) -> Option<Vec<String>> {
 
         reader.u16()?;
         reader.skip_attributes()?;
+
         if flags & ACC_ABSTRACT != 0 && flags & ACC_STATIC == 0 {
             elements.push(pool.utf8(name)?.to_owned());
         }
@@ -191,6 +195,7 @@ pub fn is_public(bytes: &[u8]) -> Option<bool> {
     if reader.u32()? != MAGIC {
         return None;
     }
+
     reader.take(4)?;
     constant_pool(&mut reader)?;
     Some(reader.u16()? & ACC_PUBLIC != 0)
@@ -202,6 +207,7 @@ pub fn class_info(bytes: &[u8]) -> Option<ClassInfo> {
     if reader.u32()? != MAGIC {
         return None;
     }
+
     reader.take(4)?;
 
     let pool = constant_pool(&mut reader)?;
@@ -218,6 +224,7 @@ pub fn class_info(bytes: &[u8]) -> Option<ClassInfo> {
     for _ in 0..reader.u16()? {
         interfaces.push(pool.class(reader.u16()?)?.to_owned());
     }
+
     reader.skip_members()?;
     reader.skip_members()?;
 
@@ -257,6 +264,7 @@ fn inner_classes(pool: &Pool, body: &[u8]) -> Option<Vec<Nested>> {
         if outer == 0 || name == 0 {
             continue;
         }
+
         nested.push(Nested {
             binary: pool.class(inner)?.to_owned(),
             outer: pool.class(outer)?.to_owned(),
@@ -286,18 +294,22 @@ fn constant_pool(reader: &mut Reader<'_>) -> Option<Pool> {
                     .map(str::to_owned);
                 0
             }
+
             TAG_CLASS => {
                 pool.classes[index] = Some(reader.u16()?);
                 0
             }
+
             8 | 16 | 19 | 20 => 2,
             15 => 3,
             3 | 4 | 9 | 10 | 11 | 12 | 17 | 18 => 4,
+
             5 | 6 => {
                 reader.take(8)?;
                 index += 2;
                 continue;
             }
+
             _ => return None,
         };
 
@@ -368,12 +380,14 @@ pub mod tests {
         out.extend_from_slice(&object.to_be_bytes());
         out.extend_from_slice(&[0, 0, 0, 0]);
         out.extend_from_slice(&u16::try_from(names.len()).unwrap().to_be_bytes());
+
         for (flags, name) in names {
             out.extend_from_slice(&flags.to_be_bytes());
             out.extend_from_slice(&name.to_be_bytes());
             out.extend_from_slice(&descriptor.to_be_bytes());
             out.extend_from_slice(&[0, 0]);
         }
+
         out.extend_from_slice(&[0, 0]);
         out
     }
@@ -421,13 +435,16 @@ pub mod tests {
         out.extend_from_slice(&this.to_be_bytes());
         out.extend_from_slice(&super_class.to_be_bytes());
         out.extend_from_slice(&u16::try_from(interfaces.len()).unwrap().to_be_bytes());
+
         for interface in interfaces {
             out.extend_from_slice(&interface.to_be_bytes());
         }
+
         out.extend_from_slice(&[0, 0, 0, 0, 0, 1]);
         out.extend_from_slice(&attribute.to_be_bytes());
         out.extend_from_slice(&u32::try_from(2 + 8 * nested.len()).unwrap().to_be_bytes());
         out.extend_from_slice(&u16::try_from(nested.len()).unwrap().to_be_bytes());
+
         for entry in nested {
             for value in entry {
                 out.extend_from_slice(&value.to_be_bytes());

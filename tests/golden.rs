@@ -41,6 +41,7 @@ fn check_suite(suite: &str) {
 
         let formatted = match format_file(kind, &source, &style, &fixture) {
             Ok(formatted) => formatted,
+
             Err(error) => {
                 failures.push(format!("{}: {error}", relative.display()));
                 continue;

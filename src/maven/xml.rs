@@ -122,6 +122,7 @@ pub fn parse(source: &str, path: &Path) -> Result<Document> {
 
         let node = match event {
             Event::Eof => break,
+
             Event::Start(start) => {
                 if stack.len() >= MAX_DEPTH {
                     return Err(Error::NestingTooDeep {
@@ -140,6 +141,7 @@ pub fn parse(source: &str, path: &Path) -> Result<Document> {
                 });
                 continue;
             }
+
             Event::End(_) => {
                 let Some(mut open) = stack.pop() else {
                     return Err(syntax(
@@ -151,6 +153,7 @@ pub fn parse(source: &str, path: &Path) -> Result<Document> {
                 open.element.span = open.start..after;
                 Node::Element(open.element)
             }
+
             Event::Empty(start) => Node::Element(
                 element(&start, true, before..after).map_err(|error| syntax(before, error))?,
             ),
@@ -192,6 +195,7 @@ fn push(children: &mut Vec<Node>, node: Node) {
         existing.push_str(addition);
         return;
     }
+
     children.push(node);
 }
 
@@ -252,6 +256,7 @@ fn declaration(raw: &str) -> String {
         if value.contains('"') {
             return raw.to_owned();
         }
+
         pairs.push(format!("{}=\"{value}\"", name.trim()));
         rest = after_value.trim_start();
     }

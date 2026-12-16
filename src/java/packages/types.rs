@@ -192,6 +192,7 @@ pub(super) fn declare(
         let mut inner = enclosing.clone();
 
         inner.push(id.clone());
+
         for member in member_types(decl) {
             pending.push((
                 member,
@@ -375,9 +376,11 @@ impl Packages {
         if id.is_object() {
             return Some(Arc::default());
         }
+
         if let Some(cached) = self.types.lock().get(id) {
             return cached.clone();
         }
+
         if stack.contains(id) || stack.len() >= MAX_SUPERTYPE_DEPTH {
             return None;
         }
@@ -400,6 +403,7 @@ impl Packages {
                 Entry::Vacant(slot) => {
                     slot.insert(member);
                 }
+
                 Entry::Occupied(mut slot) => {
                     slot.insert(MemberType::Uncertain);
                 }
@@ -424,6 +428,7 @@ impl Packages {
                     Entry::Vacant(slot) => {
                         slot.insert(member);
                     }
+
                     Entry::Occupied(mut slot) => {
                         if *slot.get() != member {
                             slot.insert(MemberType::Uncertain);
@@ -450,11 +455,13 @@ impl Packages {
 
         match (declared.next(), declared.next()) {
             (None, _) => class_data(&library.class_info(&path)?, id),
+
             (Some((Some(source), Reach::Visible)), None) if !library.has_class(&path) => {
                 let source = Arc::clone(source);
 
                 self.source_data(&source, id, stack)
             }
+
             (Some(_), _) => None,
         }
     }
@@ -523,9 +530,11 @@ impl Packages {
         let base = match scope.binding(first, &file.imports) {
             Binding::Declared => self.canonical_type(&qualify(&file.package, first), stack)?,
             Binding::Type(canonical) => self.canonical_type(&canonical, stack)?,
+
             Binding::Unbound if !rest.is_empty() => {
                 return self.canonical_type(&segments.join("."), stack);
             }
+
             Binding::Unbound | Binding::Ambiguous | Binding::Unknown => return None,
         };
 

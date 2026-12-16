@@ -105,6 +105,7 @@ impl ImportPlan {
             Some(packages) if java.wildcard_imports != WildcardImports::Preserve => {
                 rewrite_wildcards(lexed, tree, &kept, java, packages)
             }
+
             _ => kept.into_iter().cloned().collect(),
         };
         let kept: Vec<&Entry> = rewritten.iter().collect();
@@ -158,6 +159,7 @@ fn rewrite_wildcards(
             out.push((*entry).clone());
             continue;
         }
+
         for (position, import) in replacement.into_iter().enumerate() {
             out.push(Entry {
                 line: ImportLine::Added(import.name.clone()),
@@ -187,6 +189,7 @@ fn in_header_position(tree: &Node) -> bool {
                     .iter()
                     .all(|kind| *kind == NodeKind::ImportDecl)
         }
+
         _ => true,
     }
 }
@@ -249,9 +252,11 @@ fn trailing_comments_end(lexed: &Lexed<'_>, token: usize) -> Option<u32> {
         match trivia.kind {
             TriviaKind::LineComment => return Some(trivia.end),
             TriviaKind::BlockComment => pending_block = Some(trivia.end),
+
             TriviaKind::Whitespace if lexed.trivia_text(trivia).contains('\n') => {
                 return pending_block;
             }
+
             TriviaKind::Whitespace => {}
         }
     }
@@ -318,6 +323,7 @@ fn used_identifiers(lexed: &Lexed<'_>, tree: &Node, imports: &[&Node]) -> HashSe
 
     for trivia in &lexed.trivia {
         let text = lexed.trivia_text(trivia);
+
         if trivia.kind == TriviaKind::BlockComment && text.starts_with("/**")
             || trivia.kind == TriviaKind::LineComment && text.starts_with("///")
         {
@@ -349,10 +355,12 @@ fn parse_layout(layout: &[String]) -> Vec<Vec<Slot>> {
             _ => (false, pattern),
         };
         let prefix = rest.strip_suffix('*').unwrap_or(rest).to_owned();
+
         if let Some(section) = sections.last_mut() {
             section.push(Slot { is_static, prefix });
         }
     }
+
     sections.retain(|section| !section.is_empty());
     sections
 }
@@ -398,6 +406,7 @@ fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<ImportLine>> {
         modules.sort_by(|left, right| left.name.cmp(&right.name));
         sections.push(modules.iter().map(|entry| entry.line.clone()).collect());
     }
+
     for section in 0..=layout.len() {
         let mut tokens = Vec::new();
 
@@ -407,6 +416,7 @@ fn sorted_sections(kept: &[&Entry], layout: &[String]) -> Vec<Vec<ImportLine>> {
                 tokens.extend(entries.iter().map(|entry| entry.line.clone()));
             }
         }
+
         if !tokens.is_empty() {
             sections.push(tokens);
         }

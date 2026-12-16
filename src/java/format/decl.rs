@@ -59,11 +59,13 @@ impl Formatter<'_> {
                 previous = Some(node);
                 continue;
             }
+
             if node.kind == NodeKind::ImportDecl {
                 if !imports_done {
                     imports_done = true;
 
                     let block = self.imports_block(unit);
+
                     if !block.is_nil() {
                         let blank = usize::from(previous.is_some());
 
@@ -71,16 +73,19 @@ impl Formatter<'_> {
                         previous = Some(node);
                     }
                 }
+
                 continue;
             }
 
             let blank = match previous {
                 None => 0,
+
                 Some(above)
                     if matches!(above.kind, NodeKind::PackageDecl | NodeKind::ImportDecl) =>
                 {
                     1
                 }
+
                 Some(above) => self.member_gap(above, node),
             };
 
@@ -156,10 +161,12 @@ impl Formatter<'_> {
                     parts.push(docs.lines);
                     parts.push(docs.inline);
                 }
+
                 Child::Token(token) if self.text(*token) == "package" => {
                     parts.push(self.tok(*token));
                     parts.push(Doc::space());
                 }
+
                 Child::Token(token) => parts.push(self.tok(*token)),
                 Child::Node(other) => parts.push(self.fallback(other)),
             }
@@ -172,6 +179,7 @@ impl Formatter<'_> {
 
         for token in node.direct_tokens() {
             parts.push(self.tok(token));
+
             if matches!(self.text(token), "import" | "static")
                 || (self.text(token) == "module" && parts.len() == 3)
             {
@@ -205,6 +213,7 @@ impl Formatter<'_> {
         if let Some(token) = first_token.filter(|token| kept.contains(token)) {
             header.extend(self.header_comments(token));
         }
+
         for removed in imports
             .iter()
             .filter(|import| self.verbatim_span(import).is_none())
@@ -232,13 +241,16 @@ impl Formatter<'_> {
                     ImportLine::Source(token) => {
                         by_token(*token).map(|node| self.import_item(node, first_token))
                     }
+
                     ImportLine::Added(name) => Some(Doc::text(format!("import {name};"))),
                 })
                 .collect();
+
             if !docs.is_empty() {
                 sections.push(Doc::join(&Doc::hardline(), docs));
             }
         }
+
         for import in &imports {
             if let Some(token) = import.first_token() {
                 self.consumed.borrow_mut().insert(token);
@@ -292,18 +304,22 @@ impl Formatter<'_> {
                     parts.push(docs.lines);
                     parts.push(docs.inline);
                 }
+
                 Child::Node(body) if body.kind == NodeKind::ModuleBody => {
                     parts.push(Doc::space());
                     parts.push(self.module_body(body));
                 }
+
                 Child::Token(token) => {
                     let text = self.text(*token);
 
                     parts.push(self.tok(*token));
+
                     if matches!(text, "open" | "module") {
                         parts.push(Doc::space());
                     }
                 }
+
                 Child::Node(other) => parts.push(self.fallback(other)),
             }
         }
@@ -355,6 +371,7 @@ impl Formatter<'_> {
                     parts.push(Doc::space());
                 }
             }
+
             parts.push(doc);
             previous = Some((text, word));
         }
@@ -376,23 +393,30 @@ impl Formatter<'_> {
                         lines = docs.lines;
                         head.push(docs.inline);
                     }
+
                     NodeKind::TypeParams => head.push(self.type_params(inner)),
+
                     NodeKind::RecordHeader => {
                         head.push(self.paren_list(inner, |node| self.record_component(node)));
                     }
+
                     NodeKind::ExtendsClause
                     | NodeKind::ImplementsClause
                     | NodeKind::PermitsClause => clauses.push(self.type_clause(inner)),
+
                     NodeKind::ClassBody => {
                         body = self.class_body(inner, self.header_blank_lines(node.kind));
                     }
+
                     NodeKind::EnumBody => body = self.enum_body(inner),
                     _ => head.push(self.fallback(inner)),
                 },
+
                 Child::Token(token) => {
                     let text = self.text(*token);
 
                     head.push(self.tok(*token));
+
                     if matches!(text, "class" | "interface" | "enum" | "record") {
                         head.push(Doc::space());
                     }
@@ -443,8 +467,10 @@ impl Formatter<'_> {
                 if let Some(separator) = separators.get(index - 1) {
                     parts.push(self.tok(*separator));
                 }
+
                 parts.push(line.clone());
             }
+
             parts.push(item);
         }
         Doc::concat(parts)
@@ -455,6 +481,7 @@ impl Formatter<'_> {
             NodeKind::ClassDecl | NodeKind::InterfaceDecl | NodeKind::RecordDecl => {
                 self.style.java.blank_lines_after_class_header
             }
+
             _ => 0,
         }
     }
@@ -514,8 +541,10 @@ impl Formatter<'_> {
             for _ in 0..header_blank_lines {
                 inner.push(Doc::hardline());
             }
+
             inner.push(contents);
         }
+
         if let Some(comments) = dangling {
             if has_members {
                 inner.push(Doc::hardline());
@@ -523,12 +552,15 @@ impl Formatter<'_> {
                 let blank = self
                     .blank_lines_before_token(close)
                     .min(self.style.max_blank_lines);
+
                 for _ in 0..blank {
                     inner.push(Doc::hardline());
                 }
             }
+
             inner.push(comments);
         }
+
         if has_members {
             for _ in 0..java.blank_lines_before_class_end {
                 inner.push(Doc::hardline());
@@ -555,6 +587,7 @@ impl Formatter<'_> {
         if has_items {
             inner.push(contents);
         }
+
         if let Some(comments) = dangling {
             if has_items {
                 inner.push(Doc::hardline());
@@ -562,10 +595,12 @@ impl Formatter<'_> {
                 let blank = self
                     .blank_lines_before_token(close)
                     .min(self.style.max_blank_lines);
+
                 for _ in 0..blank {
                     inner.push(Doc::hardline());
                 }
             }
+
             inner.push(comments);
         }
         Doc::isolate(Doc::concat([
@@ -591,9 +626,11 @@ impl Formatter<'_> {
                 Child::Node(node) if node.kind == NodeKind::EnumConstant => {
                     constants.push(node);
                 }
+
                 Child::Node(node) => members.push(node),
                 Child::Token(token) if *token == open || *token == close => {}
                 Child::Token(token) if self.text(*token) == ";" => semicolon = Some(*token),
+
                 Child::Token(token) => {
                     if semicolon.is_none() {
                         separators.push(*token);
@@ -601,6 +638,7 @@ impl Formatter<'_> {
                 }
             }
         }
+
         if separators.len() == constants.len() && !constants.is_empty() {
             trailing_comma = separators.pop();
         }
@@ -633,13 +671,16 @@ impl Formatter<'_> {
             let mut list = vec![self.separated(docs, &separators, &line)];
 
             list.push(self.trailing_comma(trailing_comma, ending, detached));
+
             if let Some(semi) = semicolon {
                 list.push(self.tok(semi));
             }
+
             contents.push(Doc::group(Doc::concat(list)));
         } else if let Some(semi) = semicolon {
             contents.push(self.tok(semi));
         }
+
         if !members.is_empty() {
             let gap = self.style.java.blank_lines_between_members;
 
@@ -648,6 +689,7 @@ impl Formatter<'_> {
                     contents.push(Doc::hardline());
                 }
             }
+
             contents.push(self.members(&members));
         }
 
@@ -694,11 +736,14 @@ impl Formatter<'_> {
                         parts.push(docs.lines);
                         parts.push(docs.inline);
                     }
+
                     NodeKind::Args => parts.push(self.args(node)),
+
                     NodeKind::ClassBody => {
                         parts.push(Doc::space());
                         parts.push(self.anonymous_body(node));
                     }
+
                     _ => parts.push(self.fallback(node)),
                 },
                 Child::Token(token) => parts.push(self.tok(*token)),
@@ -722,30 +767,38 @@ impl Formatter<'_> {
                         lines = docs.lines;
                         head.push(docs.inline);
                     }
+
                     NodeKind::TypeParams => {
                         head.push(self.type_params(inner));
                         head.push(Doc::space());
                     }
+
                     NodeKind::Type => {
                         head.push(self.ty(inner));
                         head.push(Doc::space());
                     }
+
                     NodeKind::Params => head.push(self.params(inner)),
                     NodeKind::Dims => head.push(self.dims(inner)),
+
                     NodeKind::ThrowsClause => {
                         throws =
                             Doc::continuation(Doc::concat([Doc::line(), self.type_clause(inner)]));
                     }
+
                     NodeKind::Block => {
                         tail.push(Doc::space());
                         tail.push(self.block(inner));
                     }
+
                     NodeKind::DefaultValue => {
                         tail.push(Doc::space());
                         tail.push(self.default_value(inner));
                     }
+
                     _ => head.push(self.fallback(inner)),
                 },
+
                 Child::Token(token) => {
                     if self.text(*token) == ";" {
                         tail.push(self.tok(*token));
@@ -772,6 +825,7 @@ impl Formatter<'_> {
                     parts.push(self.tok(*token));
                     parts.push(Doc::space());
                 }
+
                 Child::Node(value) => parts.push(self.element_value(value)),
             }
         }
@@ -790,10 +844,12 @@ impl Formatter<'_> {
                     lines = docs.lines;
                     parts.push(docs.inline);
                 }
+
                 Child::Node(inner) if inner.kind == NodeKind::Block => {
                     parts.push(Doc::space());
                     parts.push(self.block(inner));
                 }
+
                 Child::Node(inner) => parts.push(self.fallback(inner)),
                 Child::Token(token) => parts.push(self.tok(*token)),
             }
@@ -814,15 +870,19 @@ impl Formatter<'_> {
                         lines = docs.lines;
                         parts.push(docs.inline);
                     }
+
                     NodeKind::Type => {
                         parts.push(self.ty(inner));
                         parts.push(Doc::space());
                     }
+
                     NodeKind::VarDeclarator => parts.push(self.declarator(inner)),
                     _ => parts.push(self.fallback(inner)),
                 },
+
                 Child::Token(token) => {
                     parts.push(self.tok(*token));
+
                     if self.text(*token) == "," {
                         parts.push(Doc::space());
                     }
@@ -854,6 +914,7 @@ impl Formatter<'_> {
                         trailing.push(annotation);
                     }
                 }
+
                 Child::Token(token) if self.text(*token) == "non" => {
                     let group: Vec<usize> = children[index..]
                         .iter()
@@ -867,8 +928,10 @@ impl Formatter<'_> {
                     index += group.len().max(1) - 1;
                     keywords.push(group);
                 }
+
                 Child::Token(token) => keywords.push(vec![*token]),
             }
+
             index += 1;
         }
 
@@ -942,10 +1005,12 @@ impl Formatter<'_> {
 
             keyword_docs.insert(at, (final_rank, Doc::text("final")));
         }
+
         for (_, doc) in keyword_docs {
             inline.push(doc);
             inline.push(Doc::space());
         }
+
         for annotation in trailing {
             inline.push(self.annotation(annotation));
             inline.push(Doc::space());
@@ -1091,6 +1156,7 @@ impl Formatter<'_> {
                     parts.push(self.tok(*token));
                     parts.push(Doc::space());
                 }
+
                 Child::Token(token) => parts.push(self.tok(*token)),
                 Child::Node(value) => parts.push(self.element_value(value)),
             }
@@ -1129,7 +1195,9 @@ impl Formatter<'_> {
                             .inline,
                     );
                 }
+
                 Child::Node(inner) => parts.push(self.ty(inner)),
+
                 Child::Token(token) => {
                     let text = self.text(*token);
                     if matches!(text, "extends" | "&") {
@@ -1162,6 +1230,7 @@ impl Formatter<'_> {
         if items.is_empty() {
             return Doc::concat([self.tok(open), self.tok(close)]);
         }
+
         if self.fills_list(open, close, &items) {
             return self.filled_list(open, items, separators, self.tok(close));
         }
@@ -1184,6 +1253,7 @@ impl Formatter<'_> {
         if items.is_empty() {
             return Doc::concat([self.tok(open), self.tok(close)]);
         }
+
         if self.fills_list(open, close, &items) {
             return self.aligned_filled_list(open, items, separators, self.tok(close));
         }
@@ -1213,17 +1283,21 @@ impl Formatter<'_> {
                                 .inline,
                         );
                     }
+
                     NodeKind::Type => {
                         parts.push(self.ty(inner));
                         after_type = true;
                     }
+
                     NodeKind::Annotation => {
                         parts.push(Doc::space());
                         parts.push(self.annotation(inner));
                     }
+
                     NodeKind::Dims => parts.push(self.dims(inner)),
                     _ => parts.push(self.fallback(inner)),
                 },
+
                 Child::Token(token) => {
                     let text = self.text(*token);
                     if text == "..." {
@@ -1233,6 +1307,7 @@ impl Formatter<'_> {
                             parts.push(Doc::space());
                             after_type = false;
                         }
+
                         parts.push(self.tok(*token));
                     }
                 }
@@ -1254,6 +1329,7 @@ impl Formatter<'_> {
                     parts.push(Doc::space());
                     parts.push(self.tok(*token));
                 }
+
                 Child::Token(token) => parts.push(self.tok(*token)),
                 Child::Node(inner) if inner.kind == NodeKind::Dims => parts.push(self.dims(inner)),
                 Child::Node(inner) => parts.push(self.initializer(inner)),
@@ -1278,6 +1354,7 @@ impl Formatter<'_> {
             if index > 0 {
                 parts.push(Doc::space());
             }
+
             parts.push(match child {
                 Child::Token(token) => self.tok(*token),
                 Child::Node(inner) if inner.kind == NodeKind::Block => self.block(inner),

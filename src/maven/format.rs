@@ -59,6 +59,7 @@ fn classify(element: &Element) -> Content {
             Node::Text(text) if is_xml_whitespace(text) => {
                 multi_line_padding |= text.contains('\n');
             }
+
             Node::Text(_) => has_text = true,
             Node::CData(_) => has_cdata = true,
             Node::Element(_)
@@ -172,11 +173,13 @@ impl Printer<'_> {
                 self.node(node, depth, None, out);
             } else {
                 out.push('\n');
+
                 if !first {
                     let blanks = newlines.saturating_sub(1).min(self.style.max_blank_lines);
 
                     out.push_str(&"\n".repeat(blanks));
                 }
+
                 out.push_str(&indent);
 
                 let original_indent = (newlines > 0).then_some(previous_indent);
@@ -193,9 +196,11 @@ impl Printer<'_> {
     fn node(&self, node: &Node, depth: usize, original_indent: Option<&str>, out: &mut String) {
         match node {
             Node::Element(element) => self.element(element, depth, out),
+
             Node::Comment(text) => {
                 out.push_str(&shift(text, original_indent, &self.indent(depth)));
             }
+
             Node::Text(text) => out.push_str(text.trim_matches(XML_WHITESPACE)),
             Node::Declaration(text)
             | Node::Doctype(text)
@@ -218,6 +223,7 @@ impl Printer<'_> {
         let tail = if element.self_closing { "/>" } else { ">" };
 
         self.open_tag(element, depth, tail, out);
+
         if element.self_closing {
             return;
         }
@@ -225,19 +231,23 @@ impl Printer<'_> {
         match content {
             Content::Empty | Content::Verbatim => {}
             Content::Inline(text) | Content::Raw(text) => out.push_str(&text),
+
             Content::Lines(lines) => {
                 let inner = self.indent(depth + 1);
 
                 for line in lines {
                     out.push('\n');
+
                     if !line.is_empty() {
                         out.push_str(&inner);
                         out.push_str(&line);
                     }
                 }
+
                 out.push('\n');
                 out.push_str(&self.indent(depth));
             }
+
             Content::Block => {
                 self.block(&element.children, depth + 1, out);
                 out.push('\n');
@@ -259,6 +269,7 @@ impl Printer<'_> {
             single.push(' ');
             single.push_str(attribute);
         }
+
         single.push_str(tail);
 
         let width = self.columns(depth) + single.width();
@@ -278,11 +289,13 @@ impl Printer<'_> {
         out.push_str(&element.name);
         out.push(' ');
         out.push_str(&attributes[0]);
+
         for attribute in &attributes[1..] {
             out.push('\n');
             out.push_str(&align);
             out.push_str(attribute);
         }
+
         out.push_str(tail);
     }
 }
@@ -299,6 +312,7 @@ fn shift(text: &str, original_indent: Option<&str>, indent: &str) -> String {
                 out.push_str(indent);
                 out.push_str(line[old.len()..].trim_end_matches(XML_WHITESPACE));
             }
+
             _ => out.push_str(line.trim_end_matches(XML_WHITESPACE)),
         }
     }

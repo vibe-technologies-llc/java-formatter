@@ -40,18 +40,24 @@ impl Parser<'_, '_> {
             self.bump(&mut children);
         } else if self.at_ident() {
             self.bump(&mut children);
+
             if self.at("<") {
                 children.push(Child::Node(self.type_args()?));
             }
+
             while self.at(".") && (self.nth_ident(1) || self.nth(1, "@")) {
                 self.bump(&mut children);
+
                 while self.at("@") {
                     children.push(Child::Node(self.annotation()));
                 }
+
                 if !self.at_ident() {
                     return None;
                 }
+
                 self.bump(&mut children);
+
                 if self.at("<") {
                     children.push(Child::Node(self.type_args()?));
                 }
@@ -63,6 +69,7 @@ impl Parser<'_, '_> {
         if with_dims && self.at_dims() {
             children.push(Child::Node(self.dims()));
         }
+
         self.leave();
         Some(Node::new(NodeKind::Type, children))
     }
@@ -72,9 +79,11 @@ impl Parser<'_, '_> {
 
         while self.nth(ahead, "@") {
             ahead += 2;
+
             while self.nth(ahead, ".") {
                 ahead += 2;
             }
+
             if self.nth(ahead, "(") {
                 return false;
             }
@@ -102,20 +111,24 @@ impl Parser<'_, '_> {
         let mut children = Vec::new();
 
         self.bump(&mut children);
+
         while self.ok() && !self.at(">") {
             let mut annotations = Vec::new();
 
             while self.at("@") {
                 annotations.push(Child::Node(self.annotation()));
             }
+
             if self.at("?") {
                 let mut wildcard = annotations;
 
                 self.bump(&mut wildcard);
+
                 if self.at("extends") || self.at("super") {
                     self.bump(&mut wildcard);
                     wildcard.push(Child::Node(self.ty()?));
                 }
+
                 children.push(Child::Node(Node::new(NodeKind::Wildcard, wildcard)));
             } else {
                 let ty = self.ty()?;
@@ -126,17 +139,22 @@ impl Parser<'_, '_> {
                     children.push(Child::Node(Node::new(NodeKind::Type, annotations)));
                 }
             }
+
             if !self.at(",") {
                 break;
             }
+
             self.bump(&mut children);
+
             if self.at(">") {
                 return None;
             }
         }
+
         if !self.at(">") {
             return None;
         }
+
         self.bump(&mut children);
         Some(Node::new(NodeKind::TypeArgs, children))
     }

@@ -150,6 +150,7 @@ fn map_layout(mapping: &mut Mapping<'_>) {
             mapping.covered_if(indentation_entry, indentation_size, tab_size, reason);
             tab_size
         }
+
         other => {
             let reason = if other == "mixed" {
                 Reason::MixedIndentation
@@ -162,6 +163,7 @@ fn map_layout(mapping: &mut Mapping<'_>) {
             if let Some(entry) = tab_char {
                 mapping.skip(entry, reason);
             }
+
             mapping.put_int("indent-width", indentation_size, indentation_entry);
             mapping.covered_if(tab_size_entry, tab_size, indentation_size, Reason::TabWidth);
             indentation_size
@@ -253,6 +255,7 @@ fn map_kept_layout(mapping: &mut Mapping<'_>) {
             );
         }
     }
+
     mapping.put_agreed("java.empty-body", bodies, &Reason::EmptyBodiesDisagree);
 
     let unbraced = SAME_LINE_BODIES
@@ -282,9 +285,11 @@ fn map_kept_layout(mapping: &mut Mapping<'_>) {
     )) {
         match entry.text().trim() {
             INSERT => mapping.set("java.space-before-array-initializer", Value::Bool(true)),
+
             DO_NOT_INSERT => {
                 mapping.set("java.space-before-array-initializer", Value::Bool(false));
             }
+
             _ => mapping.skip(
                 entry,
                 Reason::Invalid {
@@ -313,6 +318,7 @@ fn map_operators(mapping: &mut Mapping<'_>) {
         positions.push(before);
         entries.extend(entry);
     }
+
     for operator in OPERATORS {
         let (before, entry) = mapping.bool(&id(&format!("wrap_before_{operator}")), true);
 

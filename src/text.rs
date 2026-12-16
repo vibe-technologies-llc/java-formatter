@@ -36,6 +36,7 @@ impl Decoded {
         if self.bom {
             out.push(BOM);
         }
+
         if crlf {
             out.push_str(&formatted.replace('\n', "\r\n"));
         } else {

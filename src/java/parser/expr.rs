@@ -137,6 +137,7 @@ impl Parser<'_, '_> {
             if !self.ok() {
                 break;
             }
+
             if level == RELATIONAL_LEVEL && self.at("instanceof") {
                 let subject = finish_binary(std::mem::take(&mut children));
 
@@ -149,6 +150,7 @@ impl Parser<'_, '_> {
             if op == 0 {
                 break;
             }
+
             self.bump_n(op, &mut children);
             children.push(Child::Node(self.binary(level + 1)));
         }
@@ -173,6 +175,7 @@ impl Parser<'_, '_> {
             if self.at("final") {
                 self.bump(&mut children);
             }
+
             children.push(Child::Node(self.expect_type()));
         }
         Node::new(NodeKind::InstanceOf, children)
@@ -195,20 +198,26 @@ impl Parser<'_, '_> {
             if !modifiers.is_empty() {
                 return None;
             }
+
             children.push(Child::Node(ty));
             self.bump(&mut children);
+
             while self.ok() && !self.at(")") {
                 children.push(Child::Node(self.pattern()?));
+
                 if !self.list_comma(")", &mut children) {
                     break;
                 }
             }
+
             if !self.at(")") {
                 return None;
             }
+
             self.bump(&mut children);
             return Some(Node::new(NodeKind::RecordPattern, children));
         }
+
         if !self.at_ident() {
             return None;
         }
@@ -238,6 +247,7 @@ impl Parser<'_, '_> {
             children.push(Child::Node(self.unary()));
             return Node::new(NodeKind::Prefix, children);
         }
+
         if self.at("(")
             && !self.at_lambda()
             && let Some(head) = self.cast_head()
@@ -272,13 +282,16 @@ impl Parser<'_, '_> {
                     .is_some_and(|token| parser.lexed.kind(token) == TokenKind::Keyword);
 
             children.push(Child::Node(ty));
+
             while parser.at("&") {
                 parser.bump(&mut children);
                 children.push(Child::Node(parser.ty()?));
             }
+
             if !parser.at(")") {
                 return None;
             }
+
             parser.bump(&mut children);
 
             let operand = if primitive {
@@ -311,9 +324,11 @@ impl Parser<'_, '_> {
         if self.no_lambda || !self.ok() {
             return false;
         }
+
         if self.at_ident() {
             return self.nth(1, "->");
         }
+
         if !self.at("(") {
             return false;
         }
@@ -326,17 +341,22 @@ impl Parser<'_, '_> {
             if kind == TokenKind::Eof {
                 return false;
             }
+
             match self.text_at(ahead) {
                 "(" if kind == TokenKind::Op => depth += 1,
+
                 ")" if kind == TokenKind::Op => {
                     depth -= 1;
+
                     if depth == 0 {
                         return self.nth(ahead + 1, "->");
                     }
                 }
+
                 ";" | "{" | "}" if kind == TokenKind::Op => return false,
                 _ => {}
             }
+
             ahead += 1;
         }
     }
@@ -348,6 +368,7 @@ impl Parser<'_, '_> {
             self.bump(&mut params);
         } else {
             self.bump(&mut params);
+
             while self.ok() && !self.at(")") && !self.at_eof() {
                 let before = self.pos;
 
@@ -356,11 +377,14 @@ impl Parser<'_, '_> {
                 } else {
                     params.push(Child::Node(self.param()));
                 }
+
                 if !self.list_comma(")", &mut params) {
                     break;
                 }
+
                 self.progress_guard(before, "a lambda parameter");
             }
+
             self.expect(")", &mut params);
         }
 
@@ -399,6 +423,7 @@ impl Parser<'_, '_> {
                 self.bump(&mut children);
                 return Node::new(NodeKind::Literal, children);
             }
+
             _ => {}
         }
 
@@ -406,59 +431,76 @@ impl Parser<'_, '_> {
             self.bump(&mut children);
             return Node::new(NodeKind::Literal, children);
         }
+
         if self.at("this") {
             self.bump(&mut children);
+
             if self.at("(") {
                 children.push(Child::Node(self.args()));
                 return Node::new(NodeKind::MethodCall, children);
             }
+
             return Node::new(NodeKind::This, children);
         }
+
         if self.at("super") {
             self.bump(&mut children);
+
             if self.at("(") {
                 children.push(Child::Node(self.args()));
                 return Node::new(NodeKind::MethodCall, children);
             }
+
             return Node::new(NodeKind::Name, children);
         }
+
         if self.at("new") {
             return self.new_expr(Vec::new());
         }
+
         if self.at("(") {
             if self.at_lambda() {
                 return self.lambda();
             }
+
             self.paren_expr(&mut children);
             return Node::new(NodeKind::Paren, children);
         }
+
         if self.at("switch") {
             self.bump(&mut children);
             self.paren_expr(&mut children);
             children.push(Child::Node(self.switch_body()));
             return Node::new(NodeKind::SwitchExpr, children);
         }
+
         if self.at_primitive() {
             let ty = self.expect_type();
 
             return self.type_selector(ty);
         }
+
         if self.at_ident() {
             if self.at_lambda() {
                 return self.lambda();
             }
+
             if self.nth(1, "<")
                 && let Some(ty) = self.speculate(|parser| parser.ty().filter(|_| parser.at("::")))
             {
                 return self.type_selector(ty);
             }
+
             self.bump(&mut children);
+
             if self.at("(") {
                 children.push(Child::Node(self.args()));
                 return Node::new(NodeKind::MethodCall, children);
             }
+
             return Node::new(NodeKind::Name, children);
         }
+
         if self.at("@") {
             let ty = self.expect_type();
 
@@ -474,14 +516,18 @@ impl Parser<'_, '_> {
 
         if self.at("::") {
             self.bump(&mut children);
+
             if self.at("<") {
                 self.type_args_or_fail(&mut children);
             }
+
             if !self.eat("new", &mut children) {
                 self.expect_ident(&mut children);
             }
+
             return Node::new(NodeKind::MethodRef, children);
         }
+
         self.expect(".", &mut children);
         self.expect("class", &mut children);
         Node::new(NodeKind::ClassLit, children)
@@ -530,9 +576,11 @@ impl Parser<'_, '_> {
                 let mut children = vec![Child::Node(node), Child::Node(self.dims())];
                 if self.at("::") {
                     self.bump(&mut children);
+
                     if !self.eat("new", &mut children) {
                         self.expect_ident(&mut children);
                     }
+
                     node = Node::new(NodeKind::MethodRef, children);
                 } else {
                     self.expect(".", &mut children);
@@ -554,12 +602,15 @@ impl Parser<'_, '_> {
                 let mut children = vec![Child::Node(node)];
 
                 self.bump(&mut children);
+
                 if self.at("<") {
                     self.type_args_or_fail(&mut children);
                 }
+
                 if !self.eat("new", &mut children) {
                     self.expect_ident(&mut children);
                 }
+
                 node = Node::new(NodeKind::MethodRef, children);
             } else {
                 break;
@@ -570,9 +621,11 @@ impl Parser<'_, '_> {
 
     fn new_expr(&mut self, mut children: Children) -> Node {
         self.bump(&mut children);
+
         if self.at("<") {
             self.type_args_or_fail(&mut children);
         }
+
         if let Some(ty) = self.ty_without_dims() {
             children.push(Child::Node(ty));
         } else {
@@ -585,22 +638,28 @@ impl Parser<'_, '_> {
                 while self.at("@") {
                     children.push(Child::Node(self.annotation()));
                 }
+
                 self.expect("[", &mut children);
+
                 if !self.at("]") {
                     let saved = std::mem::replace(&mut self.no_lambda, false);
 
                     children.push(Child::Node(self.expr()));
                     self.no_lambda = saved;
                 }
+
                 self.expect("]", &mut children);
             }
+
             if self.at("{") {
                 children.push(Child::Node(self.array_init()));
             }
+
             return Node::new(NodeKind::NewArray, children);
         }
 
         children.push(Child::Node(self.args()));
+
         if self.at("{") {
             children.push(Child::Node(self.class_body()));
         }
@@ -618,11 +677,14 @@ impl Parser<'_, '_> {
             let before = self.pos;
 
             children.push(Child::Node(self.expr()));
+
             if !self.list_comma(")", &mut children) {
                 break;
             }
+
             self.progress_guard(before, "an argument");
         }
+
         self.no_lambda = saved;
         self.expect(")", &mut children);
         Node::new(NodeKind::Args, children)
@@ -639,11 +701,14 @@ impl Parser<'_, '_> {
             let before = self.pos;
 
             children.push(Child::Node(self.var_init()));
+
             if !self.eat(",", &mut children) {
                 break;
             }
+
             self.progress_guard(before, "an array element");
         }
+
         self.no_lambda = saved;
         self.expect("}", &mut children);
         Node::new(NodeKind::ArrayInit, children)

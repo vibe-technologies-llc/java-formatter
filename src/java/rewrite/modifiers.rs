@@ -39,6 +39,7 @@ pub fn redundant(lexed: &Lexed<'_>, tree: &Node) -> HashSet<usize> {
         ) {
             finder.mark(node, &mut found, |text| text == "abstract");
         }
+
         if let Some((owner, body)) = finder.owner(node) {
             for member in body.nodes() {
                 finder.member(owner, member, &mut found);
@@ -63,11 +64,13 @@ impl Finder<'_> {
             NodeKind::InterfaceDecl | NodeKind::AnnotationDecl => {
                 Some((Owner::Interface, node.child(NodeKind::ClassBody)?))
             }
+
             NodeKind::ClassDecl => Some((
                 class(self.has(node, "final")),
                 node.child(NodeKind::ClassBody)?,
             )),
             NodeKind::RecordDecl => Some((class(true), node.child(NodeKind::ClassBody)?)),
+
             NodeKind::EnumDecl => {
                 let body = node.child(NodeKind::EnumBody)?;
                 let constant_bodies = body
@@ -82,9 +85,11 @@ impl Finder<'_> {
                     body,
                 ))
             }
+
             NodeKind::NewObject | NodeKind::EnumConstant => {
                 Some((class(false), node.child(NodeKind::ClassBody)?))
             }
+
             _ => None,
         }
     }
@@ -95,6 +100,7 @@ impl Finder<'_> {
                 NodeKind::FieldDecl => {
                     self.mark(member, found, |text| INTERFACE_FIELD.contains(&text));
                 }
+
                 NodeKind::MethodDecl => {
                     let private = self.has(member, "private");
                     let bodiless = member.child(NodeKind::Block).is_none()
@@ -104,9 +110,11 @@ impl Finder<'_> {
                         (text == "public" && !private) || (text == "abstract" && bodiless)
                     });
                 }
+
                 kind if is_type_decl(kind) => {
                     self.mark(member, found, |text| INTERFACE_MEMBER_TYPE.contains(&text));
                 }
+
                 _ => {}
             },
             Owner::Class {
@@ -119,12 +127,15 @@ impl Finder<'_> {
                 | NodeKind::AnnotationDecl => {
                     self.mark(member, found, |text| text == "static");
                 }
+
                 NodeKind::MethodDecl if final_methods => {
                     self.mark(member, found, |text| text == "final");
                 }
+
                 NodeKind::ConstructorDecl if enumeration => {
                     self.mark(member, found, |text| text == "private");
                 }
+
                 _ => {}
             },
         }

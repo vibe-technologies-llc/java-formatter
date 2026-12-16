@@ -157,6 +157,7 @@ impl<'src> Parser<'_, 'src> {
         if !self.eat(",", children) {
             return false;
         }
+
         if self.at(closer) {
             self.fail(NEXT_LIST_ITEM);
             return false;
@@ -207,9 +208,11 @@ impl<'src> Parser<'_, 'src> {
             });
             return None;
         }
+
         if result.is_some() && self.error == error {
             return result;
         }
+
         self.pos = pos;
         self.error = error;
         self.no_lambda = no_lambda;
@@ -293,29 +296,38 @@ impl<'src> Parser<'_, 'src> {
 
             match text {
                 "{" if operator => depth += 1,
+
                 "}" if operator && depth == 0 => {
                     if skipped.is_empty() {
                         self.bump(skipped);
                     }
+
                     return;
                 }
+
                 "}" if operator => {
                     depth -= 1;
                     self.bump(skipped);
+
                     if depth == 0 && !self.continues_after_block() {
                         if self.text_at(0) == ";" && self.kind_at(0) == TokenKind::Op {
                             self.bump(skipped);
                         }
+
                         return;
                     }
+
                     continue;
                 }
+
                 ";" if operator && depth == 0 => {
                     self.bump(skipped);
                     return;
                 }
+
                 _ => {}
             }
+
             self.bump(skipped);
         }
     }
@@ -347,14 +359,17 @@ impl<'src> Parser<'_, 'src> {
             while self.pos < self.lexed.eof() {
                 self.bump(&mut rest);
             }
+
             children.push(Child::Node(Node::new(NodeKind::Error, rest)));
         }
+
         children.push(Child::Token(self.lexed.eof()));
         Node::new(NodeKind::CompilationUnit, children)
     }
 
     fn qualified_name(&mut self, children: &mut Children) {
         self.expect_ident(children);
+
         while self.at(".") && self.nth_ident(1) {
             self.bump_n(2, children);
         }
@@ -364,13 +379,17 @@ impl<'src> Parser<'_, 'src> {
         let mut children = Vec::new();
 
         self.bump(&mut children);
+
         if self.at("static") || self.at_contextual("module") && self.nth_ident(1) {
             self.bump(&mut children);
         }
+
         self.qualified_name(&mut children);
+
         if self.at(".") && self.nth(1, "*") {
             self.bump_n(2, &mut children);
         }
+
         self.expect(";", &mut children);
         Node::new(NodeKind::ImportDecl, children)
     }
@@ -418,6 +437,7 @@ impl<'src> Parser<'_, 'src> {
             if parser.at_contextual("open") {
                 parser.bump(&mut children);
             }
+
             parser.bump(&mut children);
             parser.qualified_name(&mut children);
             children.push(Child::Node(parser.module_body()));
@@ -429,6 +449,7 @@ impl<'src> Parser<'_, 'src> {
         let mut children = Vec::new();
 
         self.expect("{", &mut children);
+
         while self.ok() && !self.at("}") && !self.at_eof() {
             let mut directive = Vec::new();
 
@@ -439,9 +460,11 @@ impl<'src> Parser<'_, 'src> {
                     self.bump(&mut directive);
                 }
             }
+
             self.expect(";", &mut directive);
             children.push(Child::Node(Node::new(NodeKind::ModuleDirective, directive)));
         }
+
         self.expect("}", &mut children);
         Node::new(NodeKind::ModuleBody, children)
     }
@@ -481,6 +504,7 @@ mod tests {
         ] {
             fails(source);
         }
+
         parses("class A { void f() { final @X int x = 1; @X final var y = 2; } }");
         parses("class A { void f() { abstract static class L {} final strictfp class M {} } }");
     }
@@ -498,6 +522,7 @@ mod tests {
         ] {
             assert!(parse(&lex(source)).is_err(), "{source}");
         }
+
         parses("class L { int[] a = {1,}; @A({1,}) int b; enum E { X, } }");
     }
 

@@ -174,6 +174,7 @@ impl Doc {
             if index > 0 {
                 parts.push(separator.clone());
             }
+
             parts.push(item);
         }
         Self::concat(parts)
@@ -207,16 +208,20 @@ impl Doc {
             Self::Line(LineKind::Hard | LineKind::Fresh) => true,
             Self::Verbatim(text) => text.contains('\n'),
             Self::Group { contents, .. } => contents.contains_hardline_outside_suffixes(),
+
             Self::Concat(parts) | Self::Fill(parts) => {
                 parts.iter().any(Self::contains_hardline_outside_suffixes)
             }
+
             Self::Indent(_, inner) | Self::Align(inner) | Self::Isolate(inner) => {
                 inner.contains_hardline_outside_suffixes()
             }
+
             Self::IfBreak { broken, flat } => {
                 broken.contains_hardline_outside_suffixes()
                     || flat.contains_hardline_outside_suffixes()
             }
+
             Self::Choice {
                 preferred,
                 fallback,
@@ -224,6 +229,7 @@ impl Doc {
                 preferred.contains_hardline_outside_suffixes()
                     || fallback.contains_hardline_outside_suffixes()
             }
+
             Self::Comment(comment) => comment.one_line_text().is_none(),
             Self::Nil
             | Self::Text(_)
@@ -244,9 +250,11 @@ impl Doc {
             | Self::Align(inner)
             | Self::Isolate(inner) => inner.contains_line_suffix(),
             Self::Concat(parts) | Self::Fill(parts) => parts.iter().any(Self::contains_line_suffix),
+
             Self::IfBreak { broken, flat } => {
                 broken.contains_line_suffix() || flat.contains_line_suffix()
             }
+
             Self::Choice {
                 preferred,
                 fallback,
@@ -272,13 +280,16 @@ impl Doc {
             | Self::Align(inner)
             | Self::LineSuffix(inner)
             | Self::Isolate(inner) => inner.contains_hardline(),
+
             Self::IfBreak { broken, flat } => {
                 broken.contains_hardline() || flat.contains_hardline()
             }
+
             Self::Choice {
                 preferred,
                 fallback,
             } => preferred.contains_hardline() || fallback.contains_hardline(),
+
             Self::Nil | Self::Text(_) | Self::Line(_) | Self::BreakParent | Self::FlushSuffixes => {
                 false
             }

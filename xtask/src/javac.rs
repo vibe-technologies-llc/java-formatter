@@ -103,6 +103,7 @@ impl Javac {
         if dir.exists() {
             fs::remove_dir_all(&dir).map_err(|source| Error::io(&dir, source))?;
         }
+
         fs::create_dir_all(&dir).map_err(|source| Error::io(&dir, source))?;
         Ok(dir)
     }
@@ -127,6 +128,7 @@ impl Javac {
         if let Some(parent) = copy.parent() {
             fs::create_dir_all(parent)?;
         }
+
         fs::write(&copy, formatted)?;
 
         let class_stem = relative
@@ -209,6 +211,7 @@ impl Javac {
         for file in &skipped {
             let _ = fs::remove_file(&file.copy);
         }
+
         verdicts.extend(skipped.iter().map(|file| (*file, Verdict::Skipped)));
 
         let (compiled, broken) =
@@ -285,9 +288,11 @@ impl Javac {
                 failed.extend(good);
                 return (Vec::new(), failed);
             }
+
             failed.extend(bad);
             remaining = good;
         }
+
         failed.extend(remaining);
         (Vec::new(), failed)
     }
@@ -301,6 +306,7 @@ impl Javac {
         if out.exists() {
             fs::remove_dir_all(out).map_err(|error| unusable(error.to_string()))?;
         }
+
         fs::create_dir_all(out).map_err(|error| unusable(error.to_string()))?;
 
         let arguments = out.with_extension("args");
@@ -321,6 +327,7 @@ impl Javac {
             .arg(source_path)
             .arg("-d")
             .arg(out);
+
         if let Some(classpath) = &self.classpath {
             command.arg("-classpath").arg(classpath);
         }
@@ -365,6 +372,7 @@ fn mirror(root: &Path, shadow: &Path) -> io::Result<()> {
     if shadow.exists() {
         fs::remove_dir_all(shadow)?;
     }
+
     for entry in WalkDir::new(root).into_iter().filter_map(Result::ok) {
         let path = entry.path();
 
@@ -380,6 +388,7 @@ fn mirror(root: &Path, shadow: &Path) -> io::Result<()> {
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
+
         fs::copy(path, target)?;
     }
     Ok(())
@@ -440,6 +449,7 @@ fn blame(compiled: &[&Staged], differing: &BTreeSet<String>) -> HashSet<PathBuf>
             Some(file) => {
                 blamed.insert(file.path.clone());
             }
+
             None => blamed.extend(compiled.iter().map(|file| file.path.clone())),
         }
     }

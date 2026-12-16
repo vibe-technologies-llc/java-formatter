@@ -108,6 +108,7 @@ fn main() -> ExitCode {
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
+
         Err(error) => {
             eprintln!("error: {error}");
             ExitCode::FAILURE

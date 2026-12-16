@@ -138,6 +138,7 @@ impl SourceTypes {
 
     fn merge(&mut self, other: Self) {
         self.incomplete |= other.incomplete;
+
         for (package, members) in other.packages {
             let mine = self.packages.entry(package).or_default();
 
@@ -145,6 +146,7 @@ impl SourceTypes {
                 merge_access(mine, name, access);
             }
         }
+
         for (id, source) in other.types {
             insert_type(&mut self.types, id, source);
         }
@@ -169,6 +171,7 @@ fn insert_type(
         Entry::Vacant(slot) => {
             slot.insert(source);
         }
+
         Entry::Occupied(mut slot) => {
             slot.insert(None);
         }
@@ -250,6 +253,7 @@ pub fn related_roots(root: &Path) -> SourceRoots {
 
         roots.push((java, reach));
     }
+
     if !roots.iter().any(|(path, _)| path == root) {
         return alone();
     }
@@ -328,6 +332,7 @@ impl Packages {
                 merge_access(&mut merged, name.clone(), access);
             }
         }
+
         for (name, access) in library.package_members(package).iter() {
             merge_access(&mut merged, name.clone(), *access);
         }

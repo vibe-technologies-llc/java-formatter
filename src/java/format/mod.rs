@@ -129,6 +129,7 @@ impl Formatter<'_> {
         let text = self.lexed.text(token);
         match self.lexed.kind(token) {
             TokenKind::TextBlock => Doc::verbatim(text),
+
             TokenKind::IntLit if self.style.java.uppercase_long_suffix && text.ends_with('l') => {
                 Doc::text(format!(
                     "{}L{}",
@@ -136,6 +137,7 @@ impl Formatter<'_> {
                     self.dot_gap(token)
                 ))
             }
+
             _ if self.dot_gap(token).is_empty() => Doc::text(text),
             _ => Doc::text(format!("{text} ")),
         }
@@ -214,10 +216,12 @@ impl Formatter<'_> {
         for (index, (doc, blank_lines)) in entries.into_iter().enumerate() {
             if index > 0 {
                 parts.push(Doc::hardline());
+
                 for _ in 0..blank_lines {
                     parts.push(Doc::hardline());
                 }
             }
+
             parts.push(doc);
         }
         Doc::concat(parts)

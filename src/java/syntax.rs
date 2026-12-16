@@ -163,6 +163,7 @@ impl Node {
 
     fn collect_tokens(&self, out: &mut Vec<usize>) {
         let mut stack: Vec<&Child> = self.children.iter().rev().collect();
+
         while let Some(child) = stack.pop() {
             match child {
                 Child::Token(index) => out.push(*index),
@@ -173,6 +174,7 @@ impl Node {
 
     pub fn walk(&self, visit: &mut impl FnMut(&Node)) {
         let mut stack = vec![self];
+
         while let Some(node) = stack.pop() {
             visit(node);
             stack.extend(node.nodes().collect::<Vec<_>>().into_iter().rev());

@@ -38,6 +38,7 @@ impl Formatter<'_> {
                 stretch.push(annotation);
             }
         }
+
         ordered.extend(self.sort_stretch(stretch, order));
         ordered
     }
@@ -54,6 +55,7 @@ impl Formatter<'_> {
 
             if !emitted && self.anchored_comment_before(first) {
                 pinned[index] = true;
+
                 if index > 0 {
                     pinned[index - 1] = true;
                 }
@@ -117,6 +119,7 @@ impl Formatter<'_> {
 
         let key = match order {
             AnnotationOrder::Length => (flat.width(), name.clone(), String::new()),
+
             AnnotationOrder::Alphabetical | AnnotationOrder::Source => {
                 let simple = name.rsplit('.').next().unwrap_or_default().to_owned();
                 (0, simple, flat)
@@ -130,6 +133,7 @@ impl Formatter<'_> {
         for child in &node.children {
             match child {
                 Child::Node(inner) => self.flat_text(inner, out),
+
                 Child::Token(token) => {
                     let text = self.text(*token);
                     let spaced = node.kind == NodeKind::Binary
@@ -141,6 +145,7 @@ impl Formatter<'_> {
                         out.push(' ');
                     } else {
                         out.push_str(text);
+
                         if text == "," {
                             out.push(' ');
                         }

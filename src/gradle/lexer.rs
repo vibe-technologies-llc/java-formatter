@@ -145,6 +145,7 @@ impl Lexer<'_> {
                 TokenKind::Close(Bracket::Brace) => braces = braces.saturating_sub(1),
                 _ => {}
             }
+
             self.tokens.push(Token {
                 kind,
                 start,
@@ -328,11 +329,13 @@ impl Lexer<'_> {
 
             if self.rest_starts_with(quote.close) {
                 self.pos += quote.close.len();
+
                 if quote.close == b"\"\"\"" && !self.groovy() {
                     while self.peek(0) == Some(b'"') {
                         self.pos += 1;
                     }
                 }
+
                 return Ok(TokenKind::Literal);
             }
 

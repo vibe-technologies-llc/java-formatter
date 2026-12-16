@@ -70,6 +70,7 @@ impl Sources<'_> {
                 );
             }
         }
+
         if let Some(elements) = self.configured.get(qualified) {
             return Some(Found::Elements(elements.as_slice().into()));
         }
@@ -94,6 +95,7 @@ impl<'a> Scope<'a> {
         for (simple, qualified) in declared_types(lexed, tree, &package) {
             named.entry(simple).or_default().insert(qualified);
         }
+
         for import in tree.children_of(NodeKind::ImportDecl) {
             let texts: Vec<&str> = import
                 .tokens()
@@ -174,6 +176,7 @@ impl<'a> Scope<'a> {
         let mut order: Vec<usize> = (0..pairs.len()).collect();
 
         order.sort_by_key(|&index| positions[index]);
+
         if order.iter().enumerate().all(|(slot, &index)| slot == index) {
             return None;
         }
@@ -198,6 +201,7 @@ impl<'a> Scope<'a> {
             if candidates.next().is_some() {
                 return None;
             }
+
             return self.elements(&qualify(only));
         }
 
@@ -226,6 +230,7 @@ impl<'a> Scope<'a> {
             if imported.next().is_some() {
                 return None;
             }
+
             return self.elements(only);
         }
 
