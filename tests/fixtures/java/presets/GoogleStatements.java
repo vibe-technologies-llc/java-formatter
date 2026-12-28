@@ -55,7 +55,7 @@ public class GoogleStatements {
         @SuppressWarnings("unchecked") List<String> first = (List<String>) (Object) names;
         @Deprecated
         int second = 2;
-        @SuppressWarnings() int third = 3;
+        @Deprecated() int third = 3;
         @Deprecated @SuppressWarnings("unused") final int fourth = 4;
         for (@SuppressWarnings("unused") String name : names) System.out.println(second);
 
