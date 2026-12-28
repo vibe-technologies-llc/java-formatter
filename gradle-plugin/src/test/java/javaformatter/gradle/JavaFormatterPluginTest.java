@@ -30,6 +30,7 @@ class JavaFormatterPluginTest {
         package demo;
 
         public class App {
+
             public static void main(String[] args) {
                 int x = 1;
 
@@ -38,6 +39,18 @@ class JavaFormatterPluginTest {
         }
         """;
     private static final String FORMATTED_TWO_SPACES = """
+        package demo;
+
+        public class App {
+
+          public static void main(String[] args) {
+            int x = 1;
+
+            System.out.println(x);
+          }
+        }
+        """;
+    private static final String FORMATTED_GOOGLE = """
         package demo;
 
         public class App {
@@ -177,7 +190,7 @@ class JavaFormatterPluginTest {
 
         build("javaFormat");
 
-        assertEquals(FORMATTED_TWO_SPACES, read(APP));
+        assertEquals(FORMATTED_GOOGLE, read(APP));
     }
 
     @Test

@@ -13,6 +13,7 @@ assert read('pom.xml') == read('formatted-pom.xml')
 assert read('src/main/java/demo/App.java') == """package demo;
 
 public class App {
+
     public static void main(String[] args) {
         int x = 1;
 
@@ -23,6 +24,7 @@ public class App {
 assert read('src/test/java/demo/AppTest.java') == """package demo;
 
 class AppTest {
+
     void run() {
         App.main(new String[0]);
     }

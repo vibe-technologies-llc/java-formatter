@@ -10,6 +10,7 @@ assert log.indexOf(':compile (default-compile)') < log.indexOf(':check (default)
 assert read('src/main/java/demo/App.java') == """package demo;
 
 public class App {
+
     public static void main(String[] args) {
         int x = 1;
 

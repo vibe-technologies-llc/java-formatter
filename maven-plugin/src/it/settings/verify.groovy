@@ -5,6 +5,7 @@ def read(String relative) {
 assert read('src/main/java/demo/App.java') == """package demo;
 
 public class App {
+
   public static void main(String[] args) {
     final int x = 1;
 

@@ -9,6 +9,7 @@ assert !log.contains('App.java')
 assert read('src/main/java/demo/Other.java') == """package demo;
 
 public class Other {
+
     public static void main(String[] args) {
         int x = 1;
 
