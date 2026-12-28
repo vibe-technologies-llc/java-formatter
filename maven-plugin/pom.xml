@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>java-formatter</groupId>
     <artifactId>java-formatter-maven-plugin</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <packaging>maven-plugin</packaging>
     <name>java-formatter Maven plugin</name>
     <description>Format Java sources and Maven POMs with java-formatter</description>

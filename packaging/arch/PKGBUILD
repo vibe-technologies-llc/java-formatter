@@ -1,6 +1,6 @@
 pkgname=java-formatter-git
 _name=java-formatter
-pkgver=0.1.0.r0.g0000000
+pkgver=0.2.0.r0.g0000000
 pkgrel=1
 pkgdesc='Format modern Java sources, Gradle scripts and Maven POMs'
 arch=(x86_64 aarch64)

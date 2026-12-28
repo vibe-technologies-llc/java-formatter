@@ -148,7 +148,7 @@ Once applied, `compileJava` formats the Java sources and build files before comp
 <plugin>
     <groupId>java-formatter</groupId>
     <artifactId>java-formatter-maven-plugin</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <executions>
         <execution>
             <goals>

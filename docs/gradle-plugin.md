@@ -36,7 +36,7 @@ Either way, apply it next to `java` in `build.gradle.kts`:
 ```kotlin
 plugins {
     java
-    id("java-formatter") version "0.1.0"
+    id("java-formatter") version "0.2.0"
 }
 ```
 

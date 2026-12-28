@@ -17,7 +17,7 @@ cd maven-plugin
 ./mvnw install -Dinvoker.skip
 ```
 
-`-Dinvoker.skip` leaves out the integration tests and the `cargo build` they need. The coordinates are `java-formatter:java-formatter-maven-plugin:0.1.0`.
+`-Dinvoker.skip` leaves out the integration tests and the `cargo build` they need. The coordinates are `java-formatter:java-formatter-maven-plugin:0.2.0`.
 
 ## Applying it
 
@@ -27,7 +27,7 @@ Add the plugin to `<build><plugins>` in `pom.xml`, with the goals it should run:
 <plugin>
     <groupId>java-formatter</groupId>
     <artifactId>java-formatter-maven-plugin</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <executions>
         <execution>
             <goals>
