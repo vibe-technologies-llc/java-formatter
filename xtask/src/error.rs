@@ -42,6 +42,17 @@ pub enum Error {
 
     #[error("no fuzz target is named `{0}`")]
     UnknownFuzzTarget(String),
+
+    #[error("`{0}` is not a MAJOR.MINOR.PATCH version")]
+    MalformedVersion(String),
+
+    #[error("{path}: no package version")]
+    VersionMissing { path: PathBuf },
+
+    #[error(
+        "{path}: expected exactly one mention of version {version} where the bump looks for it"
+    )]
+    VersionNotFound { path: PathBuf, version: String },
 }
 
 impl Error {

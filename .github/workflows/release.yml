@@ -12,79 +12,67 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  RUSTFLAGS: -C target-cpu=generic
-
 jobs:
-  build:
-    name: ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      matrix:
-        include:
-          - target: x86_64-unknown-linux-musl
-            runner: ubuntu-latest
-          - target: aarch64-unknown-linux-musl
-            runner: ubuntu-24.04-arm
-          - target: x86_64-apple-darwin
-            runner: macos-latest
-          - target: aarch64-apple-darwin
-            runner: macos-latest
-          - target: x86_64-pc-windows-msvc
-            runner: windows-latest
-    defaults:
-      run:
-        shell: bash
-    env:
-      TARGET: ${{ matrix.target }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check that the tag names the version in Cargo.toml
-        if: github.ref_type == 'tag'
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          test "$GITHUB_REF_NAME" = "v$version"
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - run: cargo build --locked --release --bin java-formatter --target "$TARGET"
-      - name: Package the binary
-        run: |
-          name="java-formatter-$TARGET"
-          mkdir "$name"
-          cp README.md LICENSE "$name"
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp "target/$TARGET/release/java-formatter.exe" "$name"
-            7z a "$name.zip" "$name"
-          else
-            cp "target/$TARGET/release/java-formatter" "$name"
-            tar -czf "$name.tar.gz" "$name"
-          fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: java-formatter-${{ matrix.target }}
-          path: |
-            java-formatter-*.tar.gz
-            java-formatter-*.zip
-          if-no-files-found: error
+  linux-and-windows:
+    name: Build
+    uses: ./.github/workflows/build-binaries.yml
+    with:
+      targets: |
+        [
+          {"target": "x86_64-unknown-linux-musl", "runner": "ubuntu-latest"},
+          {"target": "aarch64-unknown-linux-musl", "runner": "ubuntu-24.04-arm"},
+          {"target": "x86_64-pc-windows-msvc", "runner": "windows-latest"}
+        ]
+
+  macos:
+    name: Build
+    uses: ./.github/workflows/build-binaries.yml
+    with:
+      targets: |
+        [
+          {"target": "x86_64-apple-darwin", "runner": "macos-latest"},
+          {"target": "aarch64-apple-darwin", "runner": "macos-latest"}
+        ]
 
   publish:
     name: GitHub release
     if: github.ref_type == 'tag'
-    needs: build
+    needs: linux-and-windows
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: java-formatter-*-{linux,windows}-*
           path: dist
           merge-multiple: true
       - name: Create the release
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd dist
           sha256sum java-formatter-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes java-formatter-* SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "java-formatter ${GITHUB_REF_NAME#v}" --generate-notes java-formatter-* SHA256SUMS
+
+  attach-macos:
+    name: Attach the macOS binaries
+    if: github.ref_type == 'tag'
+    needs: [publish, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: java-formatter-*-apple-darwin
+          path: dist
+          merge-multiple: true
+      - name: Add them to the release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output released
+          sha256sum java-formatter-* | cat released - | sort -u -k 2 > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber java-formatter-* SHA256SUMS

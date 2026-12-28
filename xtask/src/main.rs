@@ -1,3 +1,4 @@
+mod bump;
 mod check;
 mod comments;
 mod corpus;
@@ -28,6 +29,11 @@ struct Cli {
 enum Task {
     #[command(about = "Run tests, clippy, rust-formatter --check and the comment check")]
     Check,
+    #[command(about = "Write a new version everywhere the repository names it")]
+    Bump {
+        #[arg(value_name = "VERSION")]
+        version: String,
+    },
     #[command(about = "Fail on any comment in the repository's Rust sources")]
     NoComments {
         #[arg(value_name = "PATH")]
@@ -93,6 +99,7 @@ fn main() -> ExitCode {
 
     let outcome = match cli.task {
         Task::Check => check::run(&root),
+        Task::Bump { version } => bump::run(&root, &version),
         Task::NoComments { paths } => comments::run(&root, &paths),
         Task::Corpus {
             dirs,
