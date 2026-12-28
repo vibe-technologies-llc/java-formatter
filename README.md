@@ -196,7 +196,7 @@ max-width = 140
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers how to contribute.
 
-CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, a build on the oldest supported Rust, a WebAssembly build of the library, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin` and an Arch package build of the commit on every push to `master` and every pull request. Pushing a `v*` tag that matches the version in `Cargo.toml` publishes a release (`.github/workflows/release.yml`).
+CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, a build on the oldest supported Rust, a WebAssembly build of the library, `cargo xtask gradle-plugin` and `cargo xtask maven-plugin` on every push to `master` and every pull request. Pushing a `v*` tag that matches the version in `Cargo.toml` publishes a release (`.github/workflows/release.yml`).
 
 ## License
 

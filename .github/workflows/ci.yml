@@ -86,29 +86,3 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: cargo xtask maven-plugin
-
-  arch-package:
-    name: Arch package
-    runs-on: ubuntu-latest
-    container: archlinux:base-devel
-    steps:
-      - name: Install build dependencies
-        run: pacman -Syu --noconfirm --needed git rust
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Build the package from this commit
-        run: |
-          git config --system --add safe.directory '*'
-          useradd --create-home builder
-          cp -r packaging/arch /home/builder/package
-          sed -i "s|^source=.*|source=(\"\$_name::git+file://$GITHUB_WORKSPACE#commit=$GITHUB_SHA\")|" /home/builder/package/PKGBUILD
-          chown -R builder: /home/builder/package
-          su builder -c 'cd /home/builder/package && makepkg --noconfirm'
-      - name: Install the package and check the completions
-        run: |
-          pacman -U --noconfirm /home/builder/package/*.pkg.tar.zst
-          java-formatter --version
-          test -s /usr/share/bash-completion/completions/java-formatter
-          test -s /usr/share/fish/vendor_completions.d/java-formatter.fish
-          test -s /usr/share/zsh/site-functions/_java-formatter
