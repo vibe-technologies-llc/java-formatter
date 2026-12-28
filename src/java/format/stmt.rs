@@ -83,6 +83,7 @@ impl Formatter<'_> {
         let layout = match self.style.java.local_annotations {
             LocalAnnotations::Preserve => AnnotationLayout::Preserve,
             LocalAnnotations::Inline => AnnotationLayout::Inline,
+            LocalAnnotations::ByArguments => AnnotationLayout::ByArguments,
         };
 
         self.local_var_with(node, layout)
@@ -378,6 +379,10 @@ impl Formatter<'_> {
         for child in &node.children {
             match child {
                 Child::Token(token) => {
+                    if after_semicolon && self.style.java.space_empty_for_clauses {
+                        head.push(Doc::space());
+                    }
+
                     match self.text(*token) {
                         "(" if !closed => {
                             head.push(Doc::space());

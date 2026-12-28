@@ -375,13 +375,20 @@ impl Formatter<'_> {
         Doc::concat(parts)
     }
 
+    fn javadoc_options(&self) -> javadoc::Options {
+        javadoc::Options {
+            align_tags: self.style.java.javadoc_align_tags,
+            split_inline_tags: self.style.java.javadoc_split_inline_tags,
+        }
+    }
+
     fn own_line_comment_doc(&self, trivia: &Trivia) -> Doc {
         let text = self.lexed.trivia_text(trivia);
 
         if self.style.java.javadoc_reflow
             && trivia.kind == TriviaKind::BlockComment
             && !text.contains('\n')
-            && let Some(comment) = javadoc::layout(text, true, self.style.java.javadoc_align_tags)
+            && let Some(comment) = javadoc::layout(text, true, self.javadoc_options())
         {
             return Doc::concat([Doc::FlushSuffixes, Doc::comment(comment)]);
         }
@@ -400,7 +407,7 @@ impl Formatter<'_> {
         }
 
         if self.style.java.javadoc_reflow
-            && let Some(comment) = javadoc::layout(text, false, self.style.java.javadoc_align_tags)
+            && let Some(comment) = javadoc::layout(text, false, self.javadoc_options())
         {
             return Doc::concat([Doc::FlushSuffixes, Doc::BreakParent, Doc::comment(comment)]);
         }

@@ -8,18 +8,20 @@ pub enum Preset {
     Aosp,
 }
 
-const LAYOUT_KEYS: [&str; 15] = [
+const LAYOUT_KEYS: [&str; 17] = [
     "indent-width",
     "continuation-width",
     "max-width",
     "java.binary-operator-position",
     "java.blank-lines-after-class-header",
+    "java.keep-class-header-gap",
     "java.keep-bodyless-method-gaps",
     "java.empty-body",
     "java.unbraced-body",
     "java.align-parameters",
     "java.keep-chain-breaks",
     "java.space-before-array-initializer",
+    "java.space-empty-for-clauses",
     "java.local-annotations",
     "java.sort-annotations",
     "java.argument-wrapping",
@@ -31,6 +33,12 @@ const FINAL_KEYS: [&str; 3] = [
     "java.final-parameters",
     "java.final-catch-parameters",
 ];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Convention {
+    Intellij,
+    GoogleJavaFormat,
+}
 
 impl Preset {
     pub const ALL: [Self; 4] = [Self::Tecnio, Self::Intellij, Self::Google, Self::Aosp];
@@ -57,13 +65,19 @@ impl Preset {
     pub fn values(self) -> Vec<(&'static str, Value)> {
         let mut values = match self {
             Self::Tecnio => LAYOUT_KEYS.iter().map(|key| (*key, default(key))).collect(),
-            Self::Intellij => ide_layout(4, 8, 120, "end", intellij_import_layout()),
-            Self::Google => ide_layout(2, 4, 100, "start", layout(&["static *", "", "*"])),
+            Self::Intellij => ide_layout(Convention::Intellij, 4, 8, 120, intellij_import_layout()),
+            Self::Google => ide_layout(
+                Convention::GoogleJavaFormat,
+                2,
+                4,
+                100,
+                layout(&["static *", "", "*"]),
+            ),
             Self::Aosp => ide_layout(
+                Convention::GoogleJavaFormat,
                 4,
                 8,
                 100,
-                "start",
                 layout(&[
                     "static *",
                     "",
@@ -84,6 +98,10 @@ impl Preset {
 
         values.push(("java.javadoc-reflow", Value::Bool(self == Self::Google)));
         values.push(("java.javadoc-align-tags", Value::Bool(self != Self::Google)));
+        values.push((
+            "java.javadoc-split-inline-tags",
+            Value::Bool(self == Self::Google),
+        ));
         values.extend(
             FINAL_KEYS
                 .iter()
@@ -94,25 +112,33 @@ impl Preset {
 }
 
 fn ide_layout(
+    convention: Convention,
     indent: i64,
     continuation: i64,
     width: i64,
-    position: &'static str,
     import_layout: Vec<String>,
 ) -> Vec<(&'static str, Value)> {
+    let google = convention == Convention::GoogleJavaFormat;
+    let (operators, unbraced_body, local_annotations) = match convention {
+        Convention::Intellij => ("end", "next-line", "inline"),
+        Convention::GoogleJavaFormat => ("start", "same-line", "by-arguments"),
+    };
+
     vec![
         ("indent-width", Value::Int(indent)),
         ("continuation-width", Value::Int(continuation)),
         ("max-width", Value::Int(width)),
-        ("java.binary-operator-position", Value::Choice(position)),
+        ("java.binary-operator-position", Value::Choice(operators)),
         ("java.blank-lines-after-class-header", Value::Int(0)),
+        ("java.keep-class-header-gap", Value::Bool(google)),
         ("java.keep-bodyless-method-gaps", Value::Bool(false)),
         ("java.empty-body", Value::Choice("join")),
-        ("java.unbraced-body", Value::Choice("next-line")),
+        ("java.unbraced-body", Value::Choice(unbraced_body)),
         ("java.align-parameters", Value::Bool(false)),
         ("java.keep-chain-breaks", Value::Bool(false)),
         ("java.space-before-array-initializer", Value::Bool(true)),
-        ("java.local-annotations", Value::Choice("inline")),
+        ("java.space-empty-for-clauses", Value::Bool(google)),
+        ("java.local-annotations", Value::Choice(local_annotations)),
         ("java.sort-annotations", Value::Choice("none")),
         ("java.argument-wrapping", Value::Choice("chop")),
         ("java.import-layout", Value::List(import_layout)),

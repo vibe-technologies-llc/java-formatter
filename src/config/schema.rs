@@ -164,7 +164,7 @@ pub const ARGUMENT_WRAPPINGS: &[&str] = &["chop", "fill"];
 pub const WILDCARD_IMPORTS: &[&str] = &["preserve", "expand", "collapse"];
 pub const EMPTY_BODIES: &[&str] = &["split", "join"];
 pub const UNBRACED_BODIES: &[&str] = &["same-line", "next-line"];
-pub const LOCAL_ANNOTATIONS: &[&str] = &["preserve", "inline"];
+pub const LOCAL_ANNOTATIONS: &[&str] = &["preserve", "inline", "by-arguments"];
 pub const SECTIONS: [&str; 3] = ["java", "gradle", "maven"];
 
 pub fn intellij_import_layout() -> Vec<String> {
@@ -226,6 +226,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Int(0),
     },
     Setting {
+        key: "java.keep-class-header-gap",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.binary-operator-position",
         kind: Kind::Choice(OPERATOR_POSITIONS),
         default: || Value::Choice("start"),
@@ -261,6 +266,11 @@ pub static SETTINGS: &[Setting] = &[
         default: || Value::Bool(false),
     },
     Setting {
+        key: "java.space-empty-for-clauses",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
+    },
+    Setting {
         key: "java.local-annotations",
         kind: Kind::Choice(LOCAL_ANNOTATIONS),
         default: || Value::Choice("preserve"),
@@ -279,6 +289,11 @@ pub static SETTINGS: &[Setting] = &[
         key: "java.javadoc-align-tags",
         kind: Kind::Bool,
         default: || Value::Bool(true),
+    },
+    Setting {
+        key: "java.javadoc-split-inline-tags",
+        kind: Kind::Bool,
+        default: || Value::Bool(false),
     },
     Setting {
         key: "java.final-locals",

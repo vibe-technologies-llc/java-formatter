@@ -36,6 +36,12 @@ pub enum Piece {
     Line(String),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    pub align_tags: bool,
+    pub split_inline_tags: bool,
+}
+
 pub fn is_doc_comment(text: &str) -> bool {
     text.len() >= 5
         && text.starts_with("/**")
@@ -101,7 +107,7 @@ fn split_paragraph_tag(word: &str) -> Option<(&str, &str)> {
         .then(|| word.split_at(tag.len()))
 }
 
-pub fn layout(text: &str, one_line: bool, align_tags: bool) -> Option<DocComment> {
+pub fn layout(text: &str, one_line: bool, options: Options) -> Option<DocComment> {
     if !is_doc_comment(text) {
         return None;
     }
@@ -116,14 +122,14 @@ pub fn layout(text: &str, one_line: bool, align_tags: bool) -> Option<DocComment
     let mut blocks = Vec::new();
 
     if let Some(description) = sections.next() {
-        push_parts(&mut blocks, parts(&description.items), 0);
+        push_parts(&mut blocks, parts(&description.items, options), 0);
     }
 
     let mut tags: Vec<(Option<usize>, Vec<Part>)> = sections
-        .map(|section| (alignment_group(section.tag), parts(&section.items)))
+        .map(|section| (alignment_group(section.tag), parts(&section.items, options)))
         .collect();
 
-    align(&mut tags, align_tags);
+    align(&mut tags, options.align_tags);
 
     for (index, (_, tag_parts)) in tags.into_iter().enumerate() {
         if index == 0 && !blocks.is_empty() {
@@ -344,7 +350,7 @@ impl Part {
     }
 }
 
-fn parts(items: &[Item<'_>]) -> Vec<Part> {
+fn parts(items: &[Item<'_>], options: Options) -> Vec<Part> {
     let mut parts = Vec::new();
     let mut run: Vec<String> = Vec::new();
     let mut blank = false;
@@ -354,12 +360,12 @@ fn parts(items: &[Item<'_>]) -> Vec<Part> {
             Item::Prose(content) => run.extend(words(content)),
 
             Item::Blank => {
-                flush(&mut parts, &mut run, &mut blank);
+                flush(&mut parts, &mut run, &mut blank, options);
                 blank = true;
             }
 
             Item::Verbatim(content) => {
-                flush(&mut parts, &mut run, &mut blank);
+                flush(&mut parts, &mut run, &mut blank, options);
                 parts.push(Part::Verbatim {
                     content: (*content).to_owned(),
                     blank_before: mem::take(&mut blank),
@@ -368,18 +374,18 @@ fn parts(items: &[Item<'_>]) -> Vec<Part> {
         }
     }
 
-    flush(&mut parts, &mut run, &mut blank);
+    flush(&mut parts, &mut run, &mut blank, options);
     parts
 }
 
-fn flush(parts: &mut Vec<Part>, run: &mut Vec<String>, blank: &mut bool) {
+fn flush(parts: &mut Vec<Part>, run: &mut Vec<String>, blank: &mut bool, options: Options) {
     if run.is_empty() {
         return;
     }
 
     let mut paragraphs: Vec<Vec<Unit>> = Vec::new();
 
-    for unit in glue(mem::take(run)) {
+    for unit in glue(mem::take(run), options.split_inline_tags) {
         match paragraphs.last_mut() {
             Some(paragraph) if unit.glued || !starts_paragraph(&unit.text) => {
                 paragraph.push(unit);
@@ -413,7 +419,7 @@ fn starts_paragraph(word: &str) -> bool {
     lower.starts_with(PARAGRAPH_TAG) || lower == "<p"
 }
 
-fn glue(words: Vec<String>) -> Vec<Unit> {
+fn glue(words: Vec<String>, split_inline_tags: bool) -> Vec<Unit> {
     let mut units = Vec::with_capacity(words.len());
     let mut reference = false;
     let mut parens = 0usize;
@@ -426,7 +432,7 @@ fn glue(words: Vec<String>) -> Vec<Unit> {
             parens = parens.saturating_add_signed(balance(&text));
         }
 
-        reference = opens_inline_tag(&text);
+        reference = !split_inline_tags && opens_inline_tag(&text);
         units.push(Unit { text, glued });
     }
     units
@@ -569,20 +575,29 @@ fn push_parts(blocks: &mut Vec<Block>, parts: Vec<Part>, hang: usize) {
 mod tests {
     use super::*;
 
-    fn render_with(text: &str, max_width: usize, align_tags: bool) -> String {
+    const ALIGNED: Options = Options {
+        align_tags: true,
+        split_inline_tags: false,
+    };
+    const GOOGLE: Options = Options {
+        align_tags: false,
+        split_inline_tags: true,
+    };
+
+    fn render_with(text: &str, max_width: usize, options: Options) -> String {
         let one_line = !text.contains('\n');
-        let comment = layout(text, one_line, align_tags).expect("a doc comment");
+        let comment = layout(text, one_line, options).expect("a doc comment");
 
         comment.lines(0, 0, max_width).join("\n")
     }
 
     fn render(text: &str, max_width: usize) -> String {
-        render_with(text, max_width, true)
+        render_with(text, max_width, ALIGNED)
     }
 
-    fn reflows_to_itself(text: &str, max_width: usize, align_tags: bool) {
-        let once = render_with(text, max_width, align_tags);
-        let twice = render_with(&once, max_width, align_tags);
+    fn reflows_to_itself(text: &str, max_width: usize, options: Options) {
+        let once = render_with(text, max_width, options);
+        let twice = render_with(&once, max_width, options);
 
         assert_eq!(once, twice, "reflowing\n{text}");
         assert_eq!(canonical(text), canonical(&once), "words of\n{text}");
@@ -622,7 +637,7 @@ mod tests {
         let text = "/**\n * @param key          the key\n * @param defaultValue the default\n * @throws IllegalStateException when bad\n * @throws IOException when the disk fails\n */";
 
         assert_eq!(
-            render_with(text, 80, false),
+            render_with(text, 80, GOOGLE),
             "/**\n * @param key the key\n * @param defaultValue the default\n * @throws IllegalStateException when bad\n * @throws IOException when the disk fails\n */"
         );
     }
@@ -634,6 +649,16 @@ mod tests {
         assert_eq!(
             render(text, 40),
             "/**\n * See\n * {@link java.util.Map#put(Object, Object)\n * put} and {@code a  b} for details on\n * how it works.\n */"
+        );
+    }
+
+    #[test]
+    fn split_inline_tags_break_like_prose_and_code_spans_stay_whole() {
+        let text = "/** See {@link java.util.Map#put(Object, Object) put} and {@code a  b} for details on how it works. */";
+
+        assert_eq!(
+            render_with(text, 40, GOOGLE),
+            "/**\n * See {@link java.util.Map#put(Object,\n * Object) put} and {@code a  b} for\n * details on how it works.\n */"
         );
     }
 
@@ -652,8 +677,8 @@ mod tests {
 
         for case in cases {
             for width in [20, 40, 80] {
-                reflows_to_itself(case, width, true);
-                reflows_to_itself(case, width, false);
+                reflows_to_itself(case, width, ALIGNED);
+                reflows_to_itself(case, width, GOOGLE);
             }
         }
     }

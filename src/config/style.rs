@@ -55,6 +55,7 @@ pub enum UnbracedBody {
 pub enum LocalAnnotations {
     Preserve,
     Inline,
+    ByArguments,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +71,7 @@ pub struct JavaStyle {
     pub blank_lines_after_class_header: usize,
     pub blank_lines_after_anonymous_class_header: usize,
     pub blank_lines_before_class_end: usize,
+    pub keep_class_header_gap: bool,
     pub binary_operator_position: OperatorPosition,
     pub keep_bodyless_method_gaps: bool,
     pub empty_body: EmptyBody,
@@ -77,10 +79,12 @@ pub struct JavaStyle {
     pub align_parameters: bool,
     pub keep_chain_breaks: bool,
     pub space_before_array_initializer: bool,
+    pub space_empty_for_clauses: bool,
     pub local_annotations: LocalAnnotations,
     pub paragraphs: bool,
     pub javadoc_reflow: bool,
     pub javadoc_align_tags: bool,
+    pub javadoc_split_inline_tags: bool,
     pub final_locals: bool,
     pub final_parameters: bool,
     pub final_catch_parameters: bool,
@@ -188,6 +192,7 @@ impl Style {
                 blank_lines_after_anonymous_class_header: read
                     .size("java.blank-lines-after-anonymous-class-header"),
                 blank_lines_before_class_end: read.size("java.blank-lines-before-class-end"),
+                keep_class_header_gap: read.flag("java.keep-class-header-gap"),
                 binary_operator_position: match read.choice("java.binary-operator-position") {
                     "start" => OperatorPosition::Start,
                     _ => OperatorPosition::End,
@@ -204,13 +209,16 @@ impl Style {
                 align_parameters: read.flag("java.align-parameters"),
                 keep_chain_breaks: read.flag("java.keep-chain-breaks"),
                 space_before_array_initializer: read.flag("java.space-before-array-initializer"),
+                space_empty_for_clauses: read.flag("java.space-empty-for-clauses"),
                 local_annotations: match read.choice("java.local-annotations") {
                     "inline" => LocalAnnotations::Inline,
+                    "by-arguments" => LocalAnnotations::ByArguments,
                     _ => LocalAnnotations::Preserve,
                 },
                 paragraphs: read.flag("java.paragraphs"),
                 javadoc_reflow: read.flag("java.javadoc-reflow"),
                 javadoc_align_tags: read.flag("java.javadoc-align-tags"),
+                javadoc_split_inline_tags: read.flag("java.javadoc-split-inline-tags"),
                 final_locals: read.flag("java.final-locals"),
                 final_parameters: read.flag("java.final-parameters"),
                 final_catch_parameters: read.flag("java.final-catch-parameters"),

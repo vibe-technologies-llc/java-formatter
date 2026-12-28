@@ -16,7 +16,7 @@ paths:
 
 ## Layers
 
-`config/mod.rs::Resolver::resolve` applies the layers lowest first:
+`config/resolver.rs::Resolver::resolve` applies the layers lowest first:
 
 1. defaults
 2. the global file
@@ -30,10 +30,10 @@ A `preset` applies just below the layer that names it. `--no-config` skips layer
 
 ## Presets
 
-`config/presets.rs`. Every preset sets the same keys (`every_preset_sets_the_same_keys`): the `LAYOUT_KEYS`, `java.javadoc-reflow`, `java.javadoc-align-tags` and the three `final` keys, so a preset named in a lower layer never leaks into one named higher.
+`config/presets.rs`. Every preset sets the same keys (`every_preset_sets_the_same_keys`): the `LAYOUT_KEYS`, `java.javadoc-reflow`, `java.javadoc-align-tags`, `java.javadoc-split-inline-tags` and the three `final` keys, so a preset named in a lower layer never leaks into one named higher.
 
 - `tecnio` is the defaults plus the three `final` rewrites (`tecnio_is_the_defaults_with_final_insertion`).
-- `intellij`, `google` and `aosp` go through `ide_layout`, which pins every layout key the house style changed to the value the earlier defaults had. `intellij` therefore reproduces the output of those defaults, and `"default"` still parses as `intellij`, so a file written when it named the defaults keeps its output. A new layout key that changes the default output joins `LAYOUT_KEYS` and `ide_layout` in the same commit. The project and editorconfig chains are cached per directory, behind `parking_lot::Mutex`.
+- `intellij`, `google` and `aosp` go through `ide_layout`, which pins every layout key the house style changed. Its `Convention` picks the values that differ: `Intellij` takes the earlier defaults, and `GoogleJavaFormat` follows google-java-format, checked against the output of version 1.28 (`java.keep-class-header-gap`, `java.unbraced-body`, `java.space-empty-for-clauses`, `java.local-annotations`; the `presets/GoogleStatements.java` fixture holds them). `intellij` therefore reproduces the output of those defaults, and `"default"` still parses as `intellij`, so a file written when it named the defaults keeps its output. A new layout key that changes the default output joins `LAYOUT_KEYS` and `ide_layout` in the same commit. The project and editorconfig chains are cached per directory, behind `parking_lot::Mutex`.
 
 ## Files
 

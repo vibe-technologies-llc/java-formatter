@@ -32,6 +32,7 @@ pub enum AnnotationLayout {
     OwnLine,
     Inline,
     Preserve,
+    ByArguments,
 }
 
 pub struct ModifierDocs {
@@ -497,6 +498,12 @@ impl Formatter<'_> {
         let tokens: Vec<usize> = body.direct_tokens().collect();
         let (open, close) = (tokens[0], tokens[tokens.len() - 1]);
         let members: Vec<&Node> = body.nodes().collect();
+        let header_blank_lines = match members.first() {
+            Some(first) if self.style.java.keep_class_header_gap => self
+                .source_blank_lines(first)
+                .min(self.style.max_blank_lines),
+            _ => header_blank_lines,
+        };
         let contents = self.members(&members);
         self.class_braces(
             open,
@@ -976,6 +983,10 @@ impl Formatter<'_> {
                             .is_some_and(|last| self.newline_after(last))
                     })
             }
+
+            AnnotationLayout::ByArguments => {
+                comments_above || leading.iter().any(|annotation| has_arguments(annotation))
+            }
         };
 
         let leading = self.order_annotations(leading);
@@ -1405,4 +1416,10 @@ impl Formatter<'_> {
             _ => self.expr(node),
         }
     }
+}
+
+fn has_arguments(annotation: &Node) -> bool {
+    annotation
+        .nodes()
+        .any(|arguments| arguments.nodes().next().is_some())
 }
