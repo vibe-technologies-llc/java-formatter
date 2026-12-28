@@ -29,6 +29,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  RUSTFLAGS: -C target-cpu=generic
   TARGET: ${{ inputs.target || 'java_format' }}
   SECONDS_TO_RUN: ${{ inputs.seconds || '3600' }}
 
