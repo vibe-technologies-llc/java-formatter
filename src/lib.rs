@@ -1,24 +1,29 @@
+#[cfg(feature = "cli")]
 pub mod cli;
 pub mod config;
 pub mod dependencies;
 pub mod doc;
 pub mod error;
+#[cfg(feature = "cli")]
 pub mod git;
 pub mod gradle;
+#[cfg(feature = "cli")]
 pub mod indexes;
 pub mod java;
 pub mod lines;
 pub mod maven;
+#[cfg(feature = "cli")]
 pub mod runner;
 mod text;
 
 use std::path::Path;
 
 use crate::config::LineEnding;
+#[cfg(feature = "cli")]
+pub use crate::indexes::Indexes;
 pub use crate::{
     config::Style,
     error::{Error, Result},
-    indexes::Indexes,
     java::index::AnnotationIndex,
     lines::{LineRange, LineSet},
 };

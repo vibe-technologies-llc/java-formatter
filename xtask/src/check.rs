@@ -20,6 +20,23 @@ pub fn run(root: &Path) -> Result<(), Error> {
         "-D",
         "warnings",
     ]))?;
+    run_command(&mut cargo(&[
+        "nextest",
+        "run",
+        "--no-default-features",
+        "--test",
+        "golden",
+        "--test",
+        "import_style",
+    ]))?;
+    run_command(&mut cargo(&[
+        "clippy",
+        "--no-default-features",
+        "--lib",
+        "--",
+        "-D",
+        "warnings",
+    ]))?;
     run_command(
         Command::new("rust-formatter")
             .current_dir(root)

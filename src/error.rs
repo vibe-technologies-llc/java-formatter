@@ -173,9 +173,11 @@ pub enum Error {
     )]
     LinesNeedOneFile { paths: Vec<PathBuf> },
 
+    #[cfg(feature = "cli")]
     #[error(transparent)]
     Walk(#[from] ignore::Error),
 
+    #[cfg(feature = "cli")]
     #[error("starting the worker pool: {0}")]
     ThreadPool(#[from] rayon::ThreadPoolBuildError),
 }
@@ -225,7 +227,9 @@ impl Error {
             Self::NoEclipseProfile { .. } => "no-eclipse-profile",
             Self::GitHunkUnreadable { .. } => "git-hunk-unreadable",
             Self::LinesNeedOneFile { .. } => "lines-need-one-file",
+            #[cfg(feature = "cli")]
             Self::Walk(_) => "walk",
+            #[cfg(feature = "cli")]
             Self::ThreadPool(_) => "thread-pool",
         }
     }

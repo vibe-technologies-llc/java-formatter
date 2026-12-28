@@ -3,6 +3,7 @@ paths:
   - "src/java/rewrite/**"
   - "src/java/verify.rs"
   - "src/java/packages.rs"
+  - "src/java/source_tree.rs"
   - "src/java/packages/**"
   - "src/java/format/decl.rs"
 ---

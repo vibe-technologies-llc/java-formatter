@@ -36,6 +36,30 @@ jobs:
         run: cargo install --locked --git https://github.com/vibe-technologies-llc/rust-formatter rust-formatter
       - run: cargo xtask check
 
+  minimum-rust:
+    name: Minimum Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: minimum
+        run: sed -n 's/^rust-version = "\(.*\)"$/version=\1/p' Cargo.toml >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.minimum.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --locked --all-targets
+
+  webassembly:
+    name: Library for WebAssembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --lib --no-default-features --target wasm32-unknown-unknown
+
   gradle-plugin:
     name: Gradle plugin
     runs-on: ubuntu-latest

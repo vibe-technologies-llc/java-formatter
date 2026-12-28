@@ -14,6 +14,7 @@ paths:
   - A fixture's sidecar `<name>.style.toml` is read as a project config file.
   - The expected output must be idempotent.
   - `UPDATE_EXPECT=1` rewrites the expected files. Read every changed expected file before committing it.
+- `tests/golden.rs` and `tests/import_style.rs` also build with `--no-default-features`, and `cargo xtask check` runs them that way too. Tests that need `Library`, `Jdk` or the binary name `cli` in `required-features`.
 - **`tests/javac_tests.rs`** (ignored, needs `javac`) compiles each Java fixture and its formatted output with `javac -g:none`.
   - The class files must be byte-identical.
   - Fixtures with a `final` rewrite on only need to compile, because adding `final` can create constant variables.

@@ -5,6 +5,8 @@ pub mod lexer;
 pub mod packages;
 pub mod parser;
 pub mod rewrite;
+#[cfg(feature = "cli")]
+pub mod source_tree;
 pub mod syntax;
 pub mod verify;
 

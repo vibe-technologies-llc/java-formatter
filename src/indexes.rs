@@ -13,7 +13,8 @@ use crate::{
     dependencies::{Jdk, Library, Repositories, project_dir},
     java::{
         index::{AnnotationIndex, source_root},
-        packages::{Packages, SourceTypes, related_roots},
+        packages::{Packages, SourceTypes},
+        source_tree::related_roots,
     },
 };
 

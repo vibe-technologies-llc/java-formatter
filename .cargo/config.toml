@@ -1,5 +1,5 @@
 [alias]
 xtask = "run --locked --quiet --package xtask --"
 
-[build]
+[target.'cfg(not(target_family = "wasm"))']
 rustflags = ["-C", "target-cpu=native"]

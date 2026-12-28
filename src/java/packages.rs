@@ -2,14 +2,10 @@ mod types;
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap, btree_map::Entry},
-    fs,
-    path::{Path, PathBuf},
     sync::Arc,
 };
 
-use ignore::WalkBuilder;
 use parking_lot::Mutex;
-use rayon::prelude::*;
 
 use self::types::{FileScope, SourceType, declare};
 pub use self::types::{MemberType, MemberTypes, TypeId, Visibility};
@@ -22,10 +18,6 @@ use super::{
 };
 use crate::dependencies::{Jdk, Library};
 
-const SOURCE_DIR: &str = "src";
-const JAVA_DIR: &str = "java";
-const MAIN_SET: &str = "main";
-const FOREIGN_DIRS: [&str; 3] = ["kotlin", "groovy", "scala"];
 const PUBLIC: &str = "public";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -45,38 +37,6 @@ pub struct SourceTypes {
 }
 
 impl SourceTypes {
-    #[must_use]
-    pub fn scan(root: &Path) -> Self {
-        let mut paths: Vec<PathBuf> = WalkBuilder::new(root)
-            .build()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
-            .map(ignore::DirEntry::into_path)
-            .filter(|path| path.extension().is_some_and(|ext| ext == "java"))
-            .collect();
-
-        paths.sort();
-
-        let parts: Vec<Self> = paths
-            .par_iter()
-            .map(|path| {
-                fs::read_to_string(path).map_or_else(
-                    |_| Self {
-                        incomplete: true,
-                        ..Self::default()
-                    },
-                    |source| Self::from_sources([source.as_str()]),
-                )
-            })
-            .collect();
-        let mut types = Self::default();
-
-        for part in parts {
-            types.merge(part);
-        }
-        types
-    }
-
     #[must_use]
     pub fn from_sources<'a>(sources: impl IntoIterator<Item = &'a str>) -> Self {
         let mut types = Self::default();
@@ -136,7 +96,16 @@ impl SourceTypes {
         }
     }
 
-    fn merge(&mut self, other: Self) {
+    #[cfg(feature = "cli")]
+    pub(super) fn unreadable() -> Self {
+        Self {
+            incomplete: true,
+            ..Self::default()
+        }
+    }
+
+    #[cfg(feature = "cli")]
+    pub(super) fn merge(&mut self, other: Self) {
         self.incomplete |= other.incomplete;
 
         for (package, members) in other.packages {
@@ -188,76 +157,6 @@ fn merge_access(members: &mut Members, name: String, access: Access) {
 pub enum Reach {
     Visible,
     Hidden,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct SourceRoots {
-    pub roots: Vec<(PathBuf, Reach)>,
-    pub foreign: bool,
-}
-
-#[must_use]
-pub fn related_roots(root: &Path) -> SourceRoots {
-    let alone = || SourceRoots {
-        roots: vec![(root.to_path_buf(), Reach::Visible)],
-        foreign: false,
-    };
-    let name = |path: Option<&Path>| {
-        path.and_then(Path::file_name)
-            .and_then(|name| name.to_str())
-            .map(str::to_owned)
-    };
-    let set_dir = root.parent();
-    let src = set_dir.and_then(Path::parent);
-
-    let (Some(own_set), Some(src)) = (name(set_dir), src) else {
-        return alone();
-    };
-
-    if name(Some(root)).as_deref() != Some(JAVA_DIR)
-        || name(Some(src)).as_deref() != Some(SOURCE_DIR)
-    {
-        return alone();
-    }
-
-    let Ok(entries) = fs::read_dir(src) else {
-        return alone();
-    };
-    let mut sets: Vec<(String, PathBuf)> = entries
-        .filter_map(Result::ok)
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.path())))
-        .collect();
-
-    sets.sort();
-
-    let mut roots = Vec::new();
-    let mut foreign = false;
-
-    for (set, dir) in sets {
-        foreign |= FOREIGN_DIRS
-            .iter()
-            .any(|language| dir.join(language).is_dir());
-
-        let java = dir.join(JAVA_DIR);
-
-        if !java.is_dir() {
-            continue;
-        }
-
-        let reach = if set == own_set || set == MAIN_SET {
-            Reach::Visible
-        } else {
-            Reach::Hidden
-        };
-
-        roots.push((java, reach));
-    }
-
-    if !roots.iter().any(|(path, _)| path == root) {
-        return alone();
-    }
-    SourceRoots { roots, foreign }
 }
 
 #[derive(Debug, Default)]
@@ -430,43 +329,6 @@ mod tests {
         assert_eq!(
             names(hidden.members("a")),
             Some(vec![("A".to_owned(), Access::Uncertain)])
-        );
-    }
-
-    #[test]
-    fn sibling_source_sets_are_found_and_only_main_is_visible_from_tests() {
-        let root = tempfile::tempdir().unwrap();
-        let module = root.path();
-
-        for dir in [
-            "src/main/java",
-            "src/test/java",
-            "src/integration/java",
-            "src/main/resources",
-        ] {
-            fs::create_dir_all(module.join(dir)).unwrap();
-        }
-
-        let roots = related_roots(&module.join("src/test/java"));
-
-        assert_eq!(
-            roots,
-            SourceRoots {
-                roots: vec![
-                    (module.join("src/integration/java"), Reach::Hidden),
-                    (module.join("src/main/java"), Reach::Visible),
-                    (module.join("src/test/java"), Reach::Visible),
-                ],
-                foreign: false,
-            }
-        );
-
-        fs::create_dir_all(module.join("src/main/kotlin")).unwrap();
-
-        assert!(related_roots(&module.join("src/main/java")).foreign);
-        assert_eq!(
-            related_roots(module).roots,
-            vec![(module.to_path_buf(), Reach::Visible)]
         );
     }
 }

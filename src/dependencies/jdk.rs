@@ -10,10 +10,7 @@ use std::{
 use parking_lot::Mutex;
 use zip::ZipArchive;
 
-use super::{
-    classfile::{self, ClassInfo},
-    read_member,
-};
+use super::{ClassInfo, classfile, library::read_member};
 use crate::java::packages::{Access, Members};
 
 const JAVA_HOME: &str = "JAVA_HOME";

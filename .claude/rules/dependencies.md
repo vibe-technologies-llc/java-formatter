@@ -7,7 +7,9 @@ paths:
 
 `src/dependencies/` serves `java.dependency-annotations` and `java.wildcard-imports`. It finds the element order of annotation types that live in a project's dependencies, and the classes each package of the dependencies and the JDK holds. It never downloads, never runs a build and never fails a run: anything it cannot read is skipped, and an annotation or import it cannot resolve is left alone.
 
-- **`Library`** holds the jar list of one project.
+Everything here except the `ClassInfo`, `Nested` and `Found` types needs the `cli` feature. Without it, `unavailable.rs` stands in for `Library` and `Jdk` with uninhabited enums, so `Context::library` can only be `None` and the rewrites need no `cfg` of their own.
+
+- **`Library`** (`library.rs`) holds the jar list of one project.
   - `lookup(qualified)` tries each split of the name into package and nested classes (`a/b/Outer$Inner.class`), longest package first.
   - It returns `Found::Elements`, or `Conflicting` when jars disagree on the order.
   - Results are cached. The jar listing is built once, on first use, and serially: the first lookups happen inside the runner's rayon pool, and a parallel listing inside the `OnceLock` deadlocks when the initialising thread steals another file's lookup while it waits. `first_lookups_from_inside_a_rayon_pool_finish` guards this.

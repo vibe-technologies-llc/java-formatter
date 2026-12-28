@@ -1,11 +1,7 @@
 use std::{
     collections::BTreeMap,
-    fs,
     path::{Path, PathBuf},
 };
-
-use ignore::WalkBuilder;
-use rayon::prelude::*;
 
 use super::{
     lexer::{Lexed, lex},
@@ -71,31 +67,6 @@ impl AnnotationIndex {
         for (name, elements) in annotation_types(lexed, tree, &package) {
             self.insert(name, elements);
         }
-    }
-
-    #[must_use]
-    pub fn build(root: &Path) -> Self {
-        let mut paths: Vec<PathBuf> = WalkBuilder::new(root)
-            .build()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_file()))
-            .map(ignore::DirEntry::into_path)
-            .filter(|path| path.extension().is_some_and(|ext| ext == "java"))
-            .collect();
-
-        paths.sort();
-
-        let parts: Vec<Self> = paths
-            .par_iter()
-            .filter_map(|path| fs::read_to_string(path).ok())
-            .map(|source| Self::from_source(&source))
-            .collect();
-        let mut index = Self::default();
-
-        for part in parts {
-            index.merge(part);
-        }
-        index
     }
 
     pub fn merge(&mut self, other: Self) {

@@ -12,7 +12,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report vu
 
 ## Building and checking
 
-You need a current stable Rust toolchain and a nightly one for `rustfmt`. Install the two tools the checks call:
+You need a current stable Rust toolchain (`rust-version` in `Cargo.toml` is the oldest that builds) and a nightly one for `rustfmt`. Install the two tools the checks call:
 
 ```sh
 cargo install cargo-nextest

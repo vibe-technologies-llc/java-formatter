@@ -566,7 +566,7 @@ mod tests {
         dependencies::{
             Jdk, Library,
             classfile::tests::{TypeShape, type_file},
-            tests::jar,
+            library::tests::jar,
         },
         java::packages::{Access, Members, SourceTypes},
     };
