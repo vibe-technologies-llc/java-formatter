@@ -166,6 +166,7 @@ public final class RedundantModifiers {
         void documented();
 
         public /* kept */ void inlineAfter();
+
         /* kept */ public void inlineBefore();
 
         public // kept

@@ -1,0 +1,2 @@
+:interface S{static//
+abstract static class B{}}

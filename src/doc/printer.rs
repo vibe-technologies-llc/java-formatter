@@ -338,22 +338,47 @@ impl<'a> Printer<'a, '_> {
             return;
         }
 
-        let separator = if self
+        let spans_lines = self
             .suffixes
             .iter()
-            .any(|suffix| suffix.doc().contains_hardline_outside_suffixes())
-        {
+            .any(|suffix| suffix.doc().contains_hardline_outside_suffixes());
+        let separator = if spans_lines {
             Command::new(indent, Mode::Break, &FRESH_LINE)
         } else {
             Command::new(indent, Mode::Flat, &SPACE_LINE)
         };
 
+        let keeps_space = spans_lines || self.out.ends_with([' ', '\t', '\n']);
+
         self.trim_trailing_spaces();
         self.stack.push(separator);
 
-        let pending: Vec<_> = self.suffixes.drain(..).rev().collect();
+        let mut pending: Vec<_> = self.suffixes.drain(..).rev().collect();
+
+        let first = pending.pop();
 
         self.stack.extend(pending);
+
+        if let Some(first) = first {
+            self.push_flushed(first, keeps_space);
+        }
+    }
+
+    fn push_flushed(&mut self, suffix: Command<'a>, keeps_space: bool) {
+        if !keeps_space
+            && let Doc::Concat(parts) = suffix.doc()
+            && let Some((Doc::Text(space), comment)) = parts.split_first()
+            && space == " "
+        {
+            self.stack.extend(
+                comment
+                    .iter()
+                    .rev()
+                    .map(|part| Command::new(suffix.indent.clone(), suffix.mode, part)),
+            );
+        } else {
+            self.stack.push(suffix);
+        }
     }
 
     fn line(&mut self, indent: Rc<Indentation>, mode: Mode, kind: LineKind, doc: &'a Doc) {
@@ -750,10 +775,17 @@ mod tests {
             Doc::space(),
             comment.clone(),
         ]);
-        let spanning = Doc::concat([Doc::text("a"), suffix("/*\n*/"), Doc::space(), comment]);
+        let spanning = Doc::concat([
+            Doc::text("a"),
+            suffix("/*\n*/"),
+            Doc::space(),
+            comment.clone(),
+        ]);
+        let glued = Doc::concat([Doc::text("a"), suffix("/* a */"), comment]);
 
         assert_eq!(print(&single, &options(80)), "a /* a */ /* b */");
         assert_eq!(print(&spanning, &options(80)), "a /*\n*/\n/* b */");
+        assert_eq!(print(&glued, &options(80)), "a/* a */ /* b */");
     }
 
     fn aligned_call(use_tabs: bool) -> String {

@@ -27,6 +27,18 @@ const WILDCARD_STYLES: [(&str, &[(&str, &str)]); 2] = [
 ];
 
 const CASES: &[&str] = &[
+    "class A {\n    static // a\n    public // b\n    int x;\n}",
+    "class A {\n    final // a\n    public int // b\n    x;\n}",
+    "class A {\n    int y;\n\n    final /* a */ public int x;\n}",
+    "final\n// a\npublic class A implements B {}",
+    "class A {\n    @B final\n    // a\n    public int x;\n}",
+    "interface A {\n    public /* a */\n    int x = 1;\n}",
+    "interface A {\n    final // a\n    static public int x = 1;\n}",
+    "class A {\n    int[] x = {1,\n        2, /* a */\n    };\n}",
+    "class A {\n    int[] x = {1, 2 /* a */\n        , /* b */\n    };\n}",
+    "enum A {\n    B, C, /* a */\n    ;\n}",
+    "class A { void f() { while (b) g() /*\n*/\n; } }",
+    "class A { void f() { g()/* a */\n/*\n*/; } }",
     "{static public v l;}",
     "class A { void f() { static public class L {} } }",
     "{/**/\n/*\n*/}",

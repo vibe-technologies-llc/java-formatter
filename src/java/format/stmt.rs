@@ -269,7 +269,7 @@ impl Formatter<'_> {
         let item = self.item(body, |node| self.stmt(node));
         let trailing = detached.map_or(Doc::Nil, |token| self.reattach_trailing(token));
 
-        if item.contains_hardline() || item.forces_break() {
+        if item.contains_hardline_outside_suffixes() || item.forces_break() {
             return Doc::concat([Doc::indent(Doc::concat([Doc::hardline(), item])), trailing]);
         }
         Doc::concat([

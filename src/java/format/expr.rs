@@ -414,28 +414,35 @@ impl Formatter<'_> {
     }
 
     fn comma(&self, existing: Option<usize>, ending: ListEnding) -> Doc {
-        let kept = existing.map(|token| self.tok(token));
-
-        if existing.is_some_and(|token| self.comma_has_comment(token)) {
-            return kept.unwrap_or(Doc::Nil);
+        if let Some(token) = existing
+            && (self.style.java.trailing_commas == TrailingCommas::Preserve
+                || self.comment_stays_beside(token))
+        {
+            return self.tok(token);
         }
-        match self.style.java.trailing_commas {
-            TrailingCommas::Preserve => kept.unwrap_or(Doc::Nil),
-            TrailingCommas::Remove => Doc::Nil,
+
+        let comma = match self.style.java.trailing_commas {
+            TrailingCommas::Preserve | TrailingCommas::Remove => Doc::Nil,
             TrailingCommas::Add => match ending {
                 ListEnding::Breaks => Doc::text(","),
                 ListEnding::MayBreak => Doc::if_break(Doc::text(","), Doc::Nil),
                 ListEnding::Terminated => Doc::Nil,
             },
-        }
+        };
+        let floating_comments = existing.map_or(Doc::Nil, |token| self.trailing(token));
+
+        Doc::concat([comma, floating_comments])
     }
 
-    fn comma_has_comment(&self, comma: usize) -> bool {
-        self.lexed.comments_before(comma).next().is_some()
-            || self
-                .classify(comma + 1)
-                .iter()
-                .any(|comment| comment.placement == Placement::TrailingPrevious)
+    fn comment_stays_beside(&self, comma: usize) -> bool {
+        let floats_from =
+            |token: usize| !self.has_trailing_comments(token) || self.trails_to_line_end(token);
+        let leads_comma = self
+            .classify(comma)
+            .iter()
+            .any(|comment| comment.placement != Placement::TrailingPrevious);
+
+        leads_comma || !floats_from(comma - 1) || !floats_from(comma)
     }
 
     fn fills(&self, node: &Node, open: usize, close: usize) -> bool {

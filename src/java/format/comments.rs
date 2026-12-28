@@ -117,7 +117,7 @@ impl Formatter<'_> {
 
         if let Some(first) = classified
             .iter()
-            .find(|comment| comment.placement == Placement::OwnLine)
+            .find(|comment| comment.placement != Placement::TrailingPrevious)
         {
             return first.blank_lines_before;
         }
@@ -321,6 +321,17 @@ impl Formatter<'_> {
         self.classify(token + 1)
             .iter()
             .any(|comment| comment.placement == Placement::TrailingPrevious)
+    }
+
+    pub fn trails_to_line_end(&self, token: usize) -> bool {
+        let mut trailing = self
+            .classify(token + 1)
+            .into_iter()
+            .filter(|comment| comment.placement == Placement::TrailingPrevious)
+            .peekable();
+
+        trailing.peek().is_some()
+            && trailing.all(|comment| comment.trivia.kind == TriviaKind::BlockComment)
     }
 
     pub fn detach_trailing(&self, token: usize) {

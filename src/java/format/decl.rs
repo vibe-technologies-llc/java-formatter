@@ -949,22 +949,33 @@ impl Formatter<'_> {
 
         let removed =
             self.removed_modifiers(node, &keywords, !leading.is_empty(), !trailing.is_empty());
-        let hoisted: Vec<Doc> = removed
-            .iter()
-            .filter(|token| !self.consumed.borrow().contains(token))
-            .map(|token| self.leading(*token))
-            .collect();
 
         keywords.retain(|group| !removed.contains(&group[0]));
+
+        let first_printed = keywords.first().map(|group| group[0]);
+        let hoisted: Vec<usize> = removed
+            .iter()
+            .copied()
+            .chain(first_printed)
+            .filter(|token| !self.consumed.borrow().contains(token))
+            .collect();
+        let comments_above = layout != AnnotationLayout::Inline
+            && hoisted
+                .iter()
+                .any(|token| self.has_own_line_comments(*token));
 
         let own_line = match layout {
             AnnotationLayout::OwnLine => true,
             AnnotationLayout::Inline => false,
-            AnnotationLayout::Preserve => leading.last().is_some_and(|annotation| {
-                annotation
-                    .last_token()
-                    .is_some_and(|last| self.newline_after(last))
-            }),
+
+            AnnotationLayout::Preserve => {
+                comments_above
+                    || leading.last().is_some_and(|annotation| {
+                        annotation
+                            .last_token()
+                            .is_some_and(|last| self.newline_after(last))
+                    })
+            }
         };
 
         let leading = self.order_annotations(leading);
@@ -981,7 +992,19 @@ impl Formatter<'_> {
             }
         }
 
-        inline.extend(hoisted);
+        for token in hoisted {
+            let comments = self.leading(token);
+
+            self.consumed.borrow_mut().insert(token);
+
+            if comments_above {
+                lines.push(comments);
+            } else {
+                inline.push(comments);
+            }
+        }
+
+        inline.extend(removed.iter().map(|token| self.trailing(*token)));
 
         let mut keyword_docs: Vec<(usize, Doc)> = keywords
             .iter()
@@ -1009,6 +1032,7 @@ impl Formatter<'_> {
         for (_, doc) in keyword_docs {
             inline.push(doc);
             inline.push(Doc::space());
+            inline.push(Doc::after_line_comment());
         }
 
         for annotation in trailing {
@@ -1052,7 +1076,11 @@ impl Formatter<'_> {
         let printed_first = printed.first().map(|group| group[0]).filter(|_| !annotated);
 
         let commented = (first..=after).any(|token| {
-            let comments = self.classify(token);
+            let mut comments = self.classify(token);
+
+            if token != first && self.trails_to_line_end(token - 1) {
+                comments.retain(|comment| comment.placement != Placement::TrailingPrevious);
+            }
 
             if token == first {
                 !annotated
