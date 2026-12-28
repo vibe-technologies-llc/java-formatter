@@ -2,9 +2,13 @@
 
 A Rust 2024 formatter for Java, Gradle scripts, `gradle.properties`, version catalogs and Maven POMs. Its sister project is `rust-formatter`. It is one package (lib plus the `java-formatter` bin), a workspace member `xtask` for development tasks, `fuzz/`, which is its own workspace, `gradle-plugin/`, a Java Gradle build for the `java-formatter` plugin that runs the binary from a Gradle build, `maven-plugin/`, a Maven build for the `java-formatter-maven-plugin` that does the same from a Maven build, and `packaging/arch/PKGBUILD`, a `java-formatter-git` package that installs the binary and its shell completions.
 
-CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites. The PKGBUILD leaves `cargo` out of `makedepends` so a toolchain installed by `rustup.sh`, which pacman cannot see, builds it without `makepkg -s` pulling in the `rust` package; the workflow installs `rust` itself for that reason. `.github/workflows/fuzz.yml` runs the hour-long `java_format` fuzz campaign nightly and on demand.
+CI is `.github/workflows/ci.yml`: `cargo xtask check`, a build on the `rust-version` toolchain, a `wasm32-unknown-unknown` build of the library without its default feature, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin`, and a `makepkg` build of the pushed commit in an `archlinux` container, which installs the package and checks the completion files exist. A change to the PKGBUILD's `source` line must keep the `^source=` shape the workflow's `sed` rewrites. The PKGBUILD leaves `cargo` out of `makedepends` so a toolchain installed by `rustup.sh`, which pacman cannot see, builds it without `makepkg -s` pulling in the `rust` package; the workflow installs `rust` itself for that reason. `.github/workflows/fuzz.yml` runs the hour-long `java_format` fuzz campaign nightly and on demand. `.github/workflows/release.yml` builds the binaries of a `v*` tag, which must match the version in `Cargo.toml`, and publishes them as a GitHub release; run by hand it only builds them.
 
-`.cargo/config.toml` builds everything with `-C target-cpu=native`, so `cargo build`, `cargo test` and `cargo install --path` tune the binary to the machine that compiles it. An exported `RUSTFLAGS` replaces that setting, so the PKGBUILD appends the flag to the one `makepkg` exports, and `cargo install --git`, which never reads a package's own config, needs `RUSTFLAGS="-C target-cpu=native"` as the README shows. `RUSTFLAGS=""` builds a portable binary.
+`.cargo/config.toml` builds everything but WebAssembly with `-C target-cpu=native`, so `cargo build`, `cargo test` and `cargo install --path` tune the binary to the machine that compiles it. An exported `RUSTFLAGS` replaces that setting, so the PKGBUILD appends the flag to the one `makepkg` exports, and `cargo install --git`, which never reads a package's own config, needs `RUSTFLAGS="-C target-cpu=native"` as the README shows. `RUSTFLAGS=""` builds a portable binary.
+
+## Features
+
+The default feature `cli` holds the binary, configuration discovery, git and the source-tree, jar and JDK indexes. Without it the library formats strings (`format_file`, `Style::with_settings`, `ConfigFile::parse`) and builds for WebAssembly. `.claude/rules/code-style.md` says what belongs behind it.
 
 ## Pipeline
 
@@ -29,7 +33,7 @@ CI is `.github/workflows/ci.yml`: `cargo xtask check`, `cargo xtask gradle-plugi
 | --- | --- |
 | `cargo nextest run` | All tests except the javac differential |
 | `cargo nextest run --run-ignored only` | The javac differential (`tests/javac_tests.rs`) |
-| `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, `rust-formatter --check`, no-comments |
+| `cargo xtask check` | nextest, doc tests, clippy `-D warnings`, the golden and style-import tests and clippy again without the `cli` feature, `rust-formatter --check`, no-comments |
 | `cargo xtask corpus <dirs…> [--profile NAME] [--set KEY=VALUE…] [--javac [--classpath CP]]` | Format real trees under every profile, with the runner's indexes; failures go to `corpus-failures/`. `--set` overrides a setting on every profile, `--javac` also compares class files |
 | `cargo xtask fuzz --seconds N [--target T]` | Run the fuzz targets, seeding each from `tests/fixtures` and `tests/regressions` |
 | `UPDATE_EXPECT=1 cargo nextest run --test golden --test import_style` | Regenerate `tests/expected` |

@@ -36,7 +36,11 @@ It handles all of modern Java, including:
 
 After a Java file is formatted, the output must parse again. It must also contain the same tokens as the input once the enabled rewrites are accounted for, and exactly the same comments, or, for a rewrapped Javadoc, the same words in the same order and the same verbatim lines. Any file that fails these checks is reported and left untouched. Formatting is idempotent: running it again changes nothing. Both properties are covered by the golden fixtures, property tests and fuzzers, and by sweeps across the full JDK sources.
 
-## Usage
+## Installing
+
+[Releases](https://github.com/vibe-technologies-llc/java-formatter/releases) carry prebuilt binaries for Linux, macOS and Windows, with their checksums in `SHA256SUMS`. They run on any CPU of their architecture.
+
+From a checkout, with Rust 1.98 or newer:
 
 ```sh
 cargo install --path .
@@ -55,6 +59,8 @@ On Arch Linux, `packaging/arch/PKGBUILD` builds a `java-formatter-git` package f
 ```sh
 cd packaging/arch && makepkg -si
 ```
+
+## Usage
 
 | Command | Effect |
 | --- | --- |
@@ -100,6 +106,26 @@ java-formatter --completions bash > ~/.local/share/bash-completion/completions/j
 For zsh, `~/.zfunc` must be on `fpath` before `compinit` runs.
 
 The exit code is `0` on success, `1` when `--check` or `--diff` finds files to change, and `2` on any error. `--message-format json` prints one JSON object per file.
+
+## As a library
+
+The crate is also a library. Its default feature, `cli`, holds the command line, configuration discovery and the indexes of source trees, dependency jars and the JDK. Without it, the formatter works on strings alone and builds for `wasm32-unknown-unknown` with no imports from the host, which suits a plugin or an editor:
+
+```toml
+[dependencies]
+java-formatter = { git = "https://github.com/vibe-technologies-llc/java-formatter", default-features = false }
+```
+
+```rust
+use std::path::Path;
+
+use java_formatter::{FileKind, Style, format_file};
+
+let style = Style::with_settings("example", [("preset", "google")])?;
+let formatted = format_file(FileKind::Java, "class A{int x;}", &style, Path::new("A.java"))?;
+```
+
+`java.wildcard-imports` and `java.dependency-annotations` change nothing without `cli`, because they need the indexes, and `java.sort-annotation-elements` sees only the file itself and `java.annotation-elements`. A program that embeds the library is bound by its licence, AGPL-3.0-only.
 
 ## Gradle plugin
 
@@ -170,7 +196,7 @@ max-width = 140
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers how to contribute.
 
-CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin` and an Arch package build of the commit on every push to `master` and every pull request.
+CI (`.github/workflows/ci.yml`) runs `cargo xtask check`, a build on the oldest supported Rust, a WebAssembly build of the library, `cargo xtask gradle-plugin`, `cargo xtask maven-plugin` and an Arch package build of the commit on every push to `master` and every pull request. Pushing a `v*` tag that matches the version in `Cargo.toml` publishes a release (`.github/workflows/release.yml`).
 
 ## License
 
